@@ -29,7 +29,7 @@ const MAX_FORWARD_TOTAL_CHARS = 6000;
 export async function executeQqCardAction(args = {}, {
   event = {},
   sendSegments,
-  callOneBotAction,
+  callQqPlatform,
   searchMusic,
   describeSong,
   bilibili = null,
@@ -51,11 +51,11 @@ export async function executeQqCardAction(args = {}, {
   } else if (action === "music") {
     built = await buildMusicCard(args, { event, searchMusic, describeSong, mediaCandidates, assertActive });
   } else if (action === "bilibili") {
-    built = await buildBilibiliCard(args, { event, bilibili, mediaCandidates, callOneBotAction, assertActive });
+    built = await buildBilibiliCard(args, { event, bilibili, mediaCandidates, callQqPlatform, assertActive });
   } else if (action === "forward") {
     built = buildForwardCard(args, { self, cleanText });
   } else if (action === "contact") {
-    built = await buildContactCard(args, { event, callOneBotAction, allowedContactIds, assertActive });
+    built = await buildContactCard(args, { event, callQqPlatform, allowedContactIds, assertActive });
   } else {
     return { ok: false, error: "未知卡片类型。" };
   }
@@ -127,9 +127,9 @@ async function buildMusicCard(args, { event, searchMusic, describeSong, mediaCan
   return { ok: true, segments: [{ type: "music", data }], label };
 }
 
-async function buildBilibiliCard(args, { event, bilibili, mediaCandidates, callOneBotAction, assertActive }) {
+async function buildBilibiliCard(args, { event, bilibili, mediaCandidates, callQqPlatform, assertActive }) {
   if (!bilibili || typeof bilibili.view !== "function") return { error: "B站卡片不可用。" };
-  if (typeof callOneBotAction !== "function") return { error: "发送卡片不可用。" };
+  if (typeof callQqPlatform !== "function") return { error: "发送卡片不可用。" };
   const selector = String(args.selector || "").trim().toLowerCase();
   let url = "";
   if (selector.startsWith("bili-")) {
@@ -155,7 +155,7 @@ async function buildBilibiliCard(args, { event, bilibili, mediaCandidates, callO
   assertActive();
   if (!info?.title || !info?.bvid) return { error: "没拿到这个 B站视频的信息（可能已失效），可以直接发链接。" };
   const jumpUrl = `https://www.bilibili.com/video/${info.bvid}`;
-  const ark = await callOneBotAction("get_mini_app_ark", {
+  const ark = await callQqPlatform("getMiniAppArk", {
     type: "bili",
     title: clip(info.title, 60),
     desc: clip(info.owner ? `UP ${info.owner}${info.description ? `｜${info.description}` : ""}` : info.description || info.title, 80),
@@ -165,7 +165,9 @@ async function buildBilibiliCard(args, { event, bilibili, mediaCandidates, callO
   });
   assertActive();
   const json = extractArkJson(ark);
-  if (!json) return { error: "QQ 没有生成 B站卡片（这台 NapCat 可能不支持小程序卡片），可以直接发链接。" };
+  if (!json) {
+    return { error: ark?.unsupported ? "当前 QQ 协议端不支持 B站小程序卡片，可以直接发链接。" : "QQ 没有生成 B站卡片，可以直接发链接。" };
+  }
   return { ok: true, segments: [{ type: "json", data: { data: json } }], label: `[B站视频]《${clip(info.title, 40)}》` };
 }
 
@@ -200,23 +202,36 @@ function buildForwardCard(args, { self = {}, cleanText = (text) => text }) {
   return { ok: true, segments, extra, label: `[聊天记录] ${title}` };
 }
 
-async function buildContactCard(args, { event, callOneBotAction, allowedContactIds, assertActive }) {
+async function buildContactCard(args, { event, callQqPlatform, allowedContactIds, assertActive }) {
   const target = String(args.target || "").trim();
   if (target === "group" || target === "群") {
     if (!event.groupId) return { error: "私聊里没有可分享的群。" };
-    const ark = await callOneBotAction("ArkShareGroup", { group_id: String(event.groupId) });
+    const shared = await callQqPlatform("shareContact", { group_id: String(event.groupId) });
     assertActive();
-    const json = extractArkJson(ark);
-    if (!json) return { error: "QQ 没有返回群名片。" };
-    return { ok: true, segments: [{ type: "json", data: { data: json } }], label: "[群名片] 本群" };
+    const segment = extractContactSegment(shared);
+    if (!segment) return { error: shared?.unsupported ? "当前 QQ 协议端不支持发群名片。" : "QQ 没有返回群名片。" };
+    return { ok: true, segments: [segment], label: "[群名片] 本群" };
   }
   const userId = target.match(/[1-9][0-9]{4,12}/)?.[0] || "";
   if (!userId || !allowedContactIds.has(userId)) return { error: "只能推荐这段对话里出现过的人（或你自己）的名片。" };
-  const ark = await callOneBotAction("ArkSharePeer", { user_id: userId });
+  const shared = await callQqPlatform("shareContact", { user_id: userId });
   assertActive();
-  const json = extractArkJson(ark);
-  if (!json) return { error: "QQ 没有返回这个人的名片。" };
-  return { ok: true, segments: [{ type: "json", data: { data: json } }], label: `[名片] QQ ${userId}` };
+  const segment = extractContactSegment(shared);
+  if (!segment) return { error: shared?.unsupported ? "当前 QQ 协议端不支持发名片。" : "QQ 没有返回这个人的名片。" };
+  return { ok: true, segments: [segment], label: `[名片] QQ ${userId}` };
+}
+
+// shareContact answers with a ready message segment: a signed ark card
+// (`json`) or a native `contact` segment, depending on the protocol side.
+export function extractContactSegment(result) {
+  if (!result?.ok) return null;
+  const segment = result.body?.data?.segment;
+  if (!segment || typeof segment !== "object") return null;
+  if (segment.type === "json" && typeof segment.data?.data === "string" && segment.data.data.startsWith("{")) return segment;
+  if (segment.type === "contact" && ["qq", "group"].includes(segment.data?.type) && /^[1-9]\d{4,12}$/.test(String(segment.data?.id || ""))) {
+    return { type: "contact", data: { type: segment.data.type, id: String(segment.data.id) } };
+  }
+  return null;
 }
 
 export function extractArkJson(result) {

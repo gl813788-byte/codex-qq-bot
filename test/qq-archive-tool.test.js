@@ -47,7 +47,7 @@ test("read pages back through server history and numbers files and pictures in o
     onLog: (details) => logs.push(details)
   });
   assert.equal(result.ok, true);
-  assert.equal(requests[0].endpoint, "get_group_msg_history");
+  assert.equal(requests[0].endpoint, "getGroupHistory");
   assert.equal(requests[0].payload.group_id, "10001");
   assert.match(result.reply, /\[101\] .*群友20002\(20002\)：昨天的会议纪要在这\[文件：纪要\.pdf\] 〔文件 hf-1：纪要\.pdf · 2\.0 KiB〕/);
   assert.match(result.reply, /\[102\] .*〔图片 hi-1〕/);
@@ -103,13 +103,13 @@ test("group files list folders and files, and download only selectors this turn 
   const calls = [];
   const callAction = async (endpoint, payload) => {
     calls.push({ endpoint, payload });
-    if (endpoint === "get_group_root_files") {
+    if (endpoint === "getGroupRootFiles") {
       return { ok: true, body: { data: {
         folders: [{ folder_id: "/folder-a", folder_name: "资料", total_file_count: 3 }],
         files: [{ file_id: "/f1", file_name: "规则.docx", file_size: 1024 * 1024 * 3, uploader_name: "群主", upload_time: 1_790_000_000 }]
       } } };
     }
-    if (endpoint === "get_group_files_by_folder") {
+    if (endpoint === "getGroupFilesByFolder") {
       return { ok: true, body: { data: { files: [{ file_id: "/f2", file_name: "旧照片.zip", file_size: 10 }] } } };
     }
     throw new Error(`unexpected ${endpoint}`);
@@ -163,7 +163,7 @@ test("private chats page their own history and have no group file system", async
     event,
     callAction: historyAction({ "0": [message(5, 50, "20002", [text("你好")], { message_type: "private", group_id: undefined })] }, requests)
   });
-  assert.equal(requests[0].endpoint, "get_friend_msg_history");
+  assert.equal(requests[0].endpoint, "getFriendHistory");
   assert.equal(requests[0].payload.user_id, "20002");
   assert.match(read.reply, /本私聊/);
   const files = await executeQqArchiveTool({ action: "files" }, { event, callAction: async () => assert.fail("no call") });

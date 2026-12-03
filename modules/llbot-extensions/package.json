@@ -1,0 +1,32 @@
+{
+  "name": "luckylillia-plugin-codex-remote-contact",
+  "version": "1.0.0",
+  "description": "OneBot 11 actions for Codex Remote Contact on LuckyLilliaBot: mini-app cards, favorite stickers, friend requests",
+  "type": "module",
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "jce.js",
+    "protobuf.js"
+  ],
+  "llbot": {
+    "title": "Codex Remote Contact 扩展",
+    "description": "给 OneBot 11 补上 B站/微博小程序卡片、收藏表情、好友申请列表，以及（实验）主动加好友/加群动作",
+    "category": "adapter",
+    "icon": "puzzle",
+    "dependencies": {
+      "@luckylillia-dev/plugin-onebot11": "^1.1.0",
+      "@luckylillia-dev/plugin-nt-protocol": "^1.1.2"
+    },
+    "service": {
+      "required": [
+        "onebot",
+        "qqProtocol",
+        "ntMsgApi",
+        "ntFriendApi",
+        "ntUserApi",
+        "ntGroupApi"
+      ]
+    }
+  }
+}

@@ -1,23 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  buildOneBotPokeAttempts,
+  buildQqPokeParams,
   shouldImplicitlyPokeBack,
   summarizePokeFailures
 } from "../src/qq-onebot-social.js";
 
-test("builds NapCat-compatible poke attempts with an explicit target", () => {
-  assert.deepEqual(buildOneBotPokeAttempts({ groupId: "1084253274", userId: "2577243154" }), [
-    {
-      endpoint: "send_poke",
-      payload: { group_id: "1084253274", user_id: "2577243154", target_id: "2577243154" }
-    },
-    {
-      endpoint: "group_poke",
-      payload: { group_id: "1084253274", user_id: "2577243154", target_id: "2577243154" }
-    }
-  ]);
-  assert.equal(buildOneBotPokeAttempts({ groupId: "bad", userId: "" }).length, 0);
+test("builds poke parameters with an explicit, validated target", () => {
+  assert.deepEqual(buildQqPokeParams({ groupId: "1084253274", userId: "2577243154" }), { group_id: "1084253274", user_id: "2577243154" });
+  assert.deepEqual(buildQqPokeParams({ groupId: "bad", userId: "2577243154" }), { user_id: "2577243154" });
+  assert.equal(buildQqPokeParams({ groupId: "1084253274", userId: "" }), null);
 });
 
 test("recognizes a model's explicit poke-back intent only for poke events", () => {

@@ -83,7 +83,9 @@ export class HttpError extends Error {
   }
 }
 
-export async function readBody(req, { maxBytes = 1024 * 1024, requireJson = false } = {}) {
+// `verifyRaw(buffer)` checks the exact received bytes (for example an
+// X-Signature HMAC) before parsing; returning false answers 401.
+export async function readBody(req, { maxBytes = 1024 * 1024, requireJson = false, verifyRaw = null } = {}) {
   const contentType = String(req.headers?.["content-type"] || "").split(";", 1)[0].trim().toLowerCase();
   if (requireJson && contentType !== "application/json") {
     throw new HttpError(415, "Content-Type must be application/json");
@@ -103,8 +105,12 @@ export async function readBody(req, { maxBytes = 1024 * 1024, requireJson = fals
     }
     chunks.push(buffer);
   }
+  const raw = Buffer.concat(chunks);
+  if (typeof verifyRaw === "function" && !verifyRaw(raw)) {
+    throw new HttpError(401, "OneBot authentication required");
+  }
   if (chunks.length === 0) return {};
-  const text = Buffer.concat(chunks).toString("utf8").trim();
+  const text = raw.toString("utf8").trim();
   if (!text) return {};
   try {
     const body = JSON.parse(text);

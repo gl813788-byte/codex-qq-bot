@@ -15,11 +15,11 @@ test("parseQzoneResponse parses JSON, JSONP and form sender wrappers", () => {
 test("QQ Zone client reads and normalizes recent moods", async () => {
   const actions = [];
   const client = createQqZoneClient({
-    callOneBotAction: async (endpoint, payload) => {
+    callQqPlatform: async (endpoint, payload) => {
       actions.push({ endpoint, payload });
       return {
         ok: true,
-        body: { data: { cookies: "uin=o0123456; skey=session; p_skey=test", token: 42 } }
+        body: { data: { cookies: "uin=o0123456; skey=session; p_skey=test", csrf_token: 42 } }
       };
     },
     fetchImpl: async (url, options) => {
@@ -30,7 +30,7 @@ test("QQ Zone client reads and normalizes recent moods", async () => {
     }
   });
   const items = await client.list({ count: 1 });
-  assert.equal(actions[0].endpoint, "get_credentials");
+  assert.equal(actions[0].endpoint, "getCredentials");
   assert.deepEqual(items, [{
     tid: "abc",
     uin: "123456",
@@ -45,7 +45,7 @@ test("QQ Zone client reads and normalizes recent moods", async () => {
 test("QQ Zone client builds current text publish request", async () => {
   let request;
   const client = createQqZoneClient({
-    callOneBotAction: async () => ({
+    callQqPlatform: async () => ({
       ok: true,
       body: { data: { cookies: "uin=o0123456; skey=session; p_skey=test", token: 42 } }
     }),
@@ -69,7 +69,7 @@ test("QQ Zone client builds current text publish request", async () => {
 test("QQ Zone client builds the current comment request", async () => {
   let request;
   const client = createQqZoneClient({
-    callOneBotAction: credentialsAction,
+    callQqPlatform: credentialsAction,
     fetchImpl: async (url, options) => {
       request = { url, options };
       return new Response('{"code":0,"message":"ok"}');
@@ -93,7 +93,7 @@ for (const [label, content] of [["pure image", ""], ["text and image", "配图�
   test(`QQ Zone client publishes ${label} moods`, async () => {
     const requests = [];
     const client = createQqZoneClient({
-      callOneBotAction: credentialsAction,
+      callQqPlatform: credentialsAction,
       statImpl: async () => ({ size: 3, isFile: () => true }),
       readFileImpl: async () => Buffer.from([1, 2, 3]),
       fetchImpl: async (url, options) => {
@@ -124,7 +124,7 @@ for (const [label, content] of [["pure image", ""], ["text and image", "配图�
 }
 
 test("QQ Zone client rejects more than nine images before making requests", async () => {
-  const client = createQqZoneClient({ callOneBotAction: credentialsAction });
+  const client = createQqZoneClient({ callQqPlatform: credentialsAction });
   await assert.rejects(
     () => client.publish({ imagePaths: Array.from({ length: 10 }, (_, index) => `/safe/${index}.jpg`) }),
     /最多只能包含 9 张图片/

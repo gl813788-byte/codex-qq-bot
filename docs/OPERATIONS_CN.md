@@ -219,7 +219,8 @@ OneBot API:      http://127.0.0.1:3000
 反向 HTTP 回调: http://127.0.0.1:3789/api/onebot/event
 ```
 
-- 在 NapCat/LLBot 中启用 OneBot HTTP API 和反向 HTTP 上报。
+- 在协议端（LuckyLilliaBot、NapCat 或其他 OneBot 11 实现）中启用 OneBot HTTP API 和反向 HTTP 上报。LuckyLilliaBot 9 用启动参数配置，例如 `--plugin @luckylillia-dev/plugin-onebot11 --onebot-http-host=127.0.0.1 --onebot-http-port=3000 --onebot-http-post-url=http://127.0.0.1:3789/api/onebot/event`；见 `modules/qq-llbot/README.md`。
+- Hub 会识别应答的协议端（`get_version_info`），通过内部 QQ 平台 API 适配；`/api/maintenance` 的 `oneBot.platform` 显示当前后端和它不支持的操作。只有需要固定后端时才设置 `CODEX_REMOTE_CONTACT_QQ_PLATFORM`。
 - 若设置 access token，Hub 的 `ONEBOT_ACCESS_TOKEN` 或 `CODEX_REMOTE_CONTACT_ONEBOT_TOKEN` 必须使用相同值。
 - Hub 没有 token 时只接受真实回环连接；容器跨网络命名空间时应配置 token 和明确地址，不能关闭校验。
 - 扫码完成后必须重新检查 `/get_login_info`，再启用/连接 QQ 通道。

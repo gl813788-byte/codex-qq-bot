@@ -18,7 +18,7 @@ test("builds the supported NapCat URL lookup for group and private files", () =>
     groupId: "123456",
     fileId: "/group-file"
   }), {
-    endpoint: "get_group_file_url",
+    operation: "getGroupFileUrl",
     payload: { group_id: 123456, file_id: "/group-file" }
   });
   assert.deepEqual(buildOneBotInboundFileUrlRequest({
@@ -26,7 +26,7 @@ test("builds the supported NapCat URL lookup for group and private files", () =>
     senderId: "234567",
     fileId: "/private-file"
   }), {
-    endpoint: "get_private_file_url",
+    operation: "getPrivateFileUrl",
     payload: { file_id: "/private-file" }
   });
   assert.equal(buildOneBotInboundFileUrlRequest({ messageType: "group", fileId: "/missing-group" }), null);
@@ -42,7 +42,7 @@ test("inherits private scope when quoted-message metadata omits its message type
   });
   assert.equal(candidate.messageType, "private");
   assert.deepEqual(buildOneBotInboundFileUrlRequest(candidate), {
-    endpoint: "get_private_file_url",
+    operation: "getPrivateFileUrl",
     payload: { file_id: "/quoted-file" }
   });
 });

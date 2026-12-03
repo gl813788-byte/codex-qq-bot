@@ -137,8 +137,11 @@ import {
   parseQqZonePublishCommand
 } from "./qq-social-command.js";
 import { createQqSocialBridgeClient } from "./qq-social-bridge-client.js";
+import { selectPendingQqFriendRequests } from "./qq-friend-requests.js";
+import { createQqPlatformClient } from "./infrastructure/qq-platform/qq-platform-client.js";
 import { createQqStickerLabelStore, normalizeQqStickerTags } from "./qq-sticker-label-store.js";
 import { createQqStickerInventory } from "./qq-sticker-inventory.js";
+import { createQqStickerFavorites } from "./qq-sticker-favorites.js";
 import { buildQqStickerReply } from "./qq-sticker-delivery.js";
 import { inspectAnimatedSticker, probeAnimation } from "./qq-animated-sticker.js";
 import {
@@ -606,9 +609,9 @@ import {
 } from "./dashboard-admin-settings.js";
 import { selectLanAccessAddresses } from "./network-access.js";
 import { createPublicTunnelManager } from "./public-tunnel.js";
-import { requestHasValidToken } from "./request-auth.js";
+import { hasOneBotSignatureHeader, oneBotSignatureMatches, requestHasValidToken } from "./request-auth.js";
 import {
-  buildOneBotPokeAttempts,
+  buildQqPokeParams,
   summarizePokeFailures
 } from "./qq-onebot-social.js";
 import { fetchWithUrlPolicy } from "./safe-fetch.js";
@@ -684,6 +687,7 @@ const {
   qqCodexSessionsPath,
   qqStickerLabelsPath,
   qqStickerInventoryPath,
+  qqStickerFavoritesPath,
   unifiedMemoryPath,
   semanticMemoryPath,
   assistantProfilePath
@@ -697,6 +701,7 @@ const {
   logConsoleLevels,
   safeFetchMode,
   oneBotApiBase,
+  qqPlatformBackend,
   oneBotAccessToken,
   environmentManagementApiToken,
   oneBotRequestTimeoutMs,
@@ -982,7 +987,12 @@ buildQqStickerCatalog = async (stickerDir) => {
       return [];
     })
   ]);
-  return qqStickerLabels.enrich(mergeQqStickerCatalogs(accountCatalog, downloadedCatalog, localCatalog));
+  const merged = mergeQqStickerCatalogs(accountCatalog, downloadedCatalog, localCatalog);
+  const decorated = await qqStickerFavorites.decorate(merged).catch((error) => {
+    logger.debug("Unable to apply QQ sticker favorites", { error }, "qq");
+    return merged;
+  });
+  return qqStickerLabels.enrich(decorated);
 };
 
 formatQqStickerCatalog = (catalog = []) => {
@@ -991,7 +1001,7 @@ formatQqStickerCatalog = (catalog = []) => {
   return list.slice(0, 80).map((item) => {
     const tags = Array.isArray(item.tags) && item.tags.length ? item.tags.join("、") : "";
     const animation = item.animated ? "【动图】" : "";
-    const source = item.source === "downloaded" ? "【账号已下载】" : item.source === "account" ? "【账号收藏】" : "";
+    const source = item.source === "downloaded" ? "【账号已下载】" : item.source === "account" ? "【账号收藏】" : item.favorite ? "【本地收藏】" : "";
     if (!tags && !item.description) return `- ${item.name}${animation}${source}（未查看/未标注）`;
     return `- ${item.name}${animation}${source}：${tags || "已查看"}${item.description ? `；${item.description}` : ""}`;
   }).join("\n");
@@ -1039,6 +1049,7 @@ const unifiedMemory = createUnifiedMemory({
 });
 const qqStickerLabels = createQqStickerLabelStore({ filePath: qqStickerLabelsPath });
 const qqStickerInventory = createQqStickerInventory({ filePath: qqStickerInventoryPath });
+const qqStickerFavorites = createQqStickerFavorites({ stickerDir: qqStickerDir, indexPath: qqStickerFavoritesPath });
 // Confirmed Bot message ids for the recall tool, and recently sent sticker refs
 // so sticker search does not keep offering the same picture; both in memory.
 const qqSentMessageLedger = createQqSentMessageLedger();
@@ -1054,7 +1065,7 @@ const qqAvatarRefreshQueue = createQqAvatarRefreshQueue({
 // Unreferenced memory images are pruned only when both owning stores loaded.
 let qqConversationMemoryLoadedSafely = false;
 const qqInterestVisionCache = createQqInterestVisionCapabilityCache();
-const qqZone = createQqZoneClient({ callOneBotAction });
+const qqZone = createQqZoneClient({ callQqPlatform });
 // Optional local media understanding (videos, voice, sound); missing
 // components make the tools answer "not installed" instead of failing.
 const qqMediaToolsDir = mediaToolsDir || join(projectDir, "runtime", "media-tools");
@@ -1083,7 +1094,7 @@ const qqMediaServices = createQqMediaServices({
   safeFetchMode,
   readResponseJson,
   writeResponseBodyToFile,
-  callOneBotAction: (endpoint, payload) => callOneBotAction(endpoint, payload),
+  callQqPlatform: (operation, payload) => callQqPlatform(operation, payload),
   maxVideoBytes: mediaMaxDownloadBytes,
   loadMeting: createQqMetingLoader(qqMediaToolsDir),
   userAgent: userAgentName,
@@ -1139,6 +1150,17 @@ const qqSocialBridge = createQqSocialBridgeClient({
   baseUrl: qqSocialExtensionBase,
   timeoutMs: oneBotRequestTimeoutMs
 });
+// Every request to the QQ protocol side goes through this internal API; the
+// backend (NapCat, LuckyLilliaBot, plain OneBot 11) owns the protocol details.
+const qqPlatform = createQqPlatformClient({
+  backend: qqPlatformBackend,
+  postAction: postOneBotAction,
+  socialBridge: qqSocialBridge
+});
+
+function callQqPlatform(operation, params, options) {
+  return qqPlatform.call(operation, params, options);
+}
 
 function defaultQqProactiveInterestPreset() {
   return {
@@ -1252,7 +1274,7 @@ const qqConversationFollowUps = createQqConversationFollowUpCoordinator({
 });
 const qqOutgoingMentionResolver = createQqOutgoingMentionResolver({
   loadGroupMembers: async (groupId) => {
-    const result = await callOneBotAction("get_group_member_list", {
+    const result = await callQqPlatform("getGroupMemberList", {
       group_id: Number(groupId),
       no_cache: false
     });
@@ -4595,17 +4617,21 @@ async function performOneBotHealthCheck() {
   const checkedAt = new Date().toISOString();
   const previous = state.maintenance.oneBot;
   try {
-    const response = await oneBotFetch("get_login_info", { signal: AbortSignal.timeout(2500) });
-    const body = await readResponseJson(response).catch(() => ({}));
-    if (!response.ok || (body.status != null && body.status !== "ok")) {
-      throw new Error(`HTTP ${response.status}: ${JSON.stringify(body).slice(0, 240)}`);
+    const result = await callQqPlatform("getLoginInfo", {}, { signal: AbortSignal.timeout(2500) });
+    const body = result.body || {};
+    if (!result.ok) {
+      throw new Error(`HTTP ${result.status}: ${JSON.stringify(body).slice(0, 240)}`);
     }
+    // A protocol side that just came back may be a different one (NapCat
+    // replaced by LuckyLilliaBot, ...): identify it again in auto mode.
+    if (!previous.ok && qqPlatform.configured === "auto") await qqPlatform.detect({ force: true });
     state.maintenance.oneBot = {
       ok: true,
       lastCheckedAt: checkedAt,
       lastError: null,
       selfId: body.data?.user_id == null ? null : String(body.data.user_id),
-      nickname: body.data?.nickname || null
+      nickname: body.data?.nickname || null,
+      platform: qqPlatform.describe()
     };
     const accountUpdate = updateQqSelfPersonaAccount(state.qq.selfPersona, {
       userId: state.maintenance.oneBot.selfId,
@@ -4615,9 +4641,12 @@ async function performOneBotHealthCheck() {
     state.qq.selfPersona = accountUpdate.store;
     if (accountUpdate.changed) await saveQqSelfPersona();
     if (!previous.ok || previous.selfId !== state.maintenance.oneBot.selfId) {
-      logger.debug("OneBot health check succeeded", {
+      logger.info("OneBot health check succeeded", {
         selfId: state.maintenance.oneBot.selfId,
-        nickname: state.maintenance.oneBot.nickname
+        nickname: state.maintenance.oneBot.nickname,
+        platform: state.maintenance.oneBot.platform.active,
+        appName: state.maintenance.oneBot.platform.appName,
+        appVersion: state.maintenance.oneBot.platform.appVersion
       }, "onebot");
     }
   } catch (error) {
@@ -4625,7 +4654,8 @@ async function performOneBotHealthCheck() {
       ...state.maintenance.oneBot,
       ok: false,
       lastCheckedAt: checkedAt,
-      lastError: error.message
+      lastError: error.message,
+      platform: qqPlatform.describe()
     };
     if (previous.ok || previous.lastError !== error.message) {
       logger.warn("OneBot health check failed", { error }, "onebot");
@@ -4635,13 +4665,9 @@ async function performOneBotHealthCheck() {
 }
 
 async function fetchOneBotImage(file) {
-  const response = await oneBotFetch("get_image", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ file: String(file || ""), download: true })
-  });
-  const body = await readResponseJson(response).catch(() => ({}));
-  if (!response.ok || (body.status != null && body.status !== "ok")) {
+  const result = await callQqPlatform("getImage", { file: String(file || ""), download: true });
+  const body = result.body || {};
+  if (!result.ok) {
     throw new Error(`Unable to fetch QQ image ${file}`);
   }
   return body.data || body;
@@ -4651,10 +4677,10 @@ async function resolveOneBotInboundFileUrl(candidate) {
   const attempts = [];
   const request = buildOneBotInboundFileUrlRequest(candidate);
   if (request) {
-    const result = await callOneBotAction(request.endpoint, request.payload).catch((error) => ({
+    const result = await callQqPlatform(request.operation, request.payload).catch((error) => ({
       ok: false,
       error: error.message,
-      endpoint: request.endpoint
+      endpoint: request.operation
     }));
     attempts.push(result);
     const resolved = String(result?.body?.data?.url || result?.body?.url || "").trim();
@@ -7394,7 +7420,7 @@ async function buildQqGroupAdminAction(normalized, event) {
   }
 
   if (/^(群禁言列表|禁言列表)$/i.test(compact)) {
-    const result = await callOneBotAction("get_group_shut_list", { group_id: Number(groupId) });
+    const result = await callQqPlatform("getGroupShutList", { group_id: Number(groupId) });
     if (!result.ok) return { reply: formatQqWarning(formatOneBotActionFailure("读取群禁言列表", result)) };
     const members = Array.isArray(result.body?.data) ? result.body.data : [];
     const nowSeconds = Math.floor(Date.now() / 1000);
@@ -7418,7 +7444,7 @@ async function buildQqGroupAdminAction(normalized, event) {
   const wholeBanMatch = String(normalized || "").match(/^全员禁言\s*(开启|打开|启用|on|关闭|关掉|停用|off)$/i);
   if (wholeBanMatch) {
     const enable = /^(开启|打开|启用|on)$/i.test(wholeBanMatch[1]);
-    const result = await callOneBotAction("set_group_whole_ban", { group_id: Number(groupId), enable });
+    const result = await callQqPlatform("setGroupWholeBan", { group_id: Number(groupId), enable });
     return {
       reply: result.ok
         ? formatQqDone(`已${enable ? "开启" : "关闭"}全员禁言：群 ${groupId}`)
@@ -7432,7 +7458,7 @@ async function buildQqGroupAdminAction(normalized, event) {
   if (event.selfId && targetId === String(event.selfId)) return { reply: formatQqWarning("不能对 Bot 自己执行群管动作。") };
 
   if (/^(解禁言|解除禁言)/i.test(normalized)) {
-    const result = await callOneBotAction("set_group_ban", {
+    const result = await callQqPlatform("setGroupBan", {
       group_id: Number(groupId),
       user_id: Number(targetId),
       duration: 0
@@ -7442,7 +7468,7 @@ async function buildQqGroupAdminAction(normalized, event) {
 
   if (/^禁言/i.test(normalized)) {
     const duration = parseQqGroupMuteDuration(normalized);
-    const result = await callOneBotAction("set_group_ban", {
+    const result = await callQqPlatform("setGroupBan", {
       group_id: Number(groupId),
       user_id: Number(targetId),
       duration: duration.seconds
@@ -7456,7 +7482,7 @@ async function buildQqGroupAdminAction(normalized, event) {
 
   if (/^(踢人|移出群)/i.test(normalized)) {
     const rejectAddRequest = /(拒绝再加|拒绝再次加群|禁止再加|不允许再加)/i.test(normalized);
-    const result = await callOneBotAction("set_group_kick", {
+    const result = await callQqPlatform("setGroupKick", {
       group_id: Number(groupId),
       user_id: Number(targetId),
       reject_add_request: rejectAddRequest
@@ -8553,7 +8579,7 @@ async function executeQqMessageNativeTool(call, event, replyScope) {
     event,
     scopeId: getQqMemoryScopeId(event),
     ledger: qqSentMessageLedger,
-    callOneBotAction,
+    callQqPlatform,
     cards: {
       sendSegments: (segments, options) => sendQqSpecialSegments(event, segments, options),
       searchMusic: qqMusicSearch,
@@ -8594,7 +8620,7 @@ async function sendQqSpecialSegments(event, segments, { label = "", extra = null
   const payload = event.groupId
     ? { group_id: Number(event.groupId), message: segments, ...display }
     : { user_id: Number(event.senderId), message: segments, ...display };
-  const result = await callOneBotAction(event.groupId ? "send_group_msg" : "send_private_msg", payload);
+  const result = await callQqPlatform(event.groupId ? "sendGroupMessage" : "sendPrivateMessage", payload);
   if (result.ok) {
     rememberQqSentMessage(event, result, label);
     const scopeId = getQqMemoryScopeId(event);
@@ -8625,7 +8651,7 @@ async function executeQqLookupNativeTool(call, event, replyScope) {
   return executeQqLookupTool(call.arguments || {}, {
     event,
     allowedUserIds: collectQqLookupUserIds(event),
-    callOneBotAction,
+    callQqPlatform,
     assertActive: () => assertQqReplyScopeActive(replyScope)
   });
 }
@@ -8814,7 +8840,7 @@ async function executeQqArchiveNativeTool(call, event, replyScope) {
   const assertActive = () => assertQqReplyScopeActive(replyScope);
   return executeQqArchiveTool(call.arguments || {}, {
     event,
-    callAction: callOneBotAction,
+    callAction: callQqPlatform,
     maxFileBytes: qqFileMaxBytes,
     assertActive,
     downloadFile: async (candidate) => {
@@ -9176,7 +9202,7 @@ async function executeQqLikeCommand(command, event) {
     return { ok: false, command, reply: "普通群友触发时，只能给当前发送者、被 @ 或被引用的人点赞。" };
   }
   const times = Math.max(1, Math.min(10, Number(match[2]) || 1));
-  const result = await callOneBotAction("send_like", { user_id: Number(targetId), times });
+  const result = await callQqPlatform("sendLike", { user_id: Number(targetId), times });
   return {
     ok: result.ok,
     command,
@@ -9239,34 +9265,19 @@ async function handleQqRequest(entry, { approve, note = "", handledBy = "bot", a
     }, "onebot");
     return { ok: false, entry: updated || entry, error, reply: error };
   }
-  const endpoint = entry.requestType === "friend"
-    ? entry.subType === "doubt" ? "set_doubt_friends_add_request" : "set_friend_add_request"
-    : "set_group_add_request";
-  const oneBotPayload = entry.requestType === "friend"
-    ? entry.subType === "doubt"
-      ? { flag: entry.flag, approve: true }
-      : { flag: entry.flag, approve, remark: approve ? note : "" }
-    : { flag: entry.flag, sub_type: entry.subType, approve, reason: approve ? "" : note };
-  let transport = "onebot";
-  let result;
-  if (qqSocialBridge.configured) {
-    transport = "social-bridge";
-    result = await qqSocialBridge.handleRequest({
-      request_type: entry.requestType,
-      sub_type: entry.subType,
-      flag: entry.flag,
-      user_id: entry.userId,
-      group_id: entry.groupId,
-      approve,
-      note
-    });
-    if (result.unavailable) {
-      transport = "onebot-fallback";
-      result = await callOneBotAction(endpoint, oneBotPayload);
-    }
-  } else {
-    result = await callOneBotAction(endpoint, oneBotPayload);
-  }
+  // The protocol backend picks the route (native action, NapCat's social
+  // bridge, or the bridge with a native fallback when its route is missing).
+  const result = await callQqPlatform("handleRequest", {
+    request_type: entry.requestType,
+    sub_type: entry.subType,
+    flag: entry.flag,
+    user_id: entry.userId,
+    group_id: entry.groupId,
+    approve,
+    note
+  });
+  const endpoint = result.endpoint || null;
+  const transport = result.backend || null;
   if (!result.ok) {
     const error = result.error || result.body?.message || result.body?.wording || "未知错误";
     const updated = await qqRequestStore.update(entry.id, { lastError: error, handledBy, autoHandled });
@@ -9343,10 +9354,10 @@ async function executeQqAddFriendCommand(command, event) {
     return { ok: false, command, reply: "只能加这段对话里出现过的人。" };
   }
   if (state.qq.bannedUserIds.includes(targetId)) return { ok: false, command, reply: "这个人在封禁名单里。" };
-  if (!qqSocialBridge.configured) {
-    return { ok: false, command, reply: "没有配置 NapCat 社交扩展桥，发不了好友申请；不会伪报成功。" };
+  if (!qqPlatform.supports("addFriend")) {
+    return { ok: false, command, reply: `当前 QQ 协议端（${qqPlatform.backendLabel}）不支持主动发好友申请；不会伪报成功。` };
   }
-  const friends = await callOneBotAction("get_friend_list", {}).catch(() => null);
+  const friends = await callQqPlatform("getFriendList", {}).catch(() => null);
   const friendList = Array.isArray(friends?.body?.data) ? friends.body.data : [];
   if (friendList.some((friend) => String(friend?.user_id || "") === targetId)) {
     return { ok: true, command, reply: `${targetId} 已经是好友了。` };
@@ -9360,7 +9371,8 @@ async function executeQqAddFriendCommand(command, event) {
     await saveQqBotLife();
   }
   const startedAt = Date.now();
-  const bridgeResult = await qqSocialBridge.addFriend({ target_id: targetId, message, answer });
+  const bridgeResult = await callQqPlatform("addFriend", { target_id: targetId, message, answer })
+    .catch((error) => ({ ok: false, ambiguous: true, timedOut: error?.name === "TimeoutError", status: null, body: {}, error: String(error?.message || error) }));
   const result = bridgeResult.body || {};
   const details = buildQqOperationLogDetails(event, {
     operation: "friend.add",
@@ -9368,7 +9380,7 @@ async function executeQqAddFriendCommand(command, event) {
     targetType: "friend",
     kind: "friend",
     targetId,
-    endpoint: "add-friend",
+    endpoint: bridgeResult.endpoint || null,
     durationMs: Math.max(0, Date.now() - startedAt),
     httpStatus: bridgeResult.status,
     status: result.status ?? null,
@@ -9387,7 +9399,7 @@ async function executeQqAddFriendCommand(command, event) {
         : `已向 ${targetId} 发出好友申请${result.verification_mode ? `（对方设置：${result.verification_mode}）` : ""}；对方同意后才算加上，现在不要说已经是好友。`
     };
   }
-  if (bridgeResult.unavailable) return { ok: false, command, reply: "当前 NapCat 扩展桥不支持主动加好友（需要 v20 或更新）。" };
+  if (bridgeResult.unavailable) return { ok: false, command, reply: "当前 QQ 协议端或它的扩展桥不支持主动加好友（NapCat 扩展桥需要 v20 或更新）。" };
   if (result.error === "verification_required") {
     return { ok: false, command, reply: `对方需要回答验证问题${Array.isArray(result.questions) && result.questions.length ? `：${result.questions.join("；")}` : ""}。知道答案就用“答案=...”再试，不知道就别加了。` };
   }
@@ -9406,11 +9418,11 @@ async function executeQqJoinGroupCommand(command, event) {
   const parsed = parseQqActiveJoinGroupCommand(command);
   if (!parsed) return { ok: false, command, reply: "用法：/主动加群 群号 [答案=正确答案]。" };
   const { targetId } = parsed;
-  if (!qqSocialBridge.configured) {
+  if (!qqPlatform.supports("joinGroup")) {
     return {
       ok: false,
       command,
-      reply: "NapCat 的公开 OneBot 接口没有主动加群动作；当前不会伪报成功。配置 CODEX_REMOTE_CONTACT_QQ_SOCIAL_API_BASE 扩展桥后即可由 Bot 调用。"
+      reply: `当前 QQ 协议端（${qqPlatform.backendLabel}）没有主动加群动作；当前不会伪报成功。使用 NapCat 时可配置 CODEX_REMOTE_CONTACT_QQ_SOCIAL_API_BASE 扩展桥。`
     };
   }
   const endpoint = "join-group";
@@ -9426,7 +9438,8 @@ async function executeQqJoinGroupCommand(command, event) {
     ...extra
   });
   logger.info("QQ active social request started", commonLogDetails("started"), "qq", qqLogContext(event));
-  const bridgeResult = await qqSocialBridge.joinGroup(buildQqActiveJoinGroupPayload(parsed));
+  const bridgeResult = await callQqPlatform("joinGroup", buildQqActiveJoinGroupPayload(parsed))
+    .catch((error) => ({ ok: false, ambiguous: true, timedOut: error?.name === "TimeoutError", status: null, body: {}, error: String(error?.message || error) }));
   const result = bridgeResult.body || {};
   const ok = bridgeResult.ok;
   const alreadyMember = result.status === "already_member";
@@ -9474,8 +9487,8 @@ async function syncPendingQqRequests() {
     else duplicates += 1;
   };
 
-  if (qqSocialBridge.configured) {
-    const bridgeResult = await qqSocialBridge.listPendingRequests({ count: 200 });
+  if (qqPlatform.supports("listPendingRequests")) {
+    const bridgeResult = await callQqPlatform("listPendingRequests", { count: 200 });
     if (bridgeResult.ok && Array.isArray(bridgeResult.body?.requests)) {
       for (const item of bridgeResult.body.requests.slice(0, 200)) {
         await record({ post_type: "request", ...item });
@@ -9490,7 +9503,7 @@ async function syncPendingQqRequests() {
     }
   }
 
-  const groupResult = await callOneBotAction("get_group_system_msg", { count: 100 }).catch((error) => ({ ok: false, error: error.message }));
+  const groupResult = await callQqPlatform("getGroupSystemMessages", { count: 100 }).catch((error) => ({ ok: false, error: error.message }));
   if (groupResult.ok) {
     const data = groupResult.body?.data || {};
     const invited = Array.isArray(data.invited_requests) ? data.invited_requests : Array.isArray(data.InvitedRequest) ? data.InvitedRequest : [];
@@ -9529,7 +9542,11 @@ async function syncPendingQqRequests() {
     errors.push(formatOneBotActionFailure("同步群申请", groupResult));
   }
 
-  const doubtResult = await callOneBotAction("get_doubt_friends_add_request", { count: 50 }).catch((error) => ({ ok: false, error: error.message }));
+  // Plain OneBot 11 has no filtered-friend list; skip it there instead of
+  // reporting a failure on every sync.
+  const doubtResult = qqPlatform.supports("getDoubtFriendRequests")
+    ? await callQqPlatform("getDoubtFriendRequests", { count: 50 }).catch((error) => ({ ok: false, error: error.message }))
+    : { ok: true, body: { data: [] } };
   if (doubtResult.ok) {
     const items = Array.isArray(doubtResult.body?.data) ? doubtResult.body.data : [];
     for (const item of items) {
@@ -9548,6 +9565,17 @@ async function syncPendingQqRequests() {
     }
   } else {
     errors.push(formatOneBotActionFailure("同步可疑好友申请", doubtResult));
+  }
+
+  // Ordinary friend requests, where the protocol side can list them
+  // (LuckyLilliaBot with modules/llbot-extensions). Only pending ones count.
+  if (qqPlatform.supports("getFriendRequests")) {
+    const friendResult = await callQqPlatform("getFriendRequests", { count: 50 }).catch((error) => ({ ok: false, error: error.message }));
+    if (friendResult.ok) {
+      for (const item of selectPendingQqFriendRequests(friendResult.body?.data)) await record(item);
+    } else if (!friendResult.unsupported) {
+      errors.push(formatOneBotActionFailure("同步好友申请", friendResult));
+    }
   }
   return { added, duplicates, errors };
 }
@@ -9715,7 +9743,7 @@ async function notifyQqOwners(message) {
     logger.warn("QQ request notification skipped because no owner is configured", {}, "qq");
     return [];
   }
-  return Promise.all(owners.map((ownerId) => callOneBotAction("send_private_msg", {
+  return Promise.all(owners.map((ownerId) => callQqPlatform("sendPrivateMessage", {
     user_id: Number(ownerId),
     message: String(message || "").slice(0, 3500)
   }).catch((error) => ({ ok: false, error: error.message }))));
@@ -9905,6 +9933,11 @@ async function inspectQqStickerForModel(selector, command, event) {
   };
 }
 
+// /收藏表情: one sticker per turn. Duplicates (same picture already in the
+// account favorites or the local library) are refused; otherwise it goes to
+// the QQ account when the protocol side can, else into the local sticker
+// library. Tags are kept in the favorites index either way
+// (src/qq-sticker-favorites.js).
 async function favoriteReceivedQqSticker(selector, command, event) {
   const candidates = Array.isArray(event.qqReplyStickerCandidates) ? event.qqReplyStickerCandidates : [];
   if (!candidates.length) {
@@ -9930,47 +9963,94 @@ async function favoriteReceivedQqSticker(selector, command, event) {
   if (!localPath) return { ok: false, command, reply: `表情 ${candidate.name} 下载失败，没有收藏。` };
   const fileBuffer = await readFile(localPath);
   const md5 = crypto.createHash("md5").update(fileBuffer).digest("hex");
-  const existing = await buildQqAccountStickerCatalog().catch(() => []);
-  if (existing.some((item) => item.md5 && item.md5 === md5)) {
-    event.qqFavoriteStickerUsed = true;
-    return { ok: true, command, reply: `表情 ${candidate.name} 已经在 QQ 账号收藏里，不重复添加。` };
-  }
-  const payload = {
-    file: localPath,
-    file_name: candidate.file || basename(localPath),
-    file_size: String(fileBuffer.length),
-    md5,
-    is_mark_face: candidate.source === "market",
-    is_origin: true
-  };
-  if (candidate.emojiId) payload.emoji_id = candidate.emojiId;
-  if (candidate.packageId) payload.package_id = candidate.packageId;
-  const result = await callOneBotAction("add_custom_face", payload);
-  if (!result.ok) return { ok: false, command, reply: formatOneBotActionFailure("收藏表情", result) };
-  event.qqFavoriteStickerUsed = true;
-  qqAccountStickerCatalogCache.expiresAt = 0;
-
   const nativeTags = normalizeQqNativeStickerTags(candidate.tags, candidate.name);
-  let savedLabel = false;
-  if (nativeTags.length) {
-    const detail = await callOneBotAction("fetch_custom_face_detail", { count: qqAccountStickerCount }).catch(() => null);
-    const item = extractQqStickerLikeValues(detail?.body?.data)
-      .find((entry) => String(entry?.md5 || "").toLowerCase() === md5);
-    if (item?.resId && item?.emoId != null) {
-      const labeled = await callOneBotAction("set_custom_face_desc", {
-        emoji_id: item.emoId,
-        res_id: item.resId,
-        md5,
-        desc: nativeTags.join("、")
-      }).catch(() => null);
-      savedLabel = Boolean(labeled?.ok);
+  const origin = { source: candidate.source, emojiId: candidate.emojiId, packageId: candidate.packageId };
+  const logFavorite = (outcome, extra = {}) => logger.info("QQ sticker favorite recorded", buildQqOperationLogDetails(event, {
+    operation: "sticker.favorite",
+    outcome,
+    platform: qqPlatform.backendId,
+    tagCount: nativeTags.length,
+    ...extra
+  }), "qq", qqLogContext(event));
+
+  const accountCatalog = await buildQqAccountStickerCatalog().catch(() => []);
+  const duplicate = await qqStickerFavorites.findDuplicate(md5, { accountCatalog }).catch(() => null);
+  if (duplicate) {
+    event.qqFavoriteStickerUsed = true;
+    if (nativeTags.length && duplicate.where === "account") {
+      await qqStickerFavorites.rememberAccountFavorite(md5, { name: candidate.name, tags: nativeTags, origin }).catch(() => null);
     }
+    logFavorite("duplicate", { storage: duplicate.where });
+    return {
+      ok: true,
+      command,
+      reply: duplicate.where === "account"
+        ? `表情 ${candidate.name} 已经在 QQ 账号收藏里，不重复添加。`
+        : `表情 ${candidate.name} 已经在本地表情库里（${duplicate.item?.name || "已收藏"}），不重复添加。`
+    };
   }
+
+  let accountFailure = "";
+  if (qqPlatform.supports("addCustomFace")) {
+    const payload = {
+      file: localPath,
+      file_name: candidate.file || basename(localPath),
+      file_size: String(fileBuffer.length),
+      md5,
+      is_mark_face: candidate.source === "market",
+      is_origin: true
+    };
+    if (candidate.emojiId) payload.emoji_id = candidate.emojiId;
+    if (candidate.packageId) payload.package_id = candidate.packageId;
+    const result = await callQqPlatform("addCustomFace", payload).catch((error) => ({ ok: false, error: error.message }));
+    if (result.ok) {
+      event.qqFavoriteStickerUsed = true;
+      qqAccountStickerCatalogCache.expiresAt = 0;
+      await qqStickerFavorites.rememberAccountFavorite(md5, { name: candidate.name, tags: nativeTags, origin }).catch(() => null);
+      const nativeLabel = nativeTags.length ? await labelQqAccountFavorite(md5, nativeTags) : false;
+      logFavorite("saved", { storage: "account", nativeLabel });
+      return {
+        ok: true,
+        command,
+        reply: `已把 ${candidate.name} 收藏到当前 QQ 账号${nativeTags.length ? `，标签：${nativeTags.join("、")}${nativeLabel ? "" : "（记在 Bot 本地）"}` : ""}。`
+      };
+    }
+    if (!result.unsupported) accountFailure = String(result.error || result.body?.message || result.body?.wording || "未知错误").slice(0, 120);
+  }
+
+  const saved = await qqStickerFavorites.saveLocal(fileBuffer, { name: candidate.name, tags: nativeTags, origin })
+    .catch((error) => ({ ok: false, error: "write", detail: error.message }));
+  if (!saved.ok) {
+    logFavorite("failed", { storage: "local", errorCode: saved.error || "unknown" });
+    const reason = saved.error === "full"
+      ? `本地表情库已满（${saved.limit} 个）`
+      : saved.error === "type" ? "这不是 PNG/JPEG/GIF/WebP 图片" : saved.error === "size" ? "图片太大" : "写入本地表情库失败";
+    return { ok: false, command, reply: `表情 ${candidate.name} 没有收藏：${accountFailure ? `QQ 账号收藏失败（${accountFailure}），` : ""}${reason}。` };
+  }
+  event.qqFavoriteStickerUsed = true;
+  logFavorite(saved.duplicate ? "duplicate" : "saved", { storage: "local", accountFailed: Boolean(accountFailure) });
   return {
     ok: true,
     command,
-    reply: `已把 ${candidate.name} 收藏到当前 QQ 账号${savedLabel ? `，并保留标签：${nativeTags.join("、")}` : ""}。`
+    reply: `${accountFailure ? `QQ 账号收藏失败（${accountFailure}），已改存` : "已把表情存"}进 Bot 的本地表情库：${saved.entry.name}${nativeTags.length ? `，标签：${nativeTags.join("、")}` : ""}。以后可以直接用这个名字发。`
   };
+}
+
+// Writes tags onto the new account favorite when the protocol side supports
+// it (NapCat); otherwise the favorites index keeps them.
+async function labelQqAccountFavorite(md5, tags) {
+  if (!qqPlatform.supports("setCustomFaceDescription")) return false;
+  const detail = await callQqPlatform("fetchCustomFaces", { count: qqAccountStickerCount }).catch(() => null);
+  const item = extractQqStickerLikeValues(detail?.body?.data)
+    .find((entry) => String(entry?.md5 || "").toLowerCase() === md5);
+  if (!item?.resId || item?.emoId == null) return false;
+  const labeled = await callQqPlatform("setCustomFaceDescription", {
+    emoji_id: item.emoId,
+    res_id: item.resId,
+    md5,
+    desc: tags.join("、")
+  }).catch(() => null);
+  return Boolean(labeled?.ok);
 }
 
 function findQqStickerCatalogItem(catalog, selector) {
@@ -11956,7 +12036,7 @@ async function getQqReviewHistorySnapshot(event, {
     const localMessages = state.qq.memory.recentMessages[scopeId] || [];
     const history = await fetchQqHistoryForSummary({
       event,
-      callAction: callOneBotAction,
+      callAction: callQqPlatform,
       maxMessages: requestedLimit
     });
     return {
@@ -15314,22 +15394,17 @@ async function sendOneBotGroupMessage(event, rawReply, options = {}) {
 
   if (hasSendableOneBotMessage(message)) {
     assertQqReplyScopeActive(options.replyScope);
-    const response = await oneBotFetch("send_group_msg", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
+    const sent = await callQqPlatform("sendGroupMessage", {
+      group_id: Number(event.groupId),
+      message
+    }, {
       signal: options.replyScope?.signal,
-      timeoutMs: await estimateQqMediaSendTimeoutMs(mediaPaths),
-      body: JSON.stringify({
-        group_id: Number(event.groupId),
-        message
-      })
+      timeoutMs: await estimateQqMediaSendTimeoutMs(mediaPaths)
     });
-
-    const body = await readResponseJson(response).catch(() => ({}));
     messageResult = {
-      ok: response.ok && (body.status == null || body.status === "ok"),
-      status: response.status,
-      body
+      ok: sent.ok,
+      status: sent.status,
+      body: sent.body
     };
     if (messageResult.ok) rememberQqSentMessage(event, messageResult, reply);
   }
@@ -15360,7 +15435,7 @@ function startQqTypingIndicator(event) {
   const pulse = async () => {
     if (stopped || pulses >= QQ_TYPING_MAX_PULSES) return;
     pulses += 1;
-    const result = await callOneBotAction("set_input_status", {
+    const result = await callQqPlatform("setInputStatus", {
       user_id: Number(event.senderId),
       event_type: 1
     }).catch(() => null);
@@ -15718,22 +15793,17 @@ async function sendOneBotPrivateMessage(event, rawReply, options = {}) {
 
   if (hasSendableOneBotMessage(message)) {
     assertQqReplyScopeActive(options.replyScope);
-    const response = await oneBotFetch("send_private_msg", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
+    const sent = await callQqPlatform("sendPrivateMessage", {
+      user_id: Number(event.senderId),
+      message
+    }, {
       signal: options.replyScope?.signal,
-      timeoutMs: await estimateQqMediaSendTimeoutMs(mediaPaths),
-      body: JSON.stringify({
-        user_id: Number(event.senderId),
-        message
-      })
+      timeoutMs: await estimateQqMediaSendTimeoutMs(mediaPaths)
     });
-
-    const body = await readResponseJson(response).catch(() => ({}));
     messageResult = {
-      ok: response.ok && (body.status == null || body.status === "ok"),
-      status: response.status,
-      body
+      ok: sent.ok,
+      status: sent.status,
+      body: sent.body
     };
     if (messageResult.ok) rememberQqSentMessage(event, messageResult, reply);
   }
@@ -15870,13 +15940,9 @@ function getQqOutgoingMentionLocalIdentities(event) {
 
 async function fetchOneBotMessage(messageId, selfId) {
   if (!messageId) return null;
-  const response = await oneBotFetch("get_msg", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ message_id: Number(messageId) })
-  });
-  const body = await readResponseJson(response).catch(() => ({}));
-  if (!response.ok || body.status !== "ok" || !body.data) {
+  const result = await callQqPlatform("getMessage", { message_id: Number(messageId) });
+  const body = result.body || {};
+  if (!result.ok || body.status !== "ok" || !body.data) {
     throw new Error(`Unable to fetch quoted QQ message ${messageId}`);
   }
 
@@ -15913,7 +15979,7 @@ async function fetchOneBotMessage(messageId, selfId) {
 }
 
 async function fetchOneBotGroupMemberIdentity(groupId, userId) {
-  const result = await callOneBotAction("get_group_member_info", {
+  const result = await callQqPlatform("getGroupMemberInfo", {
     group_id: Number(groupId),
     user_id: Number(userId),
     no_cache: false
@@ -15951,7 +16017,7 @@ async function attachQqRobotIdentity(event, { allowPayloadMarker = false } = {})
 }
 
 async function fetchOneBotGroupIdentity(groupId) {
-  const result = await callOneBotAction("get_group_info", {
+  const result = await callQqPlatform("getGroupInfo", {
     group_id: Number(groupId),
     no_cache: false
   });
@@ -16096,18 +16162,14 @@ async function fetchOneBotForwardContent(forwardId, {
     return { text: "[嵌套聊天记录重复，已省略]", images: [], nodeCount: 0, maxDepth: depth, truncated: true };
   }
   visited.add(id);
-  const response = await oneBotFetch("get_forward_msg", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id })
-  });
-  const body = await readResponseJson(response).catch(() => ({}));
+  const forwarded = await callQqPlatform("getForwardMessage", { id });
+  const body = forwarded.body || {};
   const messages = Array.isArray(body.data?.messages)
     ? body.data.messages
     : Array.isArray(body.data)
       ? body.data
       : [];
-  if (!response.ok || body.status !== "ok" || messages.length === 0) {
+  if (!forwarded.ok || body.status !== "ok" || messages.length === 0) {
     throw new Error(`Unable to fetch forward QQ message ${id}`);
   }
 
@@ -16262,10 +16324,8 @@ async function buildQqAccountStickerCatalog() {
   }
   let result;
   try {
-    result = await callOneBotAction("fetch_custom_face_detail", { count: qqAccountStickerCount });
-    if (!result.ok) {
-      result = await callOneBotAction("fetch_custom_face", { count: qqAccountStickerCount });
-    }
+    // The backend tries the detailed list first where it has one.
+    result = await callQqPlatform("fetchCustomFaces", { count: qqAccountStickerCount });
   } catch (error) {
     qqAccountStickerCatalogCache = {
       expiresAt: now + Math.min(60 * 1000, qqAccountStickerCacheMs),
@@ -16278,7 +16338,7 @@ async function buildQqAccountStickerCatalog() {
       expiresAt: now + Math.min(60 * 1000, qqAccountStickerCacheMs),
       catalog: []
     };
-    throw new Error(result.error || `fetch_custom_face_detail failed with status ${result.status}`);
+    throw new Error(result.error || `fetchCustomFaces failed with status ${result.status}`);
   }
   const catalog = normalizeDetailedQqAccountStickerCatalog(result.body?.data);
   qqAccountStickerCatalogCache = {
@@ -16406,7 +16466,7 @@ function hasSendableOneBotMessage(message) {
 }
 
 async function uploadOneBotGroupFile(groupId, attachment, options = {}) {
-  return uploadOneBotFile("upload_group_file", {
+  return uploadOneBotFile("uploadGroupFile", {
     group_id: Number(groupId),
     file: toOneBotLocalFileUri(attachment.path),
     name: attachment.name || basename(attachment.path)
@@ -16414,42 +16474,32 @@ async function uploadOneBotGroupFile(groupId, attachment, options = {}) {
 }
 
 async function uploadOneBotPrivateFile(userId, attachment, options = {}) {
-  return uploadOneBotFile("upload_private_file", {
+  return uploadOneBotFile("uploadPrivateFile", {
     user_id: Number(userId),
     file: toOneBotLocalFileUri(attachment.path),
     name: attachment.name || basename(attachment.path)
   }, { ...options, size: attachment.size });
 }
 
-// NapCat answers an upload only after QQ has the whole file, so the wait
-// grows with the file instead of using the ordinary request timeout.
-async function uploadOneBotFile(endpoint, payload, { signal, size = 0 } = {}) {
-  let response;
+// The protocol side answers an upload only after QQ has the whole file, so
+// the wait grows with the file instead of using the ordinary request timeout.
+async function uploadOneBotFile(operation, payload, { signal, size = 0 } = {}) {
   try {
-    response = await oneBotFetch(endpoint, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
+    const result = await callQqPlatform(operation, payload, {
       signal,
-      timeoutMs: estimateOneBotTransferTimeoutMs(size, { minMs: oneBotRequestTimeoutMs }),
-      body: JSON.stringify(payload)
+      timeoutMs: estimateOneBotTransferTimeoutMs(size, { minMs: oneBotRequestTimeoutMs })
     });
+    return { ok: result.ok, status: result.status, body: result.body, endpoint: result.endpoint || operation, ...(result.ok ? {} : { error: result.error }) };
   } catch (error) {
     if (signal?.aborted) throw error;
     return {
       ok: false,
-      endpoint,
+      endpoint: operation,
       error: error?.name === "TimeoutError"
         ? "QQ 上传文件超时，没有确认送达（可能仍在后台传完，先别重发，问一下对方收到没有）。"
         : `QQ 上传文件失败：${String(error?.message || error)}`
     };
   }
-  const body = await readResponseJson(response).catch(() => ({}));
-  return {
-    ok: response.ok && (body.status == null || body.status === "ok"),
-    status: response.status,
-    body,
-    endpoint
-  };
 }
 
 // Outgoing pictures are uploaded inside the message itself; the timeout
@@ -16502,30 +16552,23 @@ function withQqAttachmentNotes(result, notes = []) {
 }
 
 async function sendOneBotPoke({ groupId, userId }) {
-  const attempts = buildOneBotPokeAttempts({ groupId, userId });
-  const results = [];
-  for (const attempt of attempts) {
-    const result = await callOneBotAction(attempt.endpoint, attempt.payload).catch((error) => ({
-      ok: false,
-      error: error.message,
-      endpoint: attempt.endpoint
-    }));
-    results.push(result);
-    if (result.ok) return result;
-  }
-  return {
-    ...(results.at(-1) || { ok: false }),
-    ok: false,
-    attempts: results,
-    error: summarizePokeFailures(results) || "No OneBot poke endpoint attempted"
-  };
+  const params = buildQqPokeParams({ groupId, userId });
+  if (!params) return { ok: false, attempts: [], error: "No valid QQ poke target" };
+  const result = await callQqPlatform("poke", params).catch((error) => ({ ok: false, error: error.message, endpoint: "poke" }));
+  if (result.ok) return result;
+  const attempts = result.attempts || [result];
+  return { ...result, ok: false, attempts, error: summarizePokeFailures(attempts) || result.error || "QQ poke failed" };
 }
 
-async function callOneBotAction(endpoint, payload) {
+// The OneBot HTTP transport under the internal QQ platform API. Nothing else
+// posts to the protocol side directly: use callQqPlatform(operation, ...).
+async function postOneBotAction(endpoint, payload, { signal, timeoutMs } = {}) {
   const response = await oneBotFetch(endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(payload)
+    signal,
+    timeoutMs,
+    body: JSON.stringify(payload ?? {})
   });
   const body = await readResponseJson(response).catch(() => ({}));
   return {
@@ -16626,12 +16669,19 @@ async function handleApi(req, res) {
   const isOneBotWebhook = requestUrl.pathname === "/api/onebot/event";
   const trustedLoopbackRequest = isTrustedLoopbackRequest(req);
   let trustedOneBotRequest = false;
+  // A signed OneBot event (X-Signature, no bearer token) is trusted only after
+  // its raw body matches; the webhook handler checks that while reading it.
+  let oneBotSignaturePending = false;
   const oneBotWebhookToken = oneBotAccessToken || environmentManagementApiToken;
   if (isOneBotWebhook && oneBotWebhookToken) {
     trustedOneBotRequest = requestHasValidToken(req, oneBotWebhookToken, {
       alternativeHeaders: oneBotAccessToken ? ["x-onebot-access-token"] : ["x-codex-api-token"]
     });
-    if (!trustedOneBotRequest) return sendJson(res, 401, { error: "OneBot authentication required" });
+    if (!trustedOneBotRequest && oneBotAccessToken && hasOneBotSignatureHeader(req)) {
+      oneBotSignaturePending = true;
+    } else if (!trustedOneBotRequest) {
+      return sendJson(res, 401, { error: "OneBot authentication required" });
+    }
   } else if (isOneBotWebhook) {
     trustedOneBotRequest = trustedLoopbackRequest;
     if (!trustedOneBotRequest) {
@@ -17536,7 +17586,14 @@ async function handleApi(req, res) {
   }
 
   if (req.method === "POST" && req.url === "/api/onebot/event") {
-    const payload = await readBody(req, { requireJson: true, maxBytes: 256 * 1024 });
+    const payload = await readBody(req, {
+      requireJson: true,
+      maxBytes: 256 * 1024,
+      verifyRaw: oneBotSignaturePending
+        ? (raw) => oneBotSignatureMatches(raw, req.headers["x-signature"], oneBotAccessToken)
+        : null
+    });
+    if (oneBotSignaturePending) trustedOneBotRequest = true;
     if (payload.post_type === "request") {
       return sendJson(res, 200, await handleIncomingOneBotRequest(payload, { trustedSource: trustedOneBotRequest }));
     }
