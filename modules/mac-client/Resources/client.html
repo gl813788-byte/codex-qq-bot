@@ -430,7 +430,8 @@
                 </div>
                 <div class="tuning-grid">
                   <label class="field"><span data-i18n="judgeProvider">模型服务</span><select id="botJudgeProvider"><optgroup label="订阅（本机 CLI 登录）" data-i18n-label="judgeProviderGroupSubscription"><option value="codex" data-i18n="judgeProviderCodex">Codex 订阅</option><option value="claude" data-i18n="judgeProviderClaude">Claude 订阅</option></optgroup><optgroup label="API Key" data-i18n-label="judgeProviderGroupApi"><option value="openrouter">OpenRouter</option><option value="deepseek">DeepSeek</option><option value="custom" data-i18n="judgeProviderCustom">自定义兼容服务</option></optgroup></select></label>
-                  <label class="field"><span data-i18n="judgeModel">判定模型</span><input id="botJudgeModel" list="botJudgeModelOptions" autocomplete="off" spellcheck="false" /><datalist id="botJudgeModelOptions"></datalist></label>
+                  <label class="field"><span data-i18n="judgeModel">判定模型</span><select id="botJudgeModelPick"></select></label>
+                  <label id="botJudgeModelCustomField" class="field" hidden><span data-i18n="judgeModelCustom">自定义判定模型</span><input id="botJudgeModel" maxlength="200" autocomplete="off" spellcheck="false" data-i18n-placeholder="judgeModelCustomPlaceholder" placeholder="这个服务支持的模型名" /></label>
                   <label class="field" data-judge-http><span data-i18n="judgeTimeout">静默超时（ms）</span><input id="botJudgeTimeout" type="number" min="1500" max="20000" step="100" /></label>
                   <label class="field" data-judge-subscription hidden><span data-i18n="judgeEffort">思考强度</span><select id="botJudgeEffort"><option value="minimal">minimal</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select></label>
                   <label class="field" data-judge-subscription hidden><span data-i18n="judgeAgentTimeout">整轮超时（ms）</span><input id="botJudgeAgentTimeout" type="number" min="15000" max="300000" step="1000" /></label>
@@ -640,8 +641,9 @@
                   <div id="aiClaudeGroup" class="form-grid span-2 ai-engine-group" data-engine="claude">
                     <div class="subhead span-2"><h3 data-i18n="aiClaudeGroup">Claude Code</h3><span id="aiClaudeBadge" class="badge off"></span></div>
                     <p id="aiClaudeNote" class="ai-engine-note span-2"></p>
-                    <label class="field"><span data-i18n="engineModel">模型</span><input id="aiClaudeModel" list="aiClaudeModelOptions" maxlength="120" autocomplete="off" spellcheck="false" /><datalist id="aiClaudeModelOptions"></datalist></label>
+                    <label class="field"><span data-i18n="engineModel">模型</span><select id="aiClaudeModel"></select></label>
                     <label class="field"><span data-i18n="engineEffort">思考强度</span><select id="aiClaudeEffort"></select></label>
+                    <label id="aiClaudeModelCustomField" class="field span-2" hidden><span data-i18n="claudeModelCustom">自定义模型名</span><input id="aiClaudeModelCustom" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="claudeModelCustomPlaceholder" placeholder="例如 claude-opus-5-5 或 opus[1m]" /></label>
                   </div>
                   <div id="aiCodexGroup" class="form-grid span-2 ai-engine-group" data-engine="codex">
                     <div class="subhead span-2"><h3 data-i18n="aiCodexGroup">Codex</h3><span id="aiCodexBadge" class="badge off"></span></div>

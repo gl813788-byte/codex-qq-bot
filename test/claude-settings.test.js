@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  CLAUDE_MODEL_ALIASES,
+  CLAUDE_MODEL_IDS,
+  CLAUDE_MODEL_SUGGESTIONS,
   CLAUDE_REASONING_EFFORTS,
   applyClaudeSettingsPatch,
   isValidClaudeModel,
@@ -18,6 +21,14 @@ test("Claude model names accept aliases and full ids but nothing shell-like", ()
     assert.equal(isValidClaudeModel(model), false, model);
   }
   assert.deepEqual(CLAUDE_REASONING_EFFORTS, ["low", "medium", "high", "xhigh", "max"]);
+});
+
+test("the offered Claude models list every alias the CLI names, then pinned ids", () => {
+  for (const alias of ["fable", "opus", "sonnet", "haiku"]) assert.ok(CLAUDE_MODEL_ALIASES.includes(alias), alias);
+  assert.deepEqual(CLAUDE_MODEL_SUGGESTIONS, [...CLAUDE_MODEL_ALIASES, ...CLAUDE_MODEL_IDS]);
+  assert.equal(new Set(CLAUDE_MODEL_SUGGESTIONS).size, CLAUDE_MODEL_SUGGESTIONS.length);
+  for (const model of CLAUDE_MODEL_SUGGESTIONS) assert.equal(isValidClaudeModel(model), true, model);
+  assert.ok(CLAUDE_MODEL_IDS.every((model) => model.startsWith("claude-")));
 });
 
 test("saved Claude settings fall back to the environment defaults field by field", () => {

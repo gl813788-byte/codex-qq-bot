@@ -138,10 +138,11 @@ test("the main-model card puts the active engine's group first and saves Claude 
     assert.notEqual(start, -1, `client-persona.js must define ${name}`);
     return personaScript.slice(asyncStart, end + 2);
   };
-  const element = (id) => ({ id, textContent: "", className: "", innerHTML: "", value: "", dataset: {}, focus() {} });
+  const focused = [];
+  const element = (id) => ({ id, textContent: "", className: "", innerHTML: "", value: "", hidden: false, dataset: {}, focus() { focused.push(id); } });
   const nodes = Object.fromEntries([
-    "aiSettingsHint", "aiClaudeBadge", "aiCodexBadge", "aiClaudeNote", "aiCodexNote", "aiClaudeModel", "aiClaudeModelOptions",
-    "aiClaudeEffort", "aiModel", "aiEffort", "aiServiceTier", "aiSummary", "aiPersonality"
+    "aiSettingsHint", "aiClaudeBadge", "aiCodexBadge", "aiClaudeNote", "aiCodexNote", "aiClaudeModel", "aiClaudeModelCustom",
+    "aiClaudeModelCustomField", "aiClaudeEffort", "aiModel", "aiEffort", "aiServiceTier", "aiSummary", "aiPersonality"
   ].map((id) => [id, element(id)]));
   const claudeGroup = element("aiClaudeGroup");
   const codexGroup = element("aiCodexGroup");
@@ -186,7 +187,14 @@ test("the main-model card puts the active engine's group first and saves Claude 
   const admin = {
     agent: { engine: "claude", drawing: "codex", modelCatalog: false },
     ai: { model: "gpt-x", reasoningEffort: "high", reasoningSummary: "auto", personality: "none", serviceTier: "" },
-    claude: { model: "sonnet", reasoningEffort: "", suggestions: ["opus", "sonnet", "haiku"], efforts: ["low", "high"], defaultModel: "opus" },
+    claude: {
+      model: "sonnet",
+      reasoningEffort: "",
+      suggestions: ["fable", "opus", "sonnet", "haiku", "claude-opus-5-5"],
+      aliases: ["fable", "opus", "sonnet", "haiku"],
+      efforts: ["low", "high"],
+      defaultModel: "opus"
+    },
     models: []
   };
   context.personaUi.admin = admin;
@@ -197,22 +205,98 @@ test("the main-model card puts the active engine's group first and saves Claude 
   assert.equal(nodes.aiCodexBadge.textContent, "未使用");
   assert.equal(nodes.aiClaudeNote.textContent, "claude-active opus");
   assert.equal(nodes.aiCodexNote.textContent, "codex-draws");
+  // Every model is a real option whatever is saved (a datalist hid all but
+  // the saved one), grouped as aliases and pinned versions, then "custom".
   assert.equal(nodes.aiClaudeModel.value, "sonnet");
+  const options = [...nodes.aiClaudeModel.innerHTML.matchAll(/<option value="([^"]*)">/g)].map((match) => match[1]);
+  assert.deepEqual(options, ["fable", "opus", "sonnet", "haiku", "claude-opus-5-5", ""]);
+  assert.match(nodes.aiClaudeModel.innerHTML, /<optgroup label="claudeModelAliases">(?:(?!<\/optgroup>).)*value="fable"/);
+  assert.match(nodes.aiClaudeModel.innerHTML, /<optgroup label="claudeModelPinned"><option value="claude-opus-5-5">/);
+  assert.equal(nodes.aiClaudeModelCustomField.hidden, true);
   assert.match(nodes.aiClaudeEffort.innerHTML, /跟随 Codex（high）/);
   assert.equal(nodes.aiClaudeEffort.value, "");
 
-  nodes.aiClaudeModel.value = " haiku ";
+  nodes.aiClaudeModel.value = "haiku";
   nodes.aiClaudeEffort.value = "low";
   await context.save(null, { announce: false });
   assert.deepEqual(posted.at(-1).body.claude, { model: "haiku", reasoningEffort: "low" });
   assert.equal(posted.at(-1).body.model, "gpt-x");
-  nodes.aiClaudeModel.value = "bad model";
+  // "Custom" (the empty value) saves the typed name.
+  nodes.aiClaudeModel.value = "";
+  nodes.aiClaudeModelCustom.value = " opus[1m] ";
+  await context.save(null, { announce: false });
+  assert.deepEqual(posted.at(-1).body.claude, { model: "opus[1m]", reasoningEffort: "low" });
+  nodes.aiClaudeModelCustom.value = "bad model";
   assert.equal(await context.save(null, { announce: false }), false);
   assert.ok(posted.at(-1).toast);
+  assert.equal(focused.at(-1), "aiClaudeModelCustom");
+
+  // A saved model outside the list opens as "custom" with its name filled in.
+  context.render({ ...admin, claude: { ...admin.claude, model: "claude-opus-4-5" } });
+  assert.equal(nodes.aiClaudeModel.value, "");
+  assert.equal(nodes.aiClaudeModelCustom.value, "claude-opus-4-5");
+  assert.equal(nodes.aiClaudeModelCustomField.hidden, false);
 
   // With Codex answering, its group leads and Claude says when it is used.
   context.render({ ...admin, agent: { engine: "codex", drawing: "native", modelCatalog: true } });
   assert.deepEqual(form.children.map((child) => child.id), ["aiCodexGroup", "aiClaudeGroup", "actions"]);
   assert.equal(nodes.aiCodexBadge.textContent, "当前引擎");
   assert.equal(nodes.aiClaudeNote.textContent, "claude-standby");
+});
+
+test("the judge model picker lists every model for the provider and keeps custom names", () => {
+  const pick = (name) => {
+    const start = personaScript.indexOf(`function ${name}(`);
+    assert.notEqual(start, -1, `client-persona.js must define ${name}`);
+    return personaScript.slice(start, personaScript.indexOf("\n}\n", start) + 2);
+  };
+  const focused = [];
+  const element = (id) => ({ id, innerHTML: "", value: "", hidden: false, focus() { focused.push(id); } });
+  const nodes = Object.fromEntries(["botJudgeModelPick", "botJudgeModel", "botJudgeModelCustomField", "botJudgeEffort", "botJudgeProvider"]
+    .map((id) => [id, element(id)]));
+  const context = {
+    $: (selector) => nodes[selector.slice(1)],
+    t: (key) => key,
+    escapeHtml: (value) => String(value),
+    app: { state: { qq: { interestSettings: { providers: [{ id: "openrouter", defaultModel: "openrouter/free" }] } } } },
+    personaUi: { interestModels: { claudeModels: ["fable", "opus", "sonnet", "haiku", "claude-haiku-5-5"], codexModels: [{ model: "gpt-x", isDefault: true }] } }
+  };
+  vm.runInNewContext(
+    [pick("personaFillModelOptions"), pick("pickJudgeModel"), pick("syncJudgeEffortOptions"),
+      "this.fill = personaFillModelOptions; this.choose = pickJudgeModel;"].join("\n"),
+    context,
+    { timeout: 100 }
+  );
+  const options = () => [...nodes.botJudgeModelPick.innerHTML.matchAll(/<option value="([^"]*)">/g)].map((match) => match[1]);
+
+  // A saved "haiku" no longer hides the other Claude models.
+  nodes.botJudgeProvider.value = "claude";
+  nodes.botJudgeModel.value = "haiku";
+  context.fill("claude");
+  assert.deepEqual(options(), ["fable", "opus", "sonnet", "haiku", "claude-haiku-5-5", ""]);
+  assert.equal(nodes.botJudgeModelPick.value, "haiku");
+  assert.equal(nodes.botJudgeModelCustomField.hidden, true);
+
+  // Picking a listed model writes the saved value; "custom" opens the box.
+  nodes.botJudgeModelPick.value = "sonnet";
+  context.choose();
+  assert.equal(nodes.botJudgeModel.value, "sonnet");
+  nodes.botJudgeModelPick.value = "";
+  context.choose();
+  assert.equal(nodes.botJudgeModel.value, "sonnet");
+  assert.equal(nodes.botJudgeModelCustomField.hidden, false);
+  assert.equal(focused.at(-1), "botJudgeModel");
+
+  // Any other name (an OpenRouter model, say) shows as custom.
+  nodes.botJudgeProvider.value = "openrouter";
+  nodes.botJudgeModel.value = "vendor/some-model";
+  context.fill("openrouter");
+  assert.deepEqual(options(), ["openrouter/free", ""]);
+  assert.equal(nodes.botJudgeModelPick.value, "");
+  assert.equal(nodes.botJudgeModelCustomField.hidden, false);
+  nodes.botJudgeProvider.value = "codex";
+  nodes.botJudgeModel.value = "default";
+  context.fill("codex");
+  assert.deepEqual(options(), ["default", "gpt-x", ""]);
+  assert.equal(nodes.botJudgeModelPick.value, "default");
 });

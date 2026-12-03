@@ -73,7 +73,6 @@ import { prepareQqOutboundReplyMarkers, writeQqInlineAttachments } from "./app/q
 import { importRecentCodexGeneratedImages, parseQqAgentOutputWithAttachmentImport } from "./infrastructure/codex/qq-agent-attachments.js";
 import { createQqZoneClient } from "./qq-qzone.js";
 import {
-  CLAUDE_INTEREST_MODEL_SUGGESTIONS,
   getDefaultInterestModel,
   isSubscriptionInterestProvider,
   normalizeInterestAgentTimeoutMs,
@@ -476,6 +475,7 @@ import {
 } from "./infrastructure/codex/qq-turn-runner.js";
 import { detectClaudeConnection, isExecutableOnPath } from "./infrastructure/claude/claude-child-env.js";
 import {
+  CLAUDE_MODEL_ALIASES,
   CLAUDE_MODEL_SUGGESTIONS,
   CLAUDE_REASONING_EFFORTS,
   normalizeClaudeSettings
@@ -3867,7 +3867,7 @@ async function buildDashboardInterestModelStatus({ refresh = false } = {}) {
     settings: readDashboardInterestSettings(state),
     codexModels,
     codexModelError,
-    claudeModels: [...CLAUDE_INTEREST_MODEL_SUGGESTIONS],
+    claudeModels: [...CLAUDE_MODEL_SUGGESTIONS],
     subscriptionQueue: qqSubscriptionInterestRunner.snapshot(),
     vision: { mode: qqProactiveJudgeVision, cache: qqInterestVisionCache.snapshot() }
   };
@@ -3994,7 +3994,8 @@ async function buildDashboardAdminSettings({ refresh = false } = {}) {
     },
     claude: {
       ...claude,
-      suggestions: [...new Set([...CLAUDE_MODEL_SUGGESTIONS, claude.model])],
+      suggestions: [...CLAUDE_MODEL_SUGGESTIONS],
+      aliases: [...CLAUDE_MODEL_ALIASES],
       efforts: [...CLAUDE_REASONING_EFFORTS],
       // Where the model and effort came from before the dashboard saved them.
       defaultModel: claudeModel,
