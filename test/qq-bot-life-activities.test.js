@@ -105,7 +105,7 @@ test("cards: dice, music search and contact shares are bounded real sends", asyn
       sent.push({ segments, label });
       return { ok: true };
     },
-    callOneBotAction: async (action) => (action === "ArkSharePeer" ? { ok: true, body: { data: { arkJson: "{\"app\":\"com.tencent.contact.lua\"}" } } } : { ok: false }),
+    callQqPlatform: async (action) => (action === "shareContact" ? { ok: true, body: { data: { segment: { type: "json", data: { data: "{\"app\":\"com.tencent.contact.lua\"}" } } } } } : { ok: false }),
     searchMusic: async () => [{ id: "186016", name: "晴天", artists: "周杰伦" }],
     allowedContactIds: new Set(["22222"])
   };

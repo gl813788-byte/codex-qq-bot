@@ -222,10 +222,11 @@ The QQ bot is also a working Agent, so by default every native Codex feature and
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ONEBOT_API_BASE` | `http://127.0.0.1:3000` | OneBot HTTP API |
-| `ONEBOT_ACCESS_TOKEN` | empty | Preferred OneBot token |
+| `ONEBOT_ACCESS_TOKEN` | empty | Preferred OneBot token; sent as a bearer token to the protocol side, and webhook events are accepted with that bearer token or with its OneBot 11 `X-Signature` (HMAC-SHA1 of the body, what LuckyLilliaBot sends) |
+| `CODEX_REMOTE_CONTACT_QQ_PLATFORM` | `auto` | QQ protocol side backend of the internal platform API: `auto` detects it from `get_version_info`, or `llbot`, `napcat`, `onebot11`; unknown values mean `auto` |
 | `CODEX_REMOTE_CONTACT_ONEBOT_TOKEN` | empty | Compatible token name |
 | `CODEX_REMOTE_CONTACT_ONEBOT_TIMEOUT_MS` | `10000` | API timeout, bounded 1–30 seconds |
-| `CODEX_REMOTE_CONTACT_ONEBOT_MAX_CONCURRENCY` | `8` | Active webhooks, bounded 1–32; a slot covers parsing and remembering one event, and the judgment and reply continue after NapCat is answered |
+| `CODEX_REMOTE_CONTACT_ONEBOT_MAX_CONCURRENCY` | `8` | Active webhooks, bounded 1–32; a slot covers parsing and remembering one event, and the judgment and reply continue after the protocol side is answered |
 | `CODEX_REMOTE_CONTACT_ONEBOT_MAX_PENDING` | `32` | Pending webhooks, bounded 0–256 |
 
 Use the same token on both sides. Without one, the webhook trusts only requests whose Host and actual peer address are both loopback.
@@ -257,7 +258,7 @@ Use the same token on both sides. Without one, the webhook trusts only requests 
 | `CODEX_REMOTE_CONTACT_QQ_BUBBLE_SEPARATOR` | `|||` | Multi-bubble separator |
 | `..._BUBBLE_SEND_DELAY_MS` | `650` | Base inter-bubble delay |
 | `CODEX_REMOTE_CONTACT_QQ_TYPING_PACE` | `1` | Follow-up bubbles wait in proportion to their length, like typing (capped at 4.2 s); `0` keeps the fixed learned gap |
-| `CODEX_REMOTE_CONTACT_QQ_TYPING_INDICATOR` | `1` | Private chats show QQ's "typing…" status through NapCat `set_input_status` while a reply is generated; `0` disables it |
+| `CODEX_REMOTE_CONTACT_QQ_TYPING_INDICATOR` | `1` | Private chats show QQ's "typing…" status through the protocol side's `set_input_status` while a reply is generated; `0` disables it |
 | `CODEX_REMOTE_CONTACT_QQ_DAILY_ROUTINE` | `1` | Plan the Bot's daily routine with one small tool-free model task per routine day (after 05:00, only while the model queue is idle); `0` disables it |
 | `..._BUBBLE_MAX_CHARS` | `900` | Safe character limit per QQ message, bounded 200–4000 |
 | `..._BUBBLE_MAX_COUNT` | `24` | Maximum bubbles per reply, bounded 1–64 |

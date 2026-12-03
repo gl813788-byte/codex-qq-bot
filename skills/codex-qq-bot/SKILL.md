@@ -2,11 +2,12 @@
 name: codex-qq-bot
 description: |
   Maintain, modify, deploy, operate, and diagnose the Codex QQ Bot project and
-  its NapCat + OneBot bridge from a Codex or Claude Code session. Use for work
-  on the local Codex-Remote-Contact checkout, including QQ message behavior,
-  proactive interest, prompts, memory/persona, dashboard/API, configuration,
-  tests, deployment, logs, startup, login recovery, OneBot, NapCat, ncc, and
-  switching the bot between the Codex and Claude Code engines.
+  its QQ protocol side (LuckyLilliaBot or NapCat over OneBot 11) from a Codex
+  or Claude Code session. Use for work on the local Codex-Remote-Contact
+  checkout, including QQ message behavior, proactive interest, prompts,
+  memory/persona, dashboard/API, configuration, tests, deployment, logs,
+  startup, login recovery, OneBot, LuckyLilliaBot, NapCat, ncc, and switching
+  the bot between the Codex and Claude Code engines.
 ---
 
 # Codex QQ Bot maintenance
@@ -41,7 +42,11 @@ On this configured machine:
 - Checkout: `/root/Codex-Remote-Contact`
 - Machine controller: `ncc` / `/root/napcat-codex-control.sh`
 - Persistent controller config: `/root/.napcat-codex-control.env`
-- NapCat WebUI: `http://127.0.0.1:6099/webui`
+- QQ protocol side: LuckyLilliaBot 9 in pure-protocol mode (`QQ_BACKEND=llbot`
+  in the controller config; no QQ client or Xvfb), installed at
+  `/root/LuckyLillia`, screen `llbot`, log `/root/LuckyLillia/llbot-screen.log`,
+  WebUI `http://127.0.0.1:3080` (loopback). NapCat (died 2026-11) stays
+  installed as `QQ_BACKEND=napcat`; its WebUI was `http://127.0.0.1:6099/webui`.
 - OneBot API: `http://127.0.0.1:3000`
 - Hub and dashboard: `http://127.0.0.1:3789`
 - Structured log default: `runtime/logs/hub.jsonl`
@@ -93,8 +98,63 @@ The repository helper is a different command surface and remains available as
 `ncc help` before assuming which controller is installed. Do not replace an
 existing same-name controller or create extra shortcut scripts.
 
-Do not start the removed `~/.claude-to-im` daemon. This setup uses NapCat +
-OneBot + the current Hub.
+Do not start the removed `~/.claude-to-im` daemon. This setup uses
+LuckyLilliaBot (or NapCat) + OneBot + the current Hub.
+
+## QQ protocol side
+
+Every request to the protocol side goes through the internal QQ platform API
+(`src/infrastructure/qq-platform/`): `callQqPlatform(operation, params,
+options)` with camelCase operations from `qq-platform-operations.js`; never
+post a OneBot action directly or pass action names around. Each protocol side
+is one backend in `qq-platform-backends.js` (`llbot`, `napcat`, `onebot11`)
+mapping operations to actions, payload/response translations, NapCat's social
+bridge, Hub-local answers or fallback lists; `false` means unsupported and
+callers must say so instead of pretending. A thrown write is never retried on
+another route, and an ambiguous bridge result stops the chain.
+`CODEX_REMOTE_CONTACT_QQ_PLATFORM` defaults to `auto` (detected from
+`get_version_info`, again after the protocol side comes back); the controller
+passes `QQ_BACKEND`. `/api/maintenance` `oneBot.platform` lists the active
+backend and its unsupported operations. A new protocol side means one new
+backend plus controller start/stop functions; callers stay unchanged.
+
+LuckyLilliaBot facts on this machine:
+
+- Login needs the Auth Token in
+  `bin/llbot/data/plugin-data/@luckylillia-dev+plugin-nt-protocol/auth_token.txt`
+  (mode 600; never print or commit it). First-start data migration wiped a
+  token written beforehand. The session is saved next to it, so restarts do
+  not need a new QR code unless QQ invalidates it (a password change kicks it
+  with code 1001 and LLBot shows a new QR code by itself).
+- `ncc login` prints the current QR code and the PNG path; send the PNG to the
+  user. A code lasts about two minutes and is renewed automatically.
+- `get_login_info` answers from cache even while logged out: confirm another
+  action (for example `get_friend_list`) works; "Direct client not logged in"
+  means the session was kicked.
+- LLBot 9.0.11 aborts under PRoot because `/proc/self/ns/pid` is missing; the
+  controller re-applies a one-line `.catch` patch to `bin/llbot/llbot-core.js`
+  before each start (`--update` replaces the file).
+- The controller starts it with `env -i` (no Hub secrets) and repeats the
+  OneBot flags, so its HTTP API stays on `127.0.0.1:3000` and events post to
+  the Hub. It sends events with `X-Signature` only when a token is set; the
+  Hub verifies that HMAC. LLBot logs request tokens in plaintext, so this
+  machine keeps the loopback link without a token.
+- This project's LLBot plugin `modules/llbot-extensions/` (package
+  `luckylillia-plugin-codex-remote-contact`) adds `get_mini_app_ark`,
+  `add_custom_face`, `get_friend_requests` and experimental
+  `send_friend_request` / `join_group_request` (legacy JCE
+  `friendlist.addFriend` and `ProfileService.GroupMngReq`; QQ may refuse
+  them). `ncc llbot` copies it into
+  `bin/llbot/data/plugins/codex-remote-contact/` when it changed and passes
+  `--plugin`; a changed plugin needs an LLBot restart. LLBot logs
+  `已注册 OneBot 扩展动作` on load. Still unsupported: labels on favorite
+  stickers; NapCat's bridge-only pending list is covered by the native group,
+  doubt and ordinary friend-request sync. Contact cards use native `contact`
+  segments. Restart LLBot or the Hub only after reading
+  `/api/maintenance` `agent.queue` in a separate step: a restart during a
+  turn drops its `qq_chat.send` bubbles.
+- memguard protects `LuckyLillia` and `/llbot/` processes; `ncc llbot`/`ncc qq`
+  are reviewed as stack starts.
 
 ## Required workflow
 
@@ -139,6 +199,7 @@ subsystems belong in focused modules.
 | Opt-in lean Codex config (off by default) | `src/infrastructure/codex/codex-lean-config.js` |
 | Structured final output (inner thought, sticker, mood) | `src/infrastructure/codex/qq-agent-output.js` |
 | Sticker search, reactions/recall, profile lookups | `src/qq-sticker-search.js`, `src/app/qq-sticker-tool.js`, `src/app/qq-message-tools.js`, `src/app/qq-lookup-tool.js` |
+| Sticker favorites: MD5 dedupe, account-or-local storage, favorite tags | `src/qq-sticker-favorites.js` (`data/qq-sticker-favorites.json`, files in `data/qq-stickers`) |
 | Bot mood, inner thoughts, daily routine | `src/qq-bot-life-state.js`, `src/qq-bot-daily-routine.js` |
 | How mood and vocabulary show this turn (typing ideas, worn-out words, fresh expressions) | `src/qq-bot-expression.js` |
 | Bracketed actions that must really happen (claims, evidence, refusal, stripping) | `src/qq-action-claims.js` |
@@ -539,7 +600,7 @@ refactor with a behavior change.
   `memory.bot_routine`, `memory.relationship`, `memory.language_habit`,
   `memory.persona_self_edit`, `interest.model_test`, `media.tool`,
   `media.voice`, `agent.subagent`, `memory.life_activity`,
-  `social.qzone_self`, `social.card`, `friend.add`, `memory.bot_drawing`,
+  `social.qzone_self`, `social.card`, `sticker.favorite`, `friend.add`, `memory.bot_drawing`,
   `media.update`, `history.archive`, `reply.send_tool`, `social.bracket_action`,
   `reply.attachment_prepare`, `agent.tool`,
   `agent.native_tool` and `agent.codex_drawing`. Tool logs carry `activity`
@@ -778,6 +839,10 @@ Common machine-controller intent:
 | Status | `ncc status` |
 | Start stack | `ncc all` |
 | Reconnect after login | `ncc connect` |
+| Show or set the QQ protocol side | `ncc backend` / `ncc backend llbot` / `ncc backend napcat` |
+| Start / stop the configured protocol side | `ncc qq` / `ncc stop-qq` |
+| Start / stop LuckyLilliaBot only | `ncc llbot` / `ncc stop-llbot` |
+| Show the LuckyLilliaBot login QR code | `ncc login` |
 | Start NapCat only | `ncc napcat` |
 | Stop NapCat and its Xvfb session | `ncc stop-napcat` |
 | Remove leftovers (dead screens, stale X11 sockets/locks, xvfb-run dirs, PID files; orphaned turn CLIs only while no Hub runs) | `ncc cleanup` (also runs before every start) |
@@ -800,13 +865,15 @@ Start/recovery sequence:
    terminal it first asks for the engine; from an agent shell without a TTY it
    uses the saved `AGENT_ENGINE`, so set it with `ncc engine <name>` first when
    the user asked for a specific engine.
-4. If OneBot is unavailable, inspect the NapCat screen output. If a QR login is
-   required, give the user the URL and pause for their scan.
+4. If OneBot is unavailable, inspect the protocol side's output
+   (`ncc login` / `llbot-screen.log` for LuckyLilliaBot, the `napcat` screen
+   for NapCat). If a QR login is required, send the user the QR picture and
+   pause for their scan.
 5. After login, run `ncc connect` and repeat acceptance.
 
-Do not kill QQ, NapCat, Node, or screen sessions merely to inspect status. After
-dashboard or Hub code changes, first confirm no active QQ generation, then stop
-and start only the Hub; leave NapCat running.
+Do not kill QQ, LuckyLilliaBot, NapCat, Node, or screen sessions merely to
+inspect status. After dashboard or Hub code changes, first confirm no active QQ
+generation, then stop and start only the Hub; leave the protocol side running.
 
 On this memory-constrained Termux/PRoot host, avoid sudden memory spikes while
 the stack runs. A NapCat started only for bridge diagnostics (`ncc napcat`)

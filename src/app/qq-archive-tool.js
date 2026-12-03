@@ -176,7 +176,7 @@ async function listGroupFiles(args, { archive, groupId, callAction, maxFileBytes
   if (folderSelector && !folder) return { ok: false, error: "文件夹编号不属于本轮列出的群文件；先不带 folder 列出根目录。" };
   if (typeof callAction !== "function") return { ok: false, error: "现在连不上 QQ 群文件。" };
   const result = await callAction(
-    folder ? "get_group_files_by_folder" : "get_group_root_files",
+    folder ? "getGroupFilesByFolder" : "getGroupRootFiles",
     folder
       ? { group_id: groupId, folder_id: folder.folderId, file_count: MAX_GROUP_FILES }
       : { group_id: groupId, file_count: MAX_GROUP_FILES }

@@ -10,24 +10,24 @@ const maxTotalImageBytes = 30 * 1024 * 1024;
 const supportedImageExtensions = new Set([".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"]);
 
 export function createQqZoneClient({
-  callOneBotAction,
+  callQqPlatform,
   fetchImpl = fetch,
   readFileImpl = readFile,
   statImpl = stat,
   timeoutMs = 12000
 }) {
-  if (typeof callOneBotAction !== "function") throw new TypeError("callOneBotAction is required");
+  if (typeof callQqPlatform !== "function") throw new TypeError("callQqPlatform is required");
 
   async function credentials() {
-    const result = await callOneBotAction("get_credentials", { domain: "qzone.qq.com" });
+    const result = await callQqPlatform("getCredentials", { domain: "qzone.qq.com" });
     const data = result?.body?.data || {};
     const cookies = String(data.cookies || "");
-    const token = Number(data.token);
+    const token = Number(data.csrf_token ?? data.token);
     const loginUin = (cookies.match(/(?:^|;\s*)uin=o0*([0-9]+)/) || [])[1] || "";
     const skey = readCookie(cookies, "skey");
     const pSkey = readCookie(cookies, "p_skey");
     if (!result?.ok || !cookies || !Number.isFinite(token) || !loginUin) {
-      throw new Error(result?.error || "NapCat 未返回可用的 QQ 空间登录凭据");
+      throw new Error(result?.error || "QQ 协议端未返回可用的 QQ 空间登录凭据");
     }
     return {
       cookies,

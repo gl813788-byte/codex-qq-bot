@@ -87,7 +87,7 @@ test("one server history page ends before its cursor, oldest first, with the nex
       ] } } };
     }
   });
-  assert.equal(requests[0].endpoint, "get_group_msg_history");
+  assert.equal(requests[0].endpoint, "getGroupHistory");
   assert.equal(requests[0].payload.message_seq, "50");
   assert.equal(requests[0].payload.count, 3);
   assert.deepEqual(page.messages.map((raw) => raw.message_seq), ["48", "49"]);
@@ -96,7 +96,7 @@ test("one server history page ends before its cursor, oldest first, with the nex
   const privatePage = await fetchQqHistoryPage({
     userId: "20002",
     callAction: async (endpoint, payload) => {
-      assert.equal(endpoint, "get_friend_msg_history");
+      assert.equal(endpoint, "getFriendHistory");
       assert.equal(payload.message_seq, "0");
       return { ok: false, error: "offline" };
     }

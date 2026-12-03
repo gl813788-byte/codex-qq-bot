@@ -24,7 +24,7 @@ const translations = {
     uptime: "运行时长", servicesOnline: "在线服务", activeTasks: "进行中", pendingTasks: "排队中", startedAtHint: "启动于 {time}", queueHint: "上限 {max}",
     serviceHub: "Hub", serviceOneBot: "OneBot", serviceQq: "QQ 通道", serviceWeb: "联网查询",
     stateOk: "正常", stateBusy: "运行中", stateBad: "异常", stateOff: "未启用", statePending: "检查中",
-    hubDetail: "本地接口 {endpoint}", oneBotDetail: "{name} · QQ {id}", oneBotDown: "无法连接 OneBot：{error}", qqEnabledDetail: "{groups} 个白名单群 · {events} 条最近事件", qqDisabledDetail: "QQ 通道已关闭", qqBusyDetail: "生成中 {active} · 待回复 {pending}",
+    hubDetail: "本地接口 {endpoint}", oneBotDetail: "{name} · QQ {id} · {platform}", oneBotDown: "无法连接 OneBot：{error}", qqEnabledDetail: "{groups} 个白名单群 · {events} 条最近事件", qqDisabledDetail: "QQ 通道已关闭", qqBusyDetail: "生成中 {active} · 待回复 {pending}",
     webDetail: "{provider}", webLastQuery: "{provider} · 最近查询：{query}", webDisabled: "联网查询已关闭",
     agentDetail: "{model} · 思考强度 {effort}", agentPathMissing: "找不到 {engine} 命令",
     engineModel: "模型", engineEffort: "思考强度", engineVersion: "CLI 版本", engineConnection: "连接方式", engineQueue: "任务队列", engineSessions: "长期会话",
@@ -100,7 +100,7 @@ const translations = {
     uptime: "Uptime", servicesOnline: "Services online", activeTasks: "In progress", pendingTasks: "Queued", startedAtHint: "Started {time}", queueHint: "Limit {max}",
     serviceHub: "Hub", serviceOneBot: "OneBot", serviceQq: "QQ channel", serviceWeb: "Web lookup",
     stateOk: "Healthy", stateBusy: "Running", stateBad: "Problem", stateOff: "Off", statePending: "Checking",
-    hubDetail: "Local API {endpoint}", oneBotDetail: "{name} · QQ {id}", oneBotDown: "Cannot reach OneBot: {error}", qqEnabledDetail: "{groups} allowlisted groups · {events} recent events", qqDisabledDetail: "QQ channel is off", qqBusyDetail: "Generating {active} · pending {pending}",
+    hubDetail: "Local API {endpoint}", oneBotDetail: "{name} · QQ {id} · {platform}", oneBotDown: "Cannot reach OneBot: {error}", qqEnabledDetail: "{groups} allowlisted groups · {events} recent events", qqDisabledDetail: "QQ channel is off", qqBusyDetail: "Generating {active} · pending {pending}",
     webDetail: "{provider}", webLastQuery: "{provider} · last query: {query}", webDisabled: "Web lookup is off",
     agentDetail: "{model} · effort {effort}", agentPathMissing: "{engine} command not found",
     engineModel: "Model", engineEffort: "Reasoning effort", engineVersion: "CLI version", engineConnection: "Connection", engineQueue: "Task queue", engineSessions: "Persistent sessions",
@@ -945,7 +945,7 @@ function renderServiceList(errorMessage = "") {
       icon: icons.oneBot,
       state: states.onebot,
       detail: h.oneBot?.ok
-        ? t("oneBotDetail", { name: h.oneBot?.nickname || "QQ", id: h.oneBot?.selfId || "—" })
+        ? t("oneBotDetail", { name: h.oneBot?.nickname || "QQ", id: h.oneBot?.selfId || "—", platform: h.oneBot?.platform?.label || "OneBot" })
         : t("oneBotDown", { error: h.oneBot?.lastError || t("unknown") }),
       error: !h.oneBot?.ok
     },

@@ -11,28 +11,28 @@ const roleLabels = Object.freeze({ owner: "群主", admin: "管理员", member: 
 export async function executeQqLookupTool(args = {}, {
   event = {},
   allowedUserIds = new Set(),
-  callOneBotAction,
+  callQqPlatform,
   assertActive = () => {},
   now = Date.now()
 } = {}) {
   assertActive();
   const action = String(args.action || "");
-  if (action === "member") return lookupMember(args, { event, allowedUserIds, callOneBotAction, assertActive, now });
+  if (action === "member") return lookupMember(args, { event, allowedUserIds, callQqPlatform, assertActive, now });
   if (["group", "notices", "essence"].includes(action)) {
     if (!event.groupId) return { ok: false, error: "群信息只能在群聊中查看。" };
-    return lookupGroup(action, { event, callOneBotAction, assertActive, now });
+    return lookupGroup(action, { event, callQqPlatform, assertActive, now });
   }
   return { ok: false, error: "未知查询；只能 member、group、notices 或 essence。" };
 }
 
-async function lookupMember(args, { event, allowedUserIds, callOneBotAction, assertActive, now }) {
+async function lookupMember(args, { event, allowedUserIds, callQqPlatform, assertActive, now }) {
   const userId = String(args.userId || event.senderId || "").trim();
   if (!/^[1-9][0-9]{4,12}$/.test(userId)) return { ok: false, error: "需要有效的 QQ 号。" };
   if (!allowedUserIds.has(userId)) {
     return { ok: false, error: "只能查看本会话里出现过的人（发送者、被引用者、被 @ 的人或近期发言者）。" };
   }
   if (event.groupId) {
-    const result = await callOneBotAction("get_group_member_info", { group_id: Number(event.groupId), user_id: Number(userId), no_cache: false });
+    const result = await callQqPlatform("getGroupMemberInfo", { group_id: Number(event.groupId), user_id: Number(userId), no_cache: false });
     assertActive();
     const data = result?.ok ? result.body?.data : null;
     if (!data) return { ok: false, error: "暂时查不到这位群成员的资料。" };
@@ -47,7 +47,7 @@ async function lookupMember(args, { event, allowedUserIds, callOneBotAction, ass
     ];
     return { ok: true, reply: lines.filter(Boolean).join("\n") };
   }
-  const result = await callOneBotAction("get_stranger_info", { user_id: Number(userId), no_cache: false });
+  const result = await callQqPlatform("getStrangerInfo", { user_id: Number(userId), no_cache: false });
   assertActive();
   const data = result?.ok ? result.body?.data : null;
   if (!data) return { ok: false, error: "暂时查不到这位 QQ 用户的公开资料。" };
@@ -62,10 +62,10 @@ async function lookupMember(args, { event, allowedUserIds, callOneBotAction, ass
   };
 }
 
-async function lookupGroup(action, { event, callOneBotAction, assertActive, now }) {
+async function lookupGroup(action, { event, callQqPlatform, assertActive, now }) {
   const groupId = Number(event.groupId);
   if (action === "group") {
-    const result = await callOneBotAction("get_group_info", { group_id: groupId, no_cache: false });
+    const result = await callQqPlatform("getGroupInfo", { group_id: groupId, no_cache: false });
     assertActive();
     const data = result?.ok ? result.body?.data : null;
     if (!data) return { ok: false, error: "暂时查不到本群资料。" };
@@ -79,7 +79,7 @@ async function lookupGroup(action, { event, callOneBotAction, assertActive, now 
     };
   }
   if (action === "notices") {
-    const result = await callOneBotAction("_get_group_notice", { group_id: groupId });
+    const result = await callQqPlatform("getGroupNotices", { group_id: groupId });
     assertActive();
     const list = Array.isArray(result?.body?.data) ? result.body.data : [];
     if (!result?.ok) return { ok: false, error: "暂时读不到群公告。" };
@@ -96,7 +96,7 @@ async function lookupGroup(action, { event, callOneBotAction, assertActive, now 
       ].join("\n")
     };
   }
-  const result = await callOneBotAction("get_essence_msg_list", { group_id: groupId });
+  const result = await callQqPlatform("getEssenceMessages", { group_id: groupId });
   assertActive();
   const list = Array.isArray(result?.body?.data) ? result.body.data : [];
   if (!result?.ok) return { ok: false, error: "暂时读不到精华消息。" };

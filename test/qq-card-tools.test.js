@@ -13,9 +13,9 @@ function makeDeps(overrides = {}) {
       sent.push({ segments, ...options });
       return { ok: true };
     },
-    callOneBotAction: async (action, payload) => {
+    callQqPlatform: async (action, payload) => {
       calls.push({ action, payload });
-      if (action === "get_mini_app_ark") {
+      if (action === "getMiniAppArk") {
         return { ok: true, body: { status: "ok", data: { data: { app: "com.tencent.miniapp_01", meta: { detail_1: { desc: payload.title } } } } } };
       }
       return { ok: false };
@@ -70,7 +70,7 @@ test("a Bilibili card is a signed mini-program card for the canonical video page
   assert.equal(result.ok, true);
   assert.match(result.reply, /B站视频/);
   assert.equal(views[0].bvid, "BV1mv4Y6rESW");
-  assert.equal(calls[0].action, "get_mini_app_ark");
+  assert.equal(calls[0].action, "getMiniAppArk");
   assert.equal(calls[0].payload.type, "bili");
   assert.equal(calls[0].payload.jumpUrl, "https://www.bilibili.com/video/BV1mv4Y6rESW");
   assert.equal(calls[0].payload.picUrl, "https://i0.hdslb.com/bfs/archive/a.jpg");
@@ -82,7 +82,7 @@ test("a Bilibili card is a signed mini-program card for the canonical video page
 test("a Bilibili card takes bili-N results and refuses non-video input or a failed ark", async () => {
   const { deps } = makeDeps({
     bilibili: { view: async () => ({ bvid: "BV1xx411c7mD", title: "猫", owner: "", description: "", cover: "" }) },
-    callOneBotAction: async () => ({ ok: false, error: "unsupported" })
+    callQqPlatform: async () => ({ ok: false, error: "unsupported" })
   });
   getQqMediaTurnState(deps.event).browse.push({ selector: "bili-1", url: "https://www.bilibili.com/video/BV1xx411c7mD", title: "猫", platform: "bilibili" });
   const failed = await executeQqCardAction({ action: "bilibili", selector: "bili-1" }, deps);
@@ -124,4 +124,28 @@ test("cards stay bounded per turn and the message tool routes every card action"
   assert.equal(extractArkJson({ ok: true, body: { data: { arkJson: "{\"a\":1}" } } }), "{\"a\":1}");
   assert.equal(extractArkJson({ ok: true, body: { data: { data: { app: "x" } } } }), "{\"app\":\"x\"}");
   assert.equal(extractArkJson({ ok: false }), "");
+});
+
+test("contact cards send whatever segment the protocol side's shareContact returns", async () => {
+  const native = makeDeps({
+    allowedContactIds: new Set(["22222"]),
+    callQqPlatform: async (action, payload) => (action === "shareContact"
+      ? { ok: true, body: { data: { segment: payload.group_id ? { type: "contact", data: { type: "group", id: payload.group_id } } : { type: "contact", data: { type: "qq", id: payload.user_id } } } } }
+      : { ok: false })
+  });
+  const person = await executeQqCardAction({ action: "contact", target: "22222" }, native.deps);
+  assert.equal(person.ok, true);
+  assert.deepEqual(native.sent[0].segments, [{ type: "contact", data: { type: "qq", id: "22222" } }]);
+  const group = await executeQqCardAction({ action: "contact", target: "group" }, native.deps);
+  assert.equal(group.ok, true);
+  assert.deepEqual(native.sent[1].segments, [{ type: "contact", data: { type: "group", id: "123456" } }]);
+
+  const unsupported = makeDeps({
+    allowedContactIds: new Set(["22222"]),
+    callQqPlatform: async () => ({ ok: false, unsupported: true, error: "不支持" })
+  });
+  const refused = await executeQqCardAction({ action: "contact", target: "22222" }, unsupported.deps);
+  assert.equal(refused.ok, false);
+  assert.match(refused.reply || refused.error || "", /不支持发名片/);
+  assert.equal(unsupported.sent.length, 0);
 });

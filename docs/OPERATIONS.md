@@ -215,7 +215,8 @@ OneBot API:          http://127.0.0.1:3000
 Reverse HTTP target: http://127.0.0.1:3789/api/onebot/event
 ```
 
-- Enable the OneBot HTTP API and reverse HTTP reporting in NapCat/LLBot.
+- Enable the OneBot HTTP API and reverse HTTP reporting in the protocol side (LuckyLilliaBot, NapCat or another OneBot 11 implementation). LuckyLilliaBot 9 takes them as start flags, for example `--plugin @luckylillia-dev/plugin-onebot11 --onebot-http-host=127.0.0.1 --onebot-http-port=3000 --onebot-http-post-url=http://127.0.0.1:3789/api/onebot/event`; see `modules/qq-llbot/README.md`.
+- The Hub detects which protocol side answers (`get_version_info`) and adapts through the internal QQ platform API; `/api/maintenance` `oneBot.platform` shows the backend and what it cannot do. Set `CODEX_REMOTE_CONTACT_QQ_PLATFORM` only to pin one.
 - If an access token is configured, use the same value in Hub `ONEBOT_ACCESS_TOKEN` or `CODEX_REMOTE_CONTACT_ONEBOT_TOKEN`.
 - Without a token, Hub accepts only actual loopback connections. Cross-namespace containers should use an explicit address and token, not disabled validation.
 - After QR login, check `/get_login_info` again before enabling or connecting the QQ channel.

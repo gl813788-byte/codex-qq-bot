@@ -88,3 +88,23 @@ test("recognizes browser origins that match the request host", () => {
   assert.equal(isRequestOriginSameHost("null", "192.168.1.20:3789"), false);
   assert.equal(isRequestOriginSameHost("http://user@example.test", "example.test"), false);
 });
+
+test("readBody checks the exact raw bytes before parsing when asked", async () => {
+  const seen = [];
+  const accepted = await readBody(requestFrom(["{\"a\":", "1}"]), {
+    verifyRaw: (raw) => {
+      seen.push(raw.toString("utf8"));
+      return true;
+    }
+  });
+  assert.deepEqual(accepted, { a: 1 });
+  assert.deepEqual(seen, ["{\"a\":1}"]);
+  await assert.rejects(
+    readBody(requestFrom(["{\"a\":1}"]), { verifyRaw: () => false }),
+    (error) => error instanceof HttpError && error.statusCode === 401
+  );
+  await assert.rejects(
+    readBody(requestFrom([]), { verifyRaw: () => false }),
+    (error) => error instanceof HttpError && error.statusCode === 401
+  );
+});

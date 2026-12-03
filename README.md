@@ -17,7 +17,7 @@
 
 ## 它是什么
 
-QQ 这边通过 NapCat（或其他 OneBot 实现）收发消息，模型这边调用你本机已经登录好的 Codex CLI 或 Claude Code。中间是一个跑在本机的 Node.js 服务（下面叫 Hub），负责：
+QQ 这边通过 LuckyLilliaBot、NapCat 或其他 OneBot 11 实现收发消息（Hub 内部有一层 QQ 平台 API 适配不同协议端，换协议端不用改业务代码），模型这边调用你本机已经登录好的 Codex CLI 或 Claude Code。中间是一个跑在本机的 Node.js 服务（下面叫 Hub），负责：
 
 - 决定哪些消息该回、回给谁；
 - 把聊天记录、记忆、群里的说话习惯整理好交给模型；
@@ -100,7 +100,7 @@ npm run ncc -- start           # 在终端里启动时也会问一次，直接�
 | 东西 | 说明 |
 | --- | --- |
 | Codex 或 Claude Code | 至少一个，并且已经登录。 |
-| QQ 小号和 OneBot | NapCat、LLBot 都可以。首次扫码登录要你自己来。 |
+| QQ 小号和 OneBot | LuckyLilliaBot（LLBot）、NapCat 或其他 OneBot 11 实现都可以。首次扫码登录要你自己来。 |
 | 主人 QQ 号、群号 | 用来设置权限和群白名单，安装到那一步再填。 |
 | 大约 3GB 空闲内存 | QQ、OneBot、Hub 和模型进程一起跑时比较稳。 |
 | Windows 用户 | 建议在 WSL 里装。 |

@@ -90,14 +90,14 @@ export function buildOneBotInboundFileUrlRequest(candidate) {
   if (!fileId) return null;
   if (candidate?.messageType === "private") {
     return {
-      endpoint: "get_private_file_url",
+      operation: "getPrivateFileUrl",
       payload: { file_id: fileId }
     };
   }
   const groupId = compactIdentifier(candidate?.groupId);
   if (!groupId) return null;
   return {
-    endpoint: "get_group_file_url",
+    operation: "getGroupFileUrl",
     payload: { group_id: Number(groupId), file_id: fileId }
   };
 }

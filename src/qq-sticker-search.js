@@ -91,7 +91,7 @@ export function formatQqStickerSearchResults(results = [], { query = "", total =
       const tags = Array.isArray(item.tags) && item.tags.length ? item.tags.slice(0, 6).join("、") : "";
       const meta = [
         item.animated ? "动图" : null,
-        item.source === "account" ? "收藏" : item.source === "downloaded" ? "已下载" : item.source === "local" ? "本地" : null
+        item.source === "account" ? "收藏" : item.source === "downloaded" ? "已下载" : item.favorite ? "本地收藏" : item.source === "local" ? "本地" : null
       ].filter(Boolean).join("/");
       const detail = [tags, item.description ? String(item.description).slice(0, 60) : ""].filter(Boolean).join("；");
       return `- ${ref} ${item.name}${meta ? `【${meta}】` : ""}${detail ? `：${detail}` : "（未标注，可先 inspect 看图再 label）"}`;

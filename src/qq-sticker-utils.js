@@ -130,7 +130,7 @@ export function normalizeQqAccountStickerCatalog(data) {
     catalog.push({
       name: `账号表情${catalog.length + 1}${displayTag ? `-${displayTag}` : ""}`,
       id: extractQqStickerId(item) || undefined,
-      md5: item && typeof item === "object" ? String(item.md5 || "").trim().toLowerCase() : "",
+      md5: (item && typeof item === "object" ? String(item.md5 || "").trim().toLowerCase() : "") || extractQqStickerMd5FromUrl(url),
       resId: item && typeof item === "object" ? String(item.resId || "").trim() : "",
       emojiId: item && typeof item === "object" ? String(item.emoId ?? item.emojiId ?? "").trim() : "",
       url,
@@ -142,6 +142,13 @@ export function normalizeQqAccountStickerCatalog(data) {
     });
   }
   return catalog;
+}
+
+// Account favorite URLs (p.qpic.cn/qq_expression/<uin>/<uin>_0_0_0_<MD5>_0_0/0)
+// carry the picture's MD5, so duplicates can be found without downloading.
+export function extractQqStickerMd5FromUrl(url) {
+  const match = String(url || "").match(/^https?:\/\/[^/]+\/qq_expression\/\d+\/\d+_0_0_0_([0-9A-Fa-f]{32})_0_0\/\d+$/);
+  return match ? match[1].toLowerCase() : "";
 }
 
 export function extractQqStickerLikeValues(value) {

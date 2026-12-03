@@ -11,6 +11,7 @@ import {
   normalizeInterestModelReasoningEffort
 } from "../interest-model-provider.js";
 import { normalizeQqInterestVisionMode } from "../qq-enhancer/interest-vision.js";
+import { parseQqPlatformBackendSetting } from "../infrastructure/qq-platform/qq-platform-backends.js";
 
 export function createEnvironmentConfig(env = process.env) {
   const oneBotMaxConcurrency = boundedInteger(
@@ -86,6 +87,7 @@ export function createEnvironmentConfig(env = process.env) {
     safeFetchMode: normalizeSafeFetchMode(env.CODEX_REMOTE_CONTACT_SAFE_FETCH_MODE),
 
     oneBotApiBase: env.ONEBOT_API_BASE || "http://127.0.0.1:3000",
+    qqPlatformBackend: parseQqPlatformBackendSetting(env.CODEX_REMOTE_CONTACT_QQ_PLATFORM),
     oneBotAccessToken: String(env.ONEBOT_ACCESS_TOKEN || env.CODEX_REMOTE_CONTACT_ONEBOT_TOKEN || "").trim(),
     environmentManagementApiToken: String(env.CODEX_REMOTE_CONTACT_API_TOKEN || "").trim(),
     oneBotRequestTimeoutMs: boundedInteger(env.CODEX_REMOTE_CONTACT_ONEBOT_TIMEOUT_MS, {

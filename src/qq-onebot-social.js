@@ -1,17 +1,10 @@
-export function buildOneBotPokeAttempts({ groupId, userId } = {}) {
+// Parameters for the internal `poke` operation; each protocol backend picks
+// its own poke actions (see src/infrastructure/qq-platform/).
+export function buildQqPokeParams({ groupId, userId } = {}) {
   const targetId = normalizeQqId(userId);
   const normalizedGroupId = normalizeQqId(groupId);
-  if (!targetId) return [];
-  if (normalizedGroupId) {
-    const payload = {
-      group_id: normalizedGroupId,
-      user_id: targetId,
-      target_id: targetId
-    };
-    return ["send_poke", "group_poke"].map((endpoint) => ({ endpoint, payload }));
-  }
-  const payload = { user_id: targetId, target_id: targetId };
-  return ["send_poke", "friend_poke"].map((endpoint) => ({ endpoint, payload }));
+  if (!targetId) return null;
+  return normalizedGroupId ? { group_id: normalizedGroupId, user_id: targetId } : { user_id: targetId };
 }
 
 export function shouldImplicitlyPokeBack(reply, event = {}) {

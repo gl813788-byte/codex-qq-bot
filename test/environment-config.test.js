@@ -170,3 +170,11 @@ test("planned routine chats per day default to two and stay within three", () =>
   assert.equal(createEnvironmentConfig({ CODEX_REMOTE_CONTACT_LIFE_CHATS_PER_DAY: "0" }).lifeChatsPerDay, 0);
   assert.equal(createEnvironmentConfig({ CODEX_REMOTE_CONTACT_LIFE_CHATS_PER_DAY: "9" }).lifeChatsPerDay, 3);
 });
+
+test("the QQ protocol side backend defaults to detection and accepts known names", () => {
+  assert.equal(createEnvironmentConfig({}).qqPlatformBackend, "auto");
+  assert.equal(createEnvironmentConfig({ CODEX_REMOTE_CONTACT_QQ_PLATFORM: "LuckyLilliaBot" }).qqPlatformBackend, "llbot");
+  assert.equal(createEnvironmentConfig({ CODEX_REMOTE_CONTACT_QQ_PLATFORM: "napcat" }).qqPlatformBackend, "napcat");
+  assert.equal(createEnvironmentConfig({ CODEX_REMOTE_CONTACT_QQ_PLATFORM: "onebot11" }).qqPlatformBackend, "onebot11");
+  assert.equal(createEnvironmentConfig({ CODEX_REMOTE_CONTACT_QQ_PLATFORM: "snowluma" }).qqPlatformBackend, "auto");
+});

@@ -37,7 +37,7 @@ export async function executeQqMessageTool(args = {}, {
   event = {},
   scopeId = "",
   ledger,
-  callOneBotAction,
+  callQqPlatform,
   cards = null,
   assertActive = () => {}
 } = {}) {
@@ -45,10 +45,10 @@ export async function executeQqMessageTool(args = {}, {
   const action = String(args.action || "");
   if (QQ_CARD_ACTIONS.includes(action)) {
     if (!cards) return { ok: false, error: "这一轮不能发卡片。" };
-    return executeQqCardAction(args, { event, callOneBotAction, assertActive, ...cards });
+    return executeQqCardAction(args, { event, callQqPlatform, assertActive, ...cards });
   }
-  if (action === "react") return reactToQqMessage(args, { event, callOneBotAction, assertActive });
-  if (action === "recall") return recallOwnQqMessage(args, { scopeId, ledger, callOneBotAction, assertActive });
+  if (action === "react") return reactToQqMessage(args, { event, callQqPlatform, assertActive });
+  if (action === "recall") return recallOwnQqMessage(args, { scopeId, ledger, callQqPlatform, assertActive });
   if (action === "recallable") {
     const entries = ledger?.recallable(scopeId) || [];
     if (!entries.length) return { ok: true, reply: "最近两分钟内你在这里没有可撤回的消息。" };
@@ -63,7 +63,7 @@ export async function executeQqMessageTool(args = {}, {
   return { ok: false, error: `未知消息操作；只能 react、recall、recallable、${QQ_CARD_ACTIONS.join("、")}。` };
 }
 
-async function reactToQqMessage(args, { event, callOneBotAction, assertActive }) {
+async function reactToQqMessage(args, { event, callQqPlatform, assertActive }) {
   if (!event.groupId) return { ok: false, error: "表情回应只能用在群聊消息上。" };
   event.qqReactionCount = Number(event.qqReactionCount || 0);
   if (event.qqReactionCount >= MAX_REACTIONS_PER_TURN) return { ok: false, error: `本轮最多回应 ${MAX_REACTIONS_PER_TURN} 次。` };
@@ -78,20 +78,20 @@ async function reactToQqMessage(args, { event, callOneBotAction, assertActive })
   if (!emojiId) {
     return { ok: false, error: `不认识这个表情；可用 QQ 表情名（${Object.keys(QQ_REACTION_FACES).slice(0, 18).join("、")}…）、单个 emoji 或表情 id。` };
   }
-  const result = await callOneBotAction("set_msg_emoji_like", { message_id: messageId, emoji_id: emojiId, set: true });
+  const result = await callQqPlatform("setMessageReaction", { message_id: messageId, emoji_id: emojiId, set: true });
   assertActive();
   if (!result?.ok) return { ok: false, error: `表情回应失败：${result?.error || `HTTP ${result?.status || "未知"}`}。不要声称已经回应。` };
   event.qqReactionCount += 1;
   return { ok: true, reply: `已给${target === "quoted" ? "被引用的" : "这条"}消息贴上表情回应（${String(args.emoji).slice(0, 12)}）。只回应不说话时可以把 status 设为 silent。` };
 }
 
-async function recallOwnQqMessage(args, { scopeId, ledger, callOneBotAction, assertActive }) {
+async function recallOwnQqMessage(args, { scopeId, ledger, callQqPlatform, assertActive }) {
   const entries = ledger?.recallable(scopeId) || [];
   if (!entries.length) return { ok: false, error: `最近 ${Math.round(QQ_RECALL_WINDOW_MS / 60_000)} 分钟内你在这里没有还能撤回的消息；只能撤回自己刚发出的消息。` };
   const index = Math.max(1, Math.trunc(Number(args.index) || 1));
   const entry = entries[index - 1];
   if (!entry) return { ok: false, error: `只有 ${entries.length} 条可撤回；index 取 1-${entries.length}。` };
-  const result = await callOneBotAction("delete_msg", { message_id: Number(entry.messageId) });
+  const result = await callQqPlatform("deleteMessage", { message_id: Number(entry.messageId) });
   assertActive();
   if (!result?.ok) return { ok: false, error: `撤回失败：${result?.error || `HTTP ${result?.status || "未知"}`}。可能已超过撤回时限，不要声称已经撤回。` };
   ledger.forget(scopeId, entry.messageId);

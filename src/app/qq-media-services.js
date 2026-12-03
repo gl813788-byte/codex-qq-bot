@@ -22,14 +22,14 @@ export function createQqMediaServices({
   safeFetchMode = "strict",
   readResponseJson,
   writeResponseBodyToFile,
-  callOneBotAction,
+  callQqPlatform,
   maxVideoBytes = 200 * 1024 * 1024,
   maxSongBytes = MAX_SONG_BYTES,
   loadMeting = async () => null,
   userAgent = "codex-qq-bot",
   mergeSignals = (...signals) => AbortSignal.any(signals.filter(Boolean))
 } = {}) {
-  for (const [name, value] of Object.entries({ fetchWithUrlPolicy, readResponseJson, writeResponseBodyToFile, callOneBotAction })) {
+  for (const [name, value] of Object.entries({ fetchWithUrlPolicy, readResponseJson, writeResponseBodyToFile, callQqPlatform })) {
     if (typeof value !== "function") throw new TypeError(`${name} must be a function`);
   }
 
@@ -92,7 +92,7 @@ export function createQqMediaServices({
     return target;
   }
 
-  // A QQ video segment: its signed URL first, then NapCat's get_file.
+  // A QQ video segment: its signed URL first, then the protocol side's getFile.
   async function fetchQqVideo(candidate = {}, { outputDir, signal } = {}) {
     await mkdir(outputDir, { recursive: true });
     const target = join(outputDir, "qq-video.mp4");
@@ -104,7 +104,7 @@ export function createQqMediaServices({
       }
     }
     if (!candidate.file) throw mediaError("MEDIA_DOWNLOAD_FAILED", "QQ 没有给出视频地址");
-    const result = await callOneBotAction("get_file", { file: candidate.file, file_id: candidate.file });
+    const result = await callQqPlatform("getFile", { file: candidate.file, file_id: candidate.file });
     const data = result?.body?.data || {};
     if (result?.ok && data.file && !/^https?:/i.test(String(data.file))) {
       return copyRegularFile(String(data.file), target, maxVideoBytes);
@@ -114,12 +114,12 @@ export function createQqMediaServices({
     throw mediaError("MEDIA_DOWNLOAD_FAILED", "QQ 视频已过期或无法下载");
   }
 
-  // NapCat converts the SILK voice to a playable format on request.
+  // The protocol side converts the SILK voice to a playable format on request.
   async function fetchVoice(candidate = {}, { outputDir } = {}) {
     await mkdir(outputDir, { recursive: true });
     if (!candidate.file) throw mediaError("MEDIA_DOWNLOAD_FAILED", "这条语音没有文件标识");
     for (const format of ["wav", "mp3"]) {
-      const result = await callOneBotAction("get_record", { file: candidate.file, out_format: format });
+      const result = await callQqPlatform("getRecord", { file: candidate.file, out_format: format });
       const file = String(result?.body?.data?.file || "");
       if (result?.ok && file && !/^https?:/i.test(file)) {
         return copyRegularFile(file, join(outputDir, `voice.${format}`), MAX_VOICE_BYTES);

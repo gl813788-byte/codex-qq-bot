@@ -28,6 +28,7 @@
 | 路径 | 职责 | 适合在这里修改 |
 | --- | --- | --- |
 | `src/app/` | 应用状态和启动组合 | 全局状态结构、启动生命周期 |
+| `src/infrastructure/qq-platform/` | 内部 QQ 平台 API：访问 QQ 协议端的唯一通道 | 支持新的协议端（NapCat、LuckyLilliaBot、普通 OneBot 11……），或某个协议端改名/改动作时；见 [QQ 协议端](#qq-协议端) |
 | `src/app/qq-codex-runtime-settings.js` | Codex 原生轮次参数指令策略 | 推理摘要、人格、服务档位校验或持久化动作 |
 | `src/app/qq-file-agent-turn.js` | 主人/管理员/公开文件 Agent 能力策略 | 文件任务根目录、沙箱、管理员破坏性操作拒绝策略或文件任务指令 |
 | `src/app/qq-host-command.js` | 按命令申请本机权限 | 原始发送者身份校验、隔离命令环境、执行时限和结果；两个引擎共用 |
@@ -77,10 +78,11 @@
 | `src/infrastructure/agent/agent-token-usage.js` | 每轮 token 用量 | 从 Codex 的线程累计或 Claude 的结果用量算出每轮输入、提示词缓存命中和输出，写进本轮日志 |
 | `src/infrastructure/agent/agent-tool-activity.js` | 可读的工具记录 | 把每次工具调用（QQ 工具和两种引擎的原生工具）连同结果写成一行中文，并汇总每轮的工具步骤；本机命令内容、聊天搜索词、口癖词和人设取值不进日志 |
 | `src/infrastructure/agent/agent-drawing.js` + `src/infrastructure/codex/codex-image-generation.js` + `src/app/qq-draw-tool.js` | 没有原生生图时画图 | 启动时决定原生/Codex/不画；每张图跑一轮无工具、只读的 Codex 生图并导入本轮输出目录；`qq_draw.image` 一次只画一张并排队、过主机余量闸门、每轮限量、参考图需校验 |
+| `src/qq-sticker-favorites.js` | 收藏表情 | 按 MD5 跨账号收藏和本地表情库去重，本地兜底存进 `data/qq-stickers`，收藏标签记在 `data/qq-sticker-favorites.json`，同一张图在目录里只出现一次 |
 | `src/qq-sticker-search.js` + `src/app/qq-sticker-tool.js` | 按需表情包库 | 由标签库身份生成的稳定 `#编号`、按情绪/场合/梗搜索并降低近期用过的权重，以及 `qq_sticker.manage` 的 search/inspect（真实视觉输入）/label/favorite |
 | `src/app/qq-message-tools.js` + `src/qq-sent-message-ledger.js` | 表情回应与撤回 | `qq_message.act` 给当前/被引用群消息贴表情回应，以及撤回 Bot 自己两分钟内已确认送达的消息；消息 ID 在最底层发送处只记在内存 |
 | `src/app/qq-lookup-tool.js` | 只读 QQ 资料查询 | `qq_context.lookup` 的成员/群/公告/精华信息，只限本会话出现过的人，绝不返回性别、年龄或地区 |
-| `src/app/qq-archive-tool.js` + `src/qq-history-retrieval.js` 的 `fetchQqHistoryPage` | 服务器端历史、旧文件与群文件 | `qq_context.archive` 分页读取和搜索原始会话的 NapCat 历史，按轮编号文件（`hf-N`）、图片（`hi-N`）、群文件（`gf-N`）和文件夹（`gd-N`），只下载/查看已列出的编号并走已校验的文件/图片路径，剔除本地图片路径，日志只记计数 |
+| `src/app/qq-archive-tool.js` + `src/qq-history-retrieval.js` 的 `fetchQqHistoryPage` | 服务器端历史、旧文件与群文件 | `qq_context.archive` 分页读取和搜索原始会话在协议端上的服务器历史，按轮编号文件（`hf-N`）、图片（`hi-N`）、群文件（`gf-N`）和文件夹（`gd-N`），只下载/查看已列出的编号并走已校验的文件/图片路径，剔除本地图片路径，日志只记计数 |
 | `src/qq-action-claims.js` | 括号里必须真的发生的动作 | 哪些括号动作 QQ 真能做（戳一戳、表情包、图片、贴表情、点赞、撤回、收藏、骰子、猜拳、音乐、说说、禁言踢人、加好友）、各自需要的工具证据、退回说明和删除 |
 | `src/qq-bot-expression.js` | 这一轮的情绪和用词怎么表现 | 心情 → 情绪与强弱、本轮打字建议（标点连打、纯标点气泡、括号动作、多拆或少说）、从 Bot 最近消息统计用多了的词/开头/结尾，以及轮换的可替换说法；只给建议 |
 | `src/qq-bot-life-state.js` + `src/qq-bot-daily-routine.js` | Bot 的连续状态 | 跨会话延续的心情、来自结构化输出的分会话第一人称内心OS、每日作息（每个作息日一次无工具任务，05:00 换日），以及它们在提示词和工具里的呈现 |
@@ -108,7 +110,7 @@
 | `src/qq-knowledge-base.js` | QQ 长期知识库领域模块 | 标题/范围、黑话匹配、频率证据、删除复核状态与 repository |
 | `src/dashboard-knowledge-base.js` | 网页知识管理领域边界 | 校验并精确增删改单个标题范围解释，处理并发冲突且保留频率证据 |
 | `src/qq-knowledge-review.js` | 知识复杂审核提示词边界 | 兴趣模型有界初筛、主模型完整证据终审与严格结果解析 |
-| `src/qq-history-retrieval.js` | QQ 复盘历史边界 | NapCat 分页、消息归一化、本地合并和去重 |
+| `src/qq-history-retrieval.js` | QQ 复盘历史边界 | 经平台 API 的服务器历史分页、消息归一化、本地合并和去重 |
 | `src/qq-robot-profile.js` | QQ 机器人人物元数据策略 | 官方 `is_robot` 优先级、上下文判断归一化、低风险指令过滤和有界机器人画像状态 |
 | `src/qq-short-term-memory.js` | QQ 短期记忆领域 | 旧数据迁移、简述/详述、覆盖和过时生命周期 |
 | `src/qq-style-review.js` | 真人/Bot 风格复盘边界 | 灵活主模型提示、短语/句式用法总结、带置信度与边界的标点黑话引用、范围黑话补丁、结构解析和安全压缩 |
@@ -155,7 +157,7 @@
 ## 运行边界
 
 - **HTTP：**仪表盘和管理 API 提供公开状态、维护信息和日志；没有显式开启远程绑定与认证时拒绝非回环访问。
-- **OneBot：**Webhook 先经过认证或回环限制、大小限制、归一化和去重，再进入 QQ 策略。
+- **OneBot：**Webhook 先经过认证（Bearer token，或按原始请求体校验 OneBot 11 的 `X-Signature` HMAC-SHA1）或回环限制、大小限制、归一化和去重，再进入 QQ 策略。发往协议端的请求只走下面的内部 QQ 平台 API。
 - **Codex：**主回复、主人/公开文件任务、聊天总结、人设/风格总结和复杂知识终审全部走 App Server，旧的 `codex exec` 回复控制层已删除。多轮工具、计划、上下文压缩、Web Search、文件操作和 Shell 由 Codex 原生能力负责；默认（`CODEX_REMOTE_CONTACT_AGENT_TOOL_TRANSPORT=mcp`）由 Hub 在线程的 `mcp_servers` 配置里挂上本轮 MCP 服务提供 QQ 工具；Codex 会把 MCP 工具定义藏在工具搜索之后，直到模型选中才加载，并在每次 `thread/resume` 重新列出；因为 Hub 自己的分发器仍是权限依据，Codex 侧对它们预先批准。`dynamic` 则继续通过 `item/tool/call` 暴露 App Server 动态工具，并带上 `deferLoading`。两种方式都按原始发送者权限执行，最终输出必须符合严格 Schema。QQ 轮次默认保留 Codex 的全部原生功能和 Codex 自带基础指令；只聊天的部署可以选择开启精简的按线程配置和精简 QQ 基础提示。有界的原生 commentary 会单独经过清理，再作为带回执的任务进度投递；如果 App Server 因输出 Schema 把 commentary 包进完整的 QQ 输出对象，Hub 只在精确校验对象结构、`status`、寻址字段和空附件列表后提取可见 `text`/`bubbles`。原始 JSON 外壳、plan、silent、带附件的中途结果与最终 Schema JSON 始终留在内部。融合追问的替代、完整时限续期和新线程单次恢复保持原语义；替代 turn 的协议静默检测使用同一实际“任务类型 × 思考强度”窗口，不再固定 1 分钟截断。长期 scope 只在已保存的 SHA-256 工具指纹一致时续用同一 thread：动态工具的指纹覆盖完整定义，因为 Codex 0.158 起 `thread/resume` 不替换动态工具；MCP 只有一个传输指纹，因为 MCP 工具会在续接时重新列出。动态工具下的目录变化、传输方式变化，以及缺少指纹的旧记录，都会携带完整当前上下文新建线程，并在成功投递后保存新映射。每个子进程使用隔离白名单环境，并接收当前模型、强度、摘要、人格和服务档位。
 - **Claude Code：**`CODEX_REMOTE_CONTACT_AGENT_ENGINE=claude` 时，同一个 turn runner 改调 `src/infrastructure/claude/claude-code-turn.js`，上层的提示词、动态工具、结构化 Schema、融合追问和恢复逻辑都不变。每轮起一个 `claude -p` stream-json 进程：QQ 工具通过同一个本轮 MCP 桥交回 Hub，按原发送者权限执行，并用 `ENABLE_TOOL_SEARCH=true` 和 `ToolSearch` 工具让它们的定义保持延迟加载；最终输出走 `--json-schema`；追问写入 stdin，靠回显的消息 uuid 判断是否已被模型读到，替代时先发 interrupt 控制请求。所有轮次都带 `--restricted`、`--setting-sources ''` 和 `--strict-mcp-config`，文件工具只能访问 cwd 和本轮工作区，不开放 WebFetch，只有主人/管理员文件任务才有 Bash。会话 ID 以 `claude:<uuid>` 存进同一份线程映射；切回 Codex 时会忽略这些 ID，新建线程。
 - **QQ 上下文：**连续复读压缩后，总会完整发送一段连续的近期窗口（群普通 20 条、群明确触发 30 条、群扩展 48 条；私聊 30 条、扩展 60 条）。语义筛选只处理保留记录中更早的部分，并同时覆盖人类与 Bot 消息。当前正文、引用和融合追问组成同一查询，也供短期记忆、知识、印象和统一记忆召回复用。
@@ -163,6 +165,20 @@
 - **模型职责：**已配置的 OpenRouter、DeepSeek 或自定义 OpenAI 兼容兴趣模型是后台轻量判定与杂项初筛面，厂商适配集中在 `src/interest-model-provider.js`；密钥只在环境配置中，厂商/模型选择可持久化。兴趣模型只处理有界触发、分类、风险标注、简单审核，以及 Bot 回复后同一人的冻结批次是否真实承接上一轮；Codex 主模型负责聊天、总结、工具检索、选题、词语/标点范围含义标注、知识提取、复杂推理和最终回复。词语、短语和标点的所有语境含义统一进入现有范围黑话 variant；语言画像只保存结构用法和对黑话条目的引用。
 - **存储：**设置、记忆和社交状态保存在本地文件。`data/settings.json` 通过 `src/infrastructure/storage/settings-repository.js` 加载和原子替换，纯快照包含全部 Codex 原生运行参数。QQ scope 到 Codex thread 的映射单独原子写入 `data/qq-codex-sessions.json`，不复制 Codex 线程正文。`qq-knowledge-base` 在格式错误时保留原文件并切换只读保护；其他记忆存储继续按小步抽取。 头像与知识配图存放在 `data/qq-memory-images/`，记录里只保存图片 ID；只有人物印象和知识库都安全加载时才清理无引用文件。
 - **周期与手动任务：**`src/wall-clock-scheduler.js` 只负责唤醒领域检查；到期时间仍保存在对应领域数据中。普通兴趣周期与短期记忆写入 `data/qq-memory.json`，知识频率复核时钟写入 `data/qq-knowledge-base.json`，自适应/人格时钟继续留在 persona 文件。启动和 QQ 通道恢复时只立即补做一轮，完成时刻成为下一周期的新起点。`/api/qq/ai-tasks`、QQ `/AI任务` 与 NCC 复用同一套总结/复盘函数、范围校验和并发锁；强制模式只跳过调度与常规样本条件。知识低频复核无论自动还是手动都先通过 `qq-enhancer` 的兴趣模型结构化通道做有界初筛，再启动 Codex 主模型读取完整证据终审。
+
+## QQ 协议端
+
+Hub 不直接调用 OneBot 动作。所有发往协议端的请求都经过 `qqPlatform.call(operation, params, { signal, timeoutMs })`（`src/server.js` 中的 `callQqPlatform`，以 `callQqPlatform` 或 `callAction` 注入各模块）：
+
+- `qq-platform-operations.js` 是契约：Hub 需要的每件事对应一个驼峰命名的操作（`sendGroupMessage`、`getGroupHistory`、`poke`、`shareContact`、`handleRequest`……）。参数和结果沿用 OneBot 11 / go-cqhttp 的结构，调用方照旧读取 `result.body.data`。
+- `qq-platform-backends.js` 把操作映射到各后端的路由：一个 OneBot 动作（可带参数/结果转换）、NapCat 社交桥的一个路由、由 Hub 本地直接给出的结果，或按顺序尝试的回退列表。`false` 表示该后端做不到；调用方不发请求就拿到 `{ ok: false, unsupported: true }`，并如实说明，而不是报出难懂的协议错误。
+- `qq-platform-client.js` 执行路由。回退在桥接结果不确定时停止，抛错的写操作不会换路重试，保证写操作不会发两次。`CODEX_REMOTE_CONTACT_QQ_PLATFORM=auto`（默认）时，首次调用前以及协议端从不可达恢复时，按 `get_version_info` 选择后端。`/api/maintenance` 的 `oneBot.platform` 显示当前后端和它不支持的操作。
+
+现有后端：`llbot`（LuckyLilliaBot：原生 `contact` 名片段、驼峰写法的历史排序参数，加上本项目 LLBot 插件 `modules/llbot-extensions/` 提供的动作：签名的小程序卡片、收藏表情、普通好友申请列表，以及通过 QQ 旧版 JCE 命令实现的实验性主动加好友/加群）、`napcat`（NapCat 扩展动作加可选社交桥）、`onebot11`（只用标准动作）。协议端对某个动作回 404/1404 时，该次调用按“不支持”报告。
+
+`modules/llbot-extensions/` 是一个 LuckyLilliaBot 插件（cordis，纯 ESM，无依赖）。它注入 LLBot 的 `onebot` 服务，在不替换 LLBot 自带动作的前提下往 `actionMap` 里添加 OneBot 动作，底层使用 NTQQ 协议服务（`qqProtocol.sendPB`、`ntMsgApi`、`ntFriendApi`、`ntGroupApi`、`ntUserApi`）和小型 protobuf/JCE 编解码。它的单元测试不依赖 LLBot（`test/llbot-extensions.test.js`）。
+
+换到别的协议端时：新增一个以 `onebot11.routes` 为基础、只覆盖差异的后端，把它的 `get_version_info` 名称加入识别，在 `test/qq-platform-client.test.js` 中覆盖，并让运维控制器能启动它。调用方和提示词都不用改。入站事件本来就是标准 OneBot 11，经 `src/channels/qq/onebot-event.js` 归一化。
 
 ## 新增功能的步骤
 
@@ -177,7 +193,7 @@
 后续按行为不变的小切片继续缩小 `src/server.js`：
 
 1. 继续把单个仪表盘/API 路由放到新的 `src/channels/http/hub-http-server.js` 边界之后。
-2. OneBot API 调用和 QQ 回复发送移到 `src/channels/qq/`。
+2. QQ 回复发送移到 `src/channels/qq/`；OneBot API 调用已经统一经过 `src/infrastructure/qq-platform/`。
 3. 把剩余的旧版 Codex 额度读取（rollout 文件、日志数据库、桌面缓存）移到 `src/infrastructure/codex/`；Agent turn 执行和协议用量读取已完成拆分。
 4. 把剩余记忆持久化移到 `src/infrastructure/storage/`；settings 已完成拆分。
 

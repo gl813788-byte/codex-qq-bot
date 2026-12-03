@@ -41,6 +41,7 @@ export function createRuntimePaths({
     qqCodexSessionsPath: join(dataDir, "qq-codex-sessions.json"),
     qqStickerLabelsPath: join(dataDir, "qq-sticker-labels.json"),
     qqStickerInventoryPath: join(dataDir, "qq-sticker-inventory.json"),
+    qqStickerFavoritesPath: join(dataDir, "qq-sticker-favorites.json"),
     unifiedMemoryPath: join(dataDir, "unified-memory.json"),
     semanticMemoryPath: join(dataDir, "semantic-memory.sqlite"),
     assistantProfilePath: env.CODEX_REMOTE_CONTACT_ASSISTANT_PROFILE_PATH || ""

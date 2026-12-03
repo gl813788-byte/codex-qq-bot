@@ -10,7 +10,7 @@ export async function fetchQqHistoryForSummary({
 } = {}) {
   const groupId = normalizeId(event?.groupId);
   const userId = normalizeId(event?.senderId);
-  const endpoint = groupId ? "get_group_msg_history" : "get_friend_msg_history";
+  const endpoint = groupId ? "getGroupHistory" : "getFriendHistory";
   const peerKey = groupId ? "group_id" : "user_id";
   const peerId = groupId || userId;
   if (!peerId || typeof callAction !== "function") {
@@ -66,8 +66,8 @@ export async function fetchQqHistoryForSummary({
 }
 
 // One page of the QQ server's own history for a group or private chat, ending
-// just before `before` (a cursor from a previous page; empty = newest). NapCat
-// includes the anchor message itself, so it is dropped here. Returns raw
+// just before `before` (a cursor from a previous page; empty = newest). The
+// protocol side includes the anchor message itself, so it is dropped here. Returns raw
 // OneBot messages oldest first plus the cursor for the next older page.
 export async function fetchQqHistoryPage({
   callAction,
@@ -82,7 +82,7 @@ export async function fetchQqHistoryPage({
     return { ok: false, messages: [], nextBefore: "", reason: "missing peer" };
   }
   const anchor = /^\d{1,20}$/.test(String(before || "").trim()) ? String(before).trim() : "";
-  const result = await callAction(group ? "get_group_msg_history" : "get_friend_msg_history", {
+  const result = await callAction(group ? "getGroupHistory" : "getFriendHistory", {
     ...(group ? { group_id: group } : { user_id: user }),
     message_seq: anchor || "0",
     // One extra so the dropped anchor still leaves a full page.

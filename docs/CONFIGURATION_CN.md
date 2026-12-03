@@ -224,10 +224,11 @@ QQ Bot 同时也是能真正干活的 Agent，所以默认保留 Codex 的全部
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `ONEBOT_API_BASE` | `http://127.0.0.1:3000` | OneBot HTTP API |
-| `ONEBOT_ACCESS_TOKEN` | 空 | 首选 OneBot token |
+| `ONEBOT_ACCESS_TOKEN` | 空 | 首选 OneBot token；请求协议端时作为 Bearer token 发送，Webhook 事件可带该 Bearer token，或带它的 OneBot 11 `X-Signature`（请求体的 HMAC-SHA1，LuckyLilliaBot 用这种方式） |
+| `CODEX_REMOTE_CONTACT_QQ_PLATFORM` | `auto` | 内部平台 API 使用的 QQ 协议端后端：`auto` 按 `get_version_info` 自动识别，也可写 `llbot`、`napcat`、`onebot11`；无法识别的值按 `auto` 处理 |
 | `CODEX_REMOTE_CONTACT_ONEBOT_TOKEN` | 空 | OneBot token 兼容名称 |
 | `CODEX_REMOTE_CONTACT_ONEBOT_TIMEOUT_MS` | `10000` | 单次 API 超时，范围 1–30 秒 |
-| `CODEX_REMOTE_CONTACT_ONEBOT_MAX_CONCURRENCY` | `8` | Webhook 并发，范围 1–32；一个名额只覆盖解析并记住一条事件，兴趣判断和回复在答复 NapCat 后继续 |
+| `CODEX_REMOTE_CONTACT_ONEBOT_MAX_CONCURRENCY` | `8` | Webhook 并发，范围 1–32；一个名额只覆盖解析并记住一条事件，兴趣判断和回复在答复协议端后继续 |
 | `CODEX_REMOTE_CONTACT_ONEBOT_MAX_PENDING` | `32` | Webhook 等待队列，范围 0–256 |
 
 Hub 和 OneBot 两端 token 应一致。未配置 token 时，Webhook 仅信任 Host 和真实连接地址都为回环的请求。
@@ -259,7 +260,7 @@ Hub 和 OneBot 两端 token 应一致。未配置 token 时，Webhook 仅信任 
 | `CODEX_REMOTE_CONTACT_QQ_BUBBLE_SEPARATOR` | `|||` | 多气泡分隔符 |
 | `..._BUBBLE_SEND_DELAY_MS` | `650` | 气泡间基础延迟 |
 | `CODEX_REMOTE_CONTACT_QQ_TYPING_PACE` | `1` | 后续气泡按自身长度等待，像真人打字（最长 4.2 秒）；`0` 保持固定的学习间隔 |
-| `CODEX_REMOTE_CONTACT_QQ_TYPING_INDICATOR` | `1` | 私聊生成回复期间通过 NapCat `set_input_status` 显示 QQ 的“正在输入…”；`0` 关闭 |
+| `CODEX_REMOTE_CONTACT_QQ_TYPING_INDICATOR` | `1` | 私聊生成回复期间通过协议端的 `set_input_status` 显示 QQ 的“正在输入…”；`0` 关闭 |
 | `CODEX_REMOTE_CONTACT_QQ_DAILY_ROUTINE` | `1` | 每个作息日用一次无工具的小模型任务规划 Bot 的作息（05:00 后、且只在模型队列空闲时）；`0` 关闭 |
 | `..._BUBBLE_MAX_CHARS` | `900` | 单条 QQ 消息的安全字符上限，范围 200–4000 |
 | `..._BUBBLE_MAX_COUNT` | `24` | 一次回复最大气泡数，范围 1–64 |

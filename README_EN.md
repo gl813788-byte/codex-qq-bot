@@ -17,7 +17,7 @@ Connect QQ to the Codex or Claude Code install on your own machine, and get a QQ
 
 ## What it is
 
-On the QQ side, messages come and go through NapCat (or any other OneBot implementation). On the model side, it calls the Codex CLI or Claude Code you have already signed in to. In between is a small Node.js service running on your machine (the Hub). It:
+On the QQ side, messages come and go through LuckyLilliaBot, NapCat or any other OneBot 11 implementation (an internal QQ platform API in the Hub adapts to each protocol side, so switching does not touch the rest of the code). On the model side, it calls the Codex CLI or Claude Code you have already signed in to. In between is a small Node.js service running on your machine (the Hub). It:
 
 - decides which messages deserve a reply and who the reply is for;
 - gathers chat history, memory and the group's way of talking and hands them to the model;
@@ -100,7 +100,7 @@ Both engines support [host access requests per command](docs/OPERATIONS.md#reque
 | Item | Notes |
 | --- | --- |
 | Codex or Claude Code | At least one, signed in. |
-| A QQ account and OneBot | NapCat or LLBot. You do the first QR login yourself. |
+| A QQ account and OneBot | LuckyLilliaBot (LLBot), NapCat or another OneBot 11 implementation. You do the first QR login yourself. |
 | Owner QQ number and group numbers | For permissions and the group allowlist; asked for during setup. |
 | About 3 GB of free memory | Comfortable for QQ, OneBot, the Hub and model processes together. |
 | Windows | Install inside WSL. |
