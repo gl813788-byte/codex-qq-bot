@@ -2681,6 +2681,7 @@ $("#botJudgeProvider").addEventListener("change", (event) => {
   const providers = app.state?.qq?.botSettings?.judgeProviders || [];
   const selected = providers.find((provider) => provider.id === event.target.value);
   if (selected?.defaultModel) $("#botJudgeModel").value = selected.defaultModel;
+  syncJudgeProviderFields();
   markBotSettingsDirty();
 });
 $("#botSettingsForm").addEventListener("submit", async (event) => {

@@ -4,7 +4,13 @@
 // reasoning effort follows the Codex setting, the way the engine table's
 // selectReasoningEffort already falls back.
 
-export const CLAUDE_MODEL_SUGGESTIONS = Object.freeze(["opus", "sonnet", "haiku"]);
+// The claude CLI publishes no model catalog, so the dashboard offers this
+// fixed list (plus "custom" for anything else). Aliases follow the newest
+// model of each family; full ids pin one version. Update both when Anthropic
+// ships a new model.
+export const CLAUDE_MODEL_ALIASES = Object.freeze(["fable", "opus", "sonnet", "haiku"]);
+export const CLAUDE_MODEL_IDS = Object.freeze(["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]);
+export const CLAUDE_MODEL_SUGGESTIONS = Object.freeze([...CLAUDE_MODEL_ALIASES, ...CLAUDE_MODEL_IDS]);
 export const CLAUDE_REASONING_EFFORTS = Object.freeze(["low", "medium", "high", "xhigh", "max"]);
 
 // Aliases (opus, sonnet[1m]) and full ids (claude-opus-4-5, …@20250929).

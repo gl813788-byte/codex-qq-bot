@@ -89,6 +89,8 @@ const personaTranslations = {
     aiCodexDrawingNote: "QQ 回复现在用 Claude Code；Codex 的设置用于代画（qq_draw.image）和切回 Codex 引擎之后。点“刷新模型列表”读取可选模型。",
     aiCodexStandbyNote: "切换到 Codex 引擎（ncc engine codex）后用于 QQ 回复。",
     claudeEffortFollow: "跟随 Codex（{effort}）", claudeModelInvalid: "Claude 模型名只能是 opus、sonnet、haiku 这类别名或完整模型 ID。",
+    claudeModelAliases: "别名（自动用该系列最新版）", claudeModelPinned: "固定版本", modelCustomOption: "自定义…", claudeModelCustom: "自定义模型名", claudeModelCustomPlaceholder: "例如 claude-opus-5-5 或 opus[1m]",
+    judgeModelCustom: "自定义判定模型", judgeModelCustomPlaceholder: "这个服务支持的模型名",
     modelsUnavailable: "读取模型列表失败：{error}",
     identitySettings: "身份与权限", identitySettingsHint: "名字、称呼和谁能管理 Bot；仅本机可修改。", assistantName: "Bot 名字", ownerLabel: "对主人的称呼",
     assistantMentions: "唤醒别名", commaSeparated: "用逗号分隔", ownerIds: "主人 QQ", adminIds: "管理员 QQ", idListHint: "空格或逗号分隔",
@@ -186,6 +188,8 @@ const personaTranslations = {
     aiCodexDrawingNote: "QQ replies use Claude Code now; these Codex settings are used for drawing (qq_draw.image) and after switching back to Codex. Press Refresh models to load the choices.",
     aiCodexStandbyNote: "Used for QQ replies after switching to the Codex engine (ncc engine codex).",
     claudeEffortFollow: "Same as Codex ({effort})", claudeModelInvalid: "The Claude model must be an alias such as opus, sonnet or haiku, or a full model id.",
+    claudeModelAliases: "Aliases (newest of each family)", claudeModelPinned: "Pinned versions", modelCustomOption: "Custom…", claudeModelCustom: "Custom model name", claudeModelCustomPlaceholder: "e.g. claude-opus-5-5 or opus[1m]",
+    judgeModelCustom: "Custom judge model", judgeModelCustomPlaceholder: "A model name this service accepts",
     modelsUnavailable: "Could not load models: {error}",
     identitySettings: "Identity & roles", identitySettingsHint: "Names and who controls the Bot; editable only on this machine.", assistantName: "Bot name", ownerLabel: "Owner title",
     assistantMentions: "Wake aliases", commaSeparated: "Comma separated", ownerIds: "Owner QQ", adminIds: "Admin QQ", idListHint: "Space or comma separated",
@@ -1012,19 +1016,37 @@ function renderOverviewPersona() {
 }
 
 // ---------- Interest model ----------
+// The judge model is picked from a select, not a datalist: a datalist only
+// offers entries matching what the box already holds. #botJudgeModel stays
+// the saved value; the select mirrors it, and its empty "custom" entry
+// reveals that box for any other model name.
 function personaFillModelOptions(provider) {
-  const list = $("#botJudgeModelOptions");
-  if (!list) return;
+  const pick = $("#botJudgeModelPick");
+  if (!pick) return;
   const models = personaUi.interestModels;
   let options = [];
   if (provider === "codex") options = ["default", ...(models?.codexModels || []).map((item) => item.model)];
-  else if (provider === "claude") options = models?.claudeModels || ["haiku", "sonnet", "opus"];
+  else if (provider === "claude") options = models?.claudeModels || ["haiku", "sonnet", "opus", "fable"];
   else {
     const definition = (app.state?.qq?.interestSettings?.providers || []).find((item) => item.id === provider);
     if (definition?.defaultModel) options = [definition.defaultModel];
   }
-  list.innerHTML = [...new Set(options)].map((model) => `<option value="${escapeHtml(model)}"></option>`).join("");
+  options = [...new Set(options)];
+  pick.innerHTML = options.map((model) => `<option value="${escapeHtml(model)}">${escapeHtml(model)}</option>`).join("")
+    + `<option value="">${escapeHtml(t("modelCustomOption"))}</option>`;
+  const model = $("#botJudgeModel").value.trim();
+  const listed = options.includes(model);
+  pick.value = listed ? model : "";
+  $("#botJudgeModelCustomField").hidden = listed;
   syncJudgeEffortOptions(provider);
+}
+
+function pickJudgeModel() {
+  const picked = $("#botJudgeModelPick").value;
+  if (picked) $("#botJudgeModel").value = picked;
+  $("#botJudgeModelCustomField").hidden = Boolean(picked);
+  if (!picked) $("#botJudgeModel").focus();
+  syncJudgeEffortOptions();
 }
 
 // Codex models publish their supported efforts; offer only those.
@@ -1171,11 +1193,25 @@ function fillAiModelDependents(effort, tier) {
   $("#aiServiceTier").value = tiers.some((item) => item.id === tier) ? tier : "";
 }
 
+// A select, not a datalist: a datalist only offers entries matching what the
+// box already holds, so a saved "opus" hid every other model. The empty
+// value is "custom" and opens a free-text field for any other model name.
 function renderClaudeSettingsFields(admin) {
   const claude = admin.claude || {};
-  $("#aiClaudeModelOptions").innerHTML = (claude.suggestions || ["opus", "sonnet", "haiku"])
-    .map((model) => `<option value="${escapeHtml(model)}"></option>`).join("");
-  $("#aiClaudeModel").value = claude.model || "";
+  const suggestions = claude.suggestions?.length ? claude.suggestions : ["fable", "opus", "sonnet", "haiku"];
+  const option = (model) => `<option value="${escapeHtml(model)}">${escapeHtml(model)}</option>`;
+  const aliases = suggestions.filter((model) => claude.aliases?.includes(model));
+  const pinned = suggestions.filter((model) => !aliases.includes(model));
+  const listed = aliases.length && pinned.length
+    ? `<optgroup label="${escapeHtml(t("claudeModelAliases"))}">${aliases.map(option).join("")}</optgroup>`
+      + `<optgroup label="${escapeHtml(t("claudeModelPinned"))}">${pinned.map(option).join("")}</optgroup>`
+    : suggestions.map(option).join("");
+  $("#aiClaudeModel").innerHTML = `${listed}<option value="">${escapeHtml(t("modelCustomOption"))}</option>`;
+  const model = claude.model || "";
+  const known = suggestions.includes(model);
+  $("#aiClaudeModel").value = known ? model : "";
+  $("#aiClaudeModelCustom").value = model;
+  $("#aiClaudeModelCustomField").hidden = known;
   const efforts = claude.efforts?.length ? claude.efforts : ["low", "medium", "high", "xhigh", "max"];
   $("#aiClaudeEffort").innerHTML = `<option value="">${escapeHtml(t("claudeEffortFollow", { effort: admin.ai?.reasoningEffort || "—" }))}</option>`
     + efforts.map((item) => `<option value="${escapeHtml(item)}">${escapeHtml(item)}</option>`).join("");
@@ -1183,10 +1219,11 @@ function renderClaudeSettingsFields(admin) {
 }
 
 async function saveAiSettings(control, { announce = true } = {}) {
-  const claudeModel = $("#aiClaudeModel").value.trim();
+  const picked = $("#aiClaudeModel").value;
+  const claudeModel = (picked || $("#aiClaudeModelCustom").value).trim();
   if (!/^[A-Za-z0-9][A-Za-z0-9._:@[\]-]{0,119}$/.test(claudeModel)) {
     showToast(t("claudeModelInvalid"), "error");
-    $("#aiClaudeModel").focus();
+    $(picked ? "#aiClaudeModel" : "#aiClaudeModelCustom").focus();
     return false;
   }
   const body = {
@@ -1491,12 +1528,18 @@ function personaInit() {
     syncJudgeProviderFields();
   });
   $("#testInterestModel").addEventListener("click", (event) => { void testInterestModel(event.currentTarget); });
+  $("#botJudgeModelPick").addEventListener("change", pickJudgeModel);
   $("#botJudgeModel").addEventListener("change", () => syncJudgeEffortOptions());
   $("#interestPresetForm").addEventListener("input", () => { personaUi.presetDirty = true; setPresetState("dirty", "settingsUnsaved"); });
   $("#interestPresetForm").addEventListener("submit", (event) => { event.preventDefault(); void saveInterestPreset($("#saveInterestPreset")); });
 
   // Advanced settings.
   $("#aiModel").addEventListener("change", () => fillAiModelDependents($("#aiEffort").value, $("#aiServiceTier").value));
+  $("#aiClaudeModel").addEventListener("change", (event) => {
+    const custom = !event.currentTarget.value;
+    $("#aiClaudeModelCustomField").hidden = !custom;
+    if (custom) $("#aiClaudeModelCustom").focus();
+  });
   $("#aiSettingsForm").addEventListener("input", (event) => { event.currentTarget.dataset.dirty = "1"; });
   $("#aiSettingsForm").addEventListener("submit", (event) => { event.preventDefault(); void saveAiSettings(event.submitter); });
   $("#refreshModels").addEventListener("click", (event) => {

@@ -6,8 +6,6 @@ export const INTEREST_MODEL_REASONING_EFFORTS = Object.freeze(["minimal", "low",
 export const DEFAULT_INTEREST_AGENT_TIMEOUT_MS = 90_000;
 export const MIN_INTEREST_AGENT_TIMEOUT_MS = 15_000;
 export const MAX_INTEREST_AGENT_TIMEOUT_MS = 300_000;
-// Claude Code accepts stable aliases; Codex models come from the live catalog.
-export const CLAUDE_INTEREST_MODEL_SUGGESTIONS = Object.freeze(["haiku", "sonnet", "opus"]);
 
 const definitions = Object.freeze({
   openrouter: Object.freeze({
