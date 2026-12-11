@@ -39,8 +39,8 @@
     "deploy": "bash scripts/deploy.command",
     "ncc": "bash scripts/ncc.command",
     "check": "node scripts/check.mjs",
-    "test": "node --test",
-    "test:coverage": "node --test --experimental-test-coverage",
+    "test": "node scripts/run-tests.mjs",
+    "test:coverage": "node scripts/run-tests.mjs --experimental-test-coverage",
     "verify": "npm run check && npm test"
   },
   "engines": {

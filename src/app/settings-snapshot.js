@@ -24,7 +24,14 @@ export function createSettingsSnapshot({
       reasoningSummary: state.ai.reasoningSummary,
       personality: state.ai.personality,
       serviceTier: state.ai.serviceTier,
-      ...(state.ai.claude ? { claude: { model: state.ai.claude.model, reasoningEffort: state.ai.claude.reasoningEffort } } : {})
+      ...(state.ai.claude ? { claude: { model: state.ai.claude.model, reasoningEffort: state.ai.claude.reasoningEffort } } : {}),
+      ...(state.ai.background ? {
+        background: {
+          codexModel: state.ai.background.codexModel,
+          claudeModel: state.ai.background.claudeModel,
+          reasoningEffort: state.ai.background.reasoningEffort
+        }
+      } : {})
     },
     qq: {
       allowedGroups: state.qq.allowedGroups,

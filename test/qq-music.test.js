@@ -9,7 +9,7 @@ import {
   parseQqMusicSongRef,
   pickQqSongMatch
 } from "../src/qq-media/music-links.js";
-import { createQqMusicResolver, normalizeQqMusicDetail } from "../src/qq-media/music-resolver.js";
+import { createQqMusicResolver, extractQqMusicSearchItems, normalizeQqMusicDetail } from "../src/qq-media/music-resolver.js";
 
 test("song references are parsed from NetEase, QQ Music, Kugou and Kuwo share links", () => {
   assert.deepEqual(parseQqMusicSongRef("https://music.163.com/song?id=1901371647&userid=1"), { platform: "netease-music", site: "netease", id: "1901371647" });
@@ -238,4 +238,46 @@ test("production credits and the opening title line stay out of the lyrics", () 
   ].join("\n"));
   assert.deepEqual(parsed.lines.map((line) => line.text), ["浴火 就像永远乐此不疲", "Don't let me know: wo yeah"]);
   assert.equal(parsed.credits.length, 5);
+});
+
+test("raw search answers are read per platform without Meting's formatter", () => {
+  assert.deepEqual(extractQqMusicSearchItems("netease", JSON.stringify({ result: { songCount: 0 }, code: 200 })), []);
+  assert.deepEqual(extractQqMusicSearchItems("netease", JSON.stringify({ result: { songs: [{ id: 7, name: "晴天", ar: [{ name: "周杰伦" }] }] } })), [
+    { id: 7, name: "晴天", artist: ["周杰伦"], album: "" }
+  ]);
+  assert.deepEqual(extractQqMusicSearchItems("kugou", JSON.stringify({ data: { info: [{ hash: "abc", songname: "晴天", filename: "周杰伦 - 晴天", singername: "周杰伦", album_name: "叶惠美" }] } })), [
+    { id: "abc", name: "晴天", artist: ["周杰伦"], album: "叶惠美", url_id: "abc", lyric_id: "abc" }
+  ]);
+  assert.deepEqual(extractQqMusicSearchItems("tencent", JSON.stringify({ data: { song: { list: [{ songmid: "m1", songname: "稻香", singer: [{ name: "周杰伦" }], albumname: "魔杰座" }] } } })), [
+    { id: "m1", name: "稻香", artist: ["周杰伦"], album: "魔杰座" }
+  ]);
+  assert.deepEqual(extractQqMusicSearchItems("kuwo", JSON.stringify({ success: false, message: "The request is illegal!" })), []);
+  assert.deepEqual(extractQqMusicSearchItems("netease", ""), []);
+});
+
+test("an empty NetEase search falls back to other platforms only when no platform was asked for", async () => {
+  const calls = [];
+  const resolver = createQqMusicResolver({
+    loadMeting: async () => fakeMeting({
+      "netease.search": JSON.stringify({ result: { songCount: 0 }, code: 200 }),
+      "kugou.search": JSON.stringify({ data: { info: [{ hash: "k1", songname: "慵懒", filename: "Dudley G - 慵懒", album_name: "刹那" }] } }),
+      "tencent.search": () => { throw new Error("down"); }
+    }, calls)
+  });
+  const fallback = await resolver.search("慵懒 午后", { fallback: true });
+  assert.deepEqual(fallback.map((item) => [item.site, item.id, item.name, item.artist]), [["kugou", "k1", "慵懒", ["Dudley G"]]]);
+  assert.deepEqual(await resolver.search("慵懒 午后"), []);
+  assert.ok(calls.every(([, method]) => method === "search"));
+});
+
+test("a search fails only when every platform failed", async () => {
+  const resolver = createQqMusicResolver({
+    loadMeting: async () => fakeMeting({
+      "netease.search": () => { throw new Error("netease down"); },
+      "kugou.search": () => { throw new Error("kugou down"); },
+      "tencent.search": () => { throw new Error("tencent down"); }
+    })
+  });
+  await assert.rejects(resolver.search("晴天", { fallback: true }), /netease down/);
+  await assert.rejects(resolver.search("晴天", { site: "kugou" }), /kugou down/);
 });

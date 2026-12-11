@@ -83,6 +83,9 @@ const personaTranslations = {
     aiSettings: "主模型", aiSettingsHint: "QQ 回复使用的模型与推理参数，保存后下一轮生效。", refreshModels: "刷新模型列表", reasoningSummary: "推理摘要",
     codexPersonality: "Codex 人格", serviceTier: "服务档位", saveAiSettings: "保存模型设置", aiSettingsSaved: "模型设置已保存", defaultTier: "默认",
     aiClaudeGroup: "Claude Code", aiCodexGroup: "Codex", aiActiveEngine: "当前引擎", aiStandbyEngine: "未使用",
+    aiBackgroundGroup: "后台任务", aiBackgroundClaudeModel: "Claude 模型", aiBackgroundCodexModel: "Codex 模型",
+    aiBackgroundNote: "人设与群聊总结、风格复盘、作息规划、头像描述和 Bot 自己的日常活动用这一档；留空跟随回复设置，换小模型或降低思考强度能明显省额度。",
+    backgroundFollowModel: "跟随回复模型（{model}）", backgroundFollowEffort: "跟随回复（{effort}）",
     aiClaudeActiveNote: "QQ 回复用这里的模型。环境变量里的默认值是 {model}，在这里保存后以这里为准。",
     aiClaudeStandbyNote: "切换到 Claude Code 引擎（ncc engine claude）后用于 QQ 回复。",
     aiCodexActiveNote: "",
@@ -182,6 +185,9 @@ const personaTranslations = {
     aiSettings: "Main model", aiSettingsHint: "Model and reasoning settings for QQ replies; applies from the next turn.", refreshModels: "Refresh models", reasoningSummary: "Reasoning summary",
     codexPersonality: "Codex personality", serviceTier: "Service tier", saveAiSettings: "Save model settings", aiSettingsSaved: "Model settings saved", defaultTier: "Default",
     aiClaudeGroup: "Claude Code", aiCodexGroup: "Codex", aiActiveEngine: "Active engine", aiStandbyEngine: "Not in use",
+    aiBackgroundGroup: "Background tasks", aiBackgroundClaudeModel: "Claude model", aiBackgroundCodexModel: "Codex model",
+    aiBackgroundNote: "Persona and chat summaries, style reviews, routine planning, avatar descriptions and the Bot's own activities use this tier; empty follows the reply settings, and a smaller model or a lower effort saves a lot of quota.",
+    backgroundFollowModel: "Same as replies ({model})", backgroundFollowEffort: "Same as replies ({effort})",
     aiClaudeActiveNote: "QQ replies use this model. The environment default is {model}; once saved here, this setting wins.",
     aiClaudeStandbyNote: "Used for QQ replies after switching to the Claude Code engine (ncc engine claude).",
     aiCodexActiveNote: "",
@@ -1174,6 +1180,7 @@ function renderAiSettingsForm(admin) {
     : t("aiCodexActiveNote");
   if (form.contains(document.activeElement) || form.dataset.dirty === "1") return;
   renderClaudeSettingsFields(admin);
+  renderBackgroundSettingsFields(admin);
   const models = admin.models?.length ? admin.models : [{ model: admin.ai.model, displayName: admin.ai.model, supportedReasoningEfforts: [admin.ai.reasoningEffort], serviceTiers: [] }];
   $("#aiModel").innerHTML = models.map((item) => `<option value="${escapeHtml(item.model)}">${escapeHtml(item.displayName || item.model)}${item.isDefault ? " ★" : ""}</option>`).join("");
   $("#aiModel").value = admin.ai.model;
@@ -1218,6 +1225,25 @@ function renderClaudeSettingsFields(admin) {
   $("#aiClaudeEffort").value = efforts.includes(claude.reasoningEffort) ? claude.reasoningEffort : "";
 }
 
+// Background tasks: each empty choice follows the reply settings. A saved
+// model the lists do not offer stays selectable so a save never drops it.
+function renderBackgroundSettingsFields(admin) {
+  const background = admin.background || {};
+  const claude = admin.claude || {};
+  const option = (value, label = value) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
+  const withSaved = (list, saved) => (saved && !list.includes(saved) ? [...list, saved] : list);
+  const claudeModels = withSaved(claude.suggestions?.length ? claude.suggestions : ["fable", "opus", "sonnet", "haiku"], background.claudeModel || "");
+  $("#aiBackgroundClaudeModel").innerHTML = option("", t("backgroundFollowModel", { model: claude.model || "—" })) + claudeModels.map((model) => option(model)).join("");
+  $("#aiBackgroundClaudeModel").value = background.claudeModel || "";
+  const codexModels = withSaved((admin.models || []).map((item) => item.model), background.codexModel || "");
+  $("#aiBackgroundCodexModel").innerHTML = option("", t("backgroundFollowModel", { model: admin.ai?.model || "—" })) + codexModels.map((model) => option(model)).join("");
+  $("#aiBackgroundCodexModel").value = background.codexModel || "";
+  const efforts = background.efforts?.length ? background.efforts : ["low", "medium", "high", "xhigh"];
+  const replyEffort = admin.agent?.engine === "claude" ? (claude.reasoningEffort || admin.ai?.reasoningEffort) : admin.ai?.reasoningEffort;
+  $("#aiBackgroundEffort").innerHTML = option("", t("backgroundFollowEffort", { effort: replyEffort || "—" })) + efforts.map((effort) => option(effort)).join("");
+  $("#aiBackgroundEffort").value = efforts.includes(background.reasoningEffort) ? background.reasoningEffort : "";
+}
+
 async function saveAiSettings(control, { announce = true } = {}) {
   const picked = $("#aiClaudeModel").value;
   const claudeModel = (picked || $("#aiClaudeModelCustom").value).trim();
@@ -1232,7 +1258,12 @@ async function saveAiSettings(control, { announce = true } = {}) {
     reasoningSummary: $("#aiSummary").value,
     personality: $("#aiPersonality").value,
     serviceTier: $("#aiServiceTier").value,
-    claude: { model: claudeModel, reasoningEffort: $("#aiClaudeEffort").value }
+    claude: { model: claudeModel, reasoningEffort: $("#aiClaudeEffort").value },
+    background: {
+      claudeModel: $("#aiBackgroundClaudeModel").value,
+      codexModel: $("#aiBackgroundCodexModel").value,
+      reasoningEffort: $("#aiBackgroundEffort").value
+    }
   };
   try {
     personaUi.admin = await mutate(() => api("/api/settings/ai", { method: "POST", body: JSON.stringify(body) }), { control, success: announce ? t("aiSettingsSaved") : "", busyKey: "admin" });

@@ -427,7 +427,7 @@ export async function executeQqMediaMusicTool(args = {}, deps = {}) {
     const byLyrics = args.byLyrics === true;
     const items = byLyrics
       ? await deps.music.searchByLyrics(query, { signal: deps.signal, limit: 6 })
-      : await deps.music.search(query, { site: siteFor(args.platform), limit: Math.max(1, Math.min(10, Number(args.limit) || 6)), signal: deps.signal });
+      : await deps.music.search(query, { site: siteFor(args.platform), fallback: !String(args.platform || "").trim(), limit: Math.max(1, Math.min(10, Number(args.limit) || 6)), signal: deps.signal });
     assertActive();
     if (!items.length) return { ok: true, reply: "没搜到，换个关键词（歌名+歌手）试试。" };
     const lines = items.map((item) => `- ${rememberSong(state, item)}：《${item.name}》- ${item.artist.join("/") || "?"}${item.album ? `｜${item.album}` : ""}｜${QQ_MEDIA_PLATFORM_LABELS[item.platform] || item.site}`);

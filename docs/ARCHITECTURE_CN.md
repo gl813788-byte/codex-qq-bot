@@ -118,11 +118,12 @@
 | `src/qq-command-catalog.js` + `src/qq-command-reply.js` | 唯一的 QQ 指令目录与回复排版 | 新增指令及其权限 key、菜单行、说明和用法；所有指令回复统一使用卡片、`✅` 结果与 `⚠️` 警告格式 |
 | `src/qq-manual-ai-task-runner.js` | 手动 AI 任务生命周期 | 前台结果/后台受理、同任务锁、有界状态历史；后台工作保留原模型限流 |
 | `src/infrastructure/agent/agent-process-gate.js` | Agent CLI 启动前的本机余量闸门 | 按 Android 幻影进程上限统计存活进程并检查可用内存，为刚启动的回合预留余量，排队等待或以 `CODEX_HOST_BUSY` 拒绝 |
+| `src/infrastructure/agent/agent-background-settings.js` | 后台任务模型档 | 校验 `ai.background`，为带 `modelTier: "background"` 的轮次选模型和强度；留空字段跟随回复设置 |
 | `src/infrastructure/agent/agent-tool-context.js` | 原生工具模型调用边界 | 标记工具异步上下文，拒绝同步嵌套模型；后台提交显式脱离工具等待链 |
 | `src/unified-memory/` | 跨通道统一记忆 | SQLite/FTS/语义向量混合召回、QQ 号/唯一别名人物识别、AI 画像提升、跨会话人物范围过滤和单次简述注入 |
 | `src/*.js` | 现有领域与基础设施模块 | 修改对应能力并渐进迁移 |
 | `modules/` | 平台客户端和可选集成 | 共享界面、启动器、QQ 社交桥接 |
-| `scripts/` | 部署与运维命令 | 检查、部署、日志和仓库 `ncc` |
+| `scripts/` | 部署与运维命令 | 检查、部署、日志和仓库 `ncc`；`check.mjs` 在一个进程里解析全部文件，`run-tests.mjs` 按本机情况选测试并行数（Android 上逐个运行） |
 | `test/` | Node.js 测试 | 每次行为调整或模块抽取 |
 | `data/` | 本地持久状态 | 不是源码；升级时必须保留 |
 | `runtime/` | 日志、回复和临时生成物 | 不是源码；排障时必须保留 |

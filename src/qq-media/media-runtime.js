@@ -451,9 +451,12 @@ export function parseQqStoryboardOutput(stdout = "", { outputDir = "" } = {}) {
     if (/^\[plan\]/.test(line)) summary = line.replace(/^\[plan\]\s*/, "");
     if (/^\[done\]/.test(line)) doneIndex = index;
   }
+  // The CLI's own "[tag] ..." log lines after [done] ([manifest]; since
+  // 0.9 [scene] and [shadow], whose shadow-log line names a local file) are
+  // diagnostics for people, not part of the manifest.
   const manifest = doneIndex >= 0
     ? lines.slice(doneIndex + 1)
-      .filter((line) => !/^\[manifest\]/.test(line) && !/evidence\.json/.test(line))
+      .filter((line) => !/^\[[a-z][a-z-]*\]/i.test(line) && !/evidence\.json/.test(line))
       .join("\n")
       // Local paths stay in the Hub; the model cites cells, not files.
       .replace(/\bpath="[^"]*"/g, 'path="video"')

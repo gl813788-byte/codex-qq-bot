@@ -137,3 +137,15 @@ async function credentialsAction() {
     body: { data: { cookies: "uin=o0123456; skey=session; p_skey=test", token: 42 } }
   };
 }
+
+test("form-sender pages are read from their callback even with other braces around", () => {
+  const page = '<html><head><style>body{margin:0}</style></head><body><script type="text/javascript">document.domain="qq.com";frameElement.callback({"code":0,"subcode":0,"message":"","data":{"content":"好耶 {doge}"}});</script></body></html>';
+  assert.deepEqual(parseQzoneResponse(page), { code: 0, subcode: 0, message: "", data: { content: "好耶 {doge}" } });
+  // A raw line break inside a string (not the escape sequence).
+  assert.deepEqual(parseQzoneResponse('frameElement.callback({"code":0,"message":"第一行\n第二行"})'), { code: 0, message: "第一行 第二行" });
+});
+
+test("an unreadable QZone answer names what came back without markup", () => {
+  assert.throws(() => parseQzoneResponse("<html><head><title>QQ空间-登录</title><style>a{b:c}</style></head><body>请登录</body></html>"), /无法解析 QQ 空间响应（HTML 页面：QQ空间-登录）/);
+  assert.throws(() => parseQzoneResponse("busy"), /无法解析 QQ 空间响应（内容：busy）/);
+});

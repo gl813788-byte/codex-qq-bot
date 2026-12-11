@@ -108,6 +108,17 @@ test("selects the agent engine and Claude Code defaults from the environment", (
   assert.equal(claude.claudeReasoningEffort, "xhigh");
 
   assert.equal(createEnvironmentConfig({ CODEX_REMOTE_CONTACT_AGENT_ENGINE: "gemini" }).agentEngine, "codex");
+  // Background tasks follow the reply models at medium effort by default.
+  assert.deepEqual([defaults.backgroundCodexModel, defaults.backgroundClaudeModel, defaults.backgroundReasoningEffort], ["", "", "medium"]);
+  const background = createEnvironmentConfig({
+    CODEX_REMOTE_CONTACT_BACKGROUND_CODEX_MODEL: " gpt-5.4-mini ",
+    CODEX_REMOTE_CONTACT_BACKGROUND_CLAUDE_MODEL: "sonnet",
+    CODEX_REMOTE_CONTACT_BACKGROUND_REASONING_EFFORT: "LOW"
+  });
+  assert.deepEqual([background.backgroundCodexModel, background.backgroundClaudeModel, background.backgroundReasoningEffort], ["gpt-5.4-mini", "sonnet", "low"]);
+  assert.equal(createEnvironmentConfig({ CODEX_REMOTE_CONTACT_BACKGROUND_REASONING_EFFORT: "follow" }).backgroundReasoningEffort, "");
+  assert.equal(createEnvironmentConfig({ CODEX_REMOTE_CONTACT_BACKGROUND_REASONING_EFFORT: "" }).backgroundReasoningEffort, "medium");
+  assert.equal(createEnvironmentConfig({ CODEX_REMOTE_CONTACT_BACKGROUND_CLAUDE_MODEL: "two words" }).backgroundClaudeModel, "");
   assert.equal(createEnvironmentConfig({ CODEX_REMOTE_CONTACT_CLAUDE_EFFORT: "turbo" }).claudeReasoningEffort, null);
 });
 

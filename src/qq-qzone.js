@@ -214,11 +214,18 @@ export function parseQzoneResponse(text, callback = "") {
   if (!raw) throw new Error("QQ 空间返回了空响应");
   const candidates = [raw];
   if (callback && raw.startsWith(`${callback}(`)) candidates.push(raw.slice(callback.length + 1).replace(/\);?\s*$/, ""));
+  // Form-sender pages (format=fs) wrap the answer in
+  // frameElement.callback({...}) inside HTML that may carry its own braces
+  // (inline CSS or scripts), so the callback's own object is read first.
+  candidates.push(...extractCallbackObjects(raw));
   const firstBrace = raw.indexOf("{");
   const lastBrace = raw.lastIndexOf("}");
   if (firstBrace >= 0 && lastBrace > firstBrace) candidates.push(raw.slice(firstBrace, lastBrace + 1));
   for (const candidate of candidates) {
-    for (const json of [candidate, quoteUnquotedObjectKeys(candidate)]) {
+    // Raw control characters inside strings make JSON.parse fail; QZone
+    // echoes user text unescaped in some answers.
+    const controlFree = candidate.replace(/[\u0000-\u001f]+/g, " ");
+    for (const json of [candidate, quoteUnquotedObjectKeys(candidate), controlFree, quoteUnquotedObjectKeys(controlFree)]) {
       try {
         return JSON.parse(json);
       } catch {
@@ -226,7 +233,54 @@ export function parseQzoneResponse(text, callback = "") {
       }
     }
   }
-  throw new Error("无法解析 QQ 空间响应");
+  throw new Error(`无法解析 QQ 空间响应${describeUnparsedQzoneResponse(raw)}`);
+}
+
+function extractCallbackObjects(raw) {
+  const objects = [];
+  const pattern = /callback\s*\(\s*\{/gi;
+  let match;
+  while ((match = pattern.exec(raw)) && objects.length < 4) {
+    const start = match.index + match[0].length - 1;
+    const end = findBalancedObjectEnd(raw, start);
+    if (end > start) objects.push(raw.slice(start, end + 1));
+  }
+  return objects;
+}
+
+function findBalancedObjectEnd(text, start) {
+  let depth = 0;
+  let quote = "";
+  let escaped = false;
+  for (let index = start; index < text.length; index += 1) {
+    const char = text[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === quote) quote = "";
+      continue;
+    }
+    if (char === '"' || char === "'") quote = char;
+    else if (char === "{") depth += 1;
+    else if (char === "}") {
+      depth -= 1;
+      if (depth === 0) return index;
+    }
+  }
+  return -1;
+}
+
+// A short, tag-free hint of what came back instead (a login or rate-limit
+// page title, for example) so a failure can be told apart from the next one.
+function describeUnparsedQzoneResponse(raw) {
+  const title = raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+  const text = String(title ?? raw)
+    .replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const hint = [...text].slice(0, 60).join("");
+  return hint ? `（${/^\s*</.test(raw) ? "HTML 页面" : "内容"}：${hint}）` : "";
 }
 
 export function computeQzoneGtk(pSkey) {
