@@ -338,7 +338,7 @@ export function buildQqNativeToolSpecs({
       description: "Perform real QQ actions. Never claim success unless this tool returns success.",
       tools: [fn(
         "act",
-        "Perform a bounded QQ action such as poke, like, incoming-request handling, group join, adding a friend, Qzone, moderation, or ban. add_friend sends one friend request to someone who appeared in this conversation (value = a short verification message, optionally ending with 答案=answer when they ask a question); a sent request is not a friendship, and there is a small daily cap unless the verified owner asks. qzone_recent reads someone's recent Qzone posts (target=QQ); qzone_comment comments one (target=QQ, value='tid content'); qzone_publish posts your own mood (value=text; target=输出 attaches the pictures you made or downloaded in this turn: draw one with native image generation, fetch one with qq_search.images, take out a conversation image or one of your drawings with qq_context.images(action=use), or write it into the task output directory first; target=当前 uses the current/quoted message's pictures). A post is something real and finished from your own life: what you did, saw or made today (check qq_self.state), a feeling, a picture you actually drew; never a plan, a prompt or 想画… in place of the thing itself. When nobody privileged asked, your own posts, comments and friend requests are capped per day; a request from the verified owner or an administrator is never capped, so never cite the cap to them. Write posts as yourself; only copy dictated text when the owner explicitly wants exactly that text. Hub permissions remain authoritative.",
+        "Perform a bounded QQ action such as poke, like, incoming-request handling, group join, adding a friend, Qzone, moderation, or ban. requests: value 列表 lists pending requests, 同步 fetches them from QQ; to decide one pass target=its #id (or 最新) and value=同意 or 拒绝 plus an optional note. add_friend sends one friend request to someone who appeared in this conversation (value = a short verification message, optionally ending with 答案=answer when they ask a question); a sent request is not a friendship, and there is a small daily cap unless the verified owner asks. qzone_recent reads someone's recent Qzone posts (target=QQ); qzone_comment comments one (target=QQ, value='tid content'); qzone_publish posts your own mood (value=text; target=输出 attaches the pictures you made or downloaded in this turn: draw one with native image generation, fetch one with qq_search.images, take out a conversation image or one of your drawings with qq_context.images(action=use), or write it into the task output directory first; target=当前 uses the current/quoted message's pictures). A post is something real and finished from your own life: what you did, saw or made today (check qq_self.state), a feeling, a picture you actually drew; never a plan, a prompt or 想画… in place of the thing itself. When nobody privileged asked, your own posts, comments and friend requests are capped per day; a request from the verified owner or an administrator is never capped, so never cite the cap to them. Write posts as yourself; only copy dictated text when the owner explicitly wants exactly that text. Hub permissions remain authoritative.",
         objectSchema({
           action: { type: "string", enum: ["poke", "like", "requests", "join_group", "add_friend", "qzone_recent", "qzone_publish", "qzone_comment", "ban", "unban", "group_admin"] },
           target: string("QQ id, group id, sender, request id, or empty when the action does not need one."),
@@ -712,8 +712,11 @@ function mapSocialCommand(args) {
 }
 
 function mapRequestCommand(target, value) {
-  const action = value.match(/^(同意|通过|接受|拒绝|驳回)(?:\s+([\s\S]+))?$/i);
+  const action = value.match(/^(同意|通过|接受|拒绝|驳回|approve|accept|agree|reject|deny|decline|refuse)(?:\s+([\s\S]+))?$/i);
   if (action && target) return joinCommand("/申请", action[1], target, action[2]);
+  // Keep the request id when the decision came in value with other words;
+  // the command parser accepts "#id 拒绝 理由" as well.
+  if (target && value) return joinCommand("/申请", target, value);
   return joinCommand("/申请", value || target || "列表");
 }
 

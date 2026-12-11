@@ -654,6 +654,13 @@
                     <label class="field"><span data-i18n="codexPersonality">Codex 人格</span><select id="aiPersonality"><option value="none">none</option><option value="friendly">friendly</option><option value="pragmatic">pragmatic</option></select></label>
                     <label class="field"><span data-i18n="serviceTier">服务档位</span><select id="aiServiceTier"></select></label>
                   </div>
+                  <div id="aiBackgroundGroup" class="form-grid span-2 ai-engine-group" data-engine="background">
+                    <div class="subhead span-2"><h3 data-i18n="aiBackgroundGroup">后台任务</h3></div>
+                    <p class="ai-engine-note span-2" data-i18n="aiBackgroundNote">人设与群聊总结、风格复盘、作息规划、头像描述和 Bot 自己的日常活动用这一档；留空跟随回复设置，换小模型或降低思考强度能明显省额度。</p>
+                    <label class="field"><span data-i18n="aiBackgroundClaudeModel">Claude 模型</span><select id="aiBackgroundClaudeModel"></select></label>
+                    <label class="field"><span data-i18n="aiBackgroundCodexModel">Codex 模型</span><select id="aiBackgroundCodexModel"></select></label>
+                    <label class="field"><span data-i18n="engineEffort">思考强度</span><select id="aiBackgroundEffort"></select></label>
+                  </div>
                   <div class="form-actions span-2"><button class="button primary" type="submit" data-i18n="saveAiSettings">保存模型设置</button></div>
                 </form>
               </section>

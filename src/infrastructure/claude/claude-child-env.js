@@ -15,11 +15,16 @@ const claudeRuntimeEnvKeys = new Set([
   ...profileAuthKeys
 ]);
 // The Bot's Claude children must not phone home for optional features,
-// self-update mid-turn, or write auto-memory into QQ task workspaces.
+// self-update mid-turn, or write auto-memory into QQ task workspaces. Task
+// workspaces live inside the Hub's checkout, so without the git switch every
+// turn's first message carried the operator's git status (branch, recent
+// commits and git user name): private to the operator, about 400 tokens a
+// turn, and changing with every commit.
 const claudeFixedEnv = Object.freeze({
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
   DISABLE_AUTOUPDATER: "1",
-  CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1"
+  CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+  CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS: "1"
 });
 
 export function defaultClaudeProfileEnvPath(baseEnv = process.env) {

@@ -204,7 +204,19 @@ Hub 会先识别 Codex 任务类型，再把上表的任务基础时限按当前
 | `CODEX_REMOTE_CONTACT_CLAUDE_EFFORT` | 空 | Claude Code 思考强度：`low`、`medium`、`high`、`xhigh` 或 `max`。留空时沿用 Bot 的 `ai.reasoningEffort`（`minimal` 按 `low`，`ultra` 按 `max`）。同样只是默认值：仪表盘保存的是 `ai.claude.reasoningEffort`，留空表示“跟随 Codex” |
 | `CLAUDE_ENV_FILE` | `~/.claude/ncc-profiles/active.env` | 可选的 Claude 连接 profile。文件存在时，其中的 `ANTHROPIC_BASE_URL`、`ANTHROPIC_AUTH_TOKEN`、`ANTHROPIC_API_KEY`、`ANTHROPIC_MODEL` 等连接变量会替换继承值，每轮重新读取；不存在时使用本机 `claude` 的官方登录 |
 
-用 Claude Code 时，`ai.model`、推理摘要、Codex 人格和服务档位不生效，额度信息也只对 Codex 有效。任务时限表同样适用，但每轮都会新起一个 `claude -p` 进程，冷启动时间计入时限。Claude 子进程只继承运行必需的变量和 `CODEX_REMOTE_CONTACT_*` 标记（名称里带 KEY、TOKEN、SECRET、PASSWORD、COOKIE 的除外），Hub 的其他密钥不会传进去。
+用 Claude Code 时，`ai.model`、推理摘要、Codex 人格和服务档位不生效，额度信息也只对 Codex 有效。任务时限表同样适用，但每轮都会新起一个 `claude -p` 进程，冷启动时间计入时限。Claude 子进程只继承运行必需的变量和 `CODEX_REMOTE_CONTACT_*` 标记（名称里带 KEY、TOKEN、SECRET、PASSWORD、COOKIE 的除外），Hub 的其他密钥不会传进去。子进程还固定带 `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1`：任务工作区位于 Hub 的源码目录里，不加它时每轮 QQ 对话都会带上运营者的 git 状态（分支、最近提交、git 用户名）。
+
+### 后台任务模型
+
+Hub 自己发起、没人在等的模型任务——自我人设与群聊总结、风格复盘、每日作息规划、头像描述和 Bot 自己的作息活动——走单独的一档。每个留空的字段都跟随当前引擎的回复设置。用户发起的工作（回复、`/总结`、文件任务、别人交代的子代理任务）和主模型的知识删除复核仍用回复设置。仪表盘“主模型”卡片的“后台任务”一组可以修改（保存在 `data/settings.json` 的 `ai.background`）；下面的变量只是默认值。
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `CODEX_REMOTE_CONTACT_BACKGROUND_REASONING_EFFORT` | `medium` | 两种引擎后台任务的思考强度：`low`、`medium`、`high` 或 `xhigh`；`follow` 表示跟随回复强度。高强度主要把输出 token 花在并不需要的总结上 |
+| `CODEX_REMOTE_CONTACT_BACKGROUND_CLAUDE_MODEL` | 空 | 后台任务用的 Claude Code 模型，例如 `sonnet` 或 `haiku`；留空跟随回复模型 |
+| `CODEX_REMOTE_CONTACT_BACKGROUND_CODEX_MODEL` | 空 | 后台任务用的 Codex 模型；仪表盘只提供账号模型目录里的模型；留空跟随回复模型 |
+
+后台任务的轮次日志会在所用模型和强度旁边带 `modelTier: "background"`。
 
 ### Agent 工具与上下文
 
@@ -256,7 +268,7 @@ Hub 和 OneBot 两端 token 应一致。未配置 token 时，Webhook 仅信任 
 | `CODEX_REMOTE_CONTACT_QQ_IMAGE_MAX_BYTES` | `20971520` | QQ 图片上限，默认 20 MiB |
 | `CODEX_REMOTE_CONTACT_QQ_COMPRESSED_IMAGE_MAX_EDGE` | `1600` | 压缩读取的最长边，范围 256–4096 像素；自动启动按 Hub 内存选择 1280/1600/2048 |
 | `CODEX_REMOTE_CONTACT_QQ_FILE_MAX_BYTES` | `52428800` | 模型按需下载入站 QQ 文件的单文件上限，范围 1 MiB–1 GiB |
-| `CODEX_REMOTE_CONTACT_SAFE_FETCH_MODE` | `strict` | 安全下载模式；`proxy-compatible` 仅额外允许域名解析到 `198.18.0.0/15` 代理 Fake-IP，仍拦截字面私网 IP 和其他保留地址。人物头像下载同样遵守该模式 |
+| `CODEX_REMOTE_CONTACT_SAFE_FETCH_MODE` | `strict` | 安全下载模式；`proxy-compatible` 仅额外允许域名解析到 `198.18.0.0/15` 代理 Fake-IP，仍拦截字面私网 IP 和其他保留地址。Fake-IP DNS 同时返回自己的 IPv6 唯一本地地址（`fc00::/7`）时也能识别：丢弃这个 IPv6 结果，只连 IPv4 假地址。人物头像、B站和歌曲下载同样遵守该模式 |
 | `CODEX_REMOTE_CONTACT_QQ_BUBBLE_SEPARATOR` | `|||` | 多气泡分隔符 |
 | `..._BUBBLE_SEND_DELAY_MS` | `650` | 气泡间基础延迟 |
 | `CODEX_REMOTE_CONTACT_QQ_TYPING_PACE` | `1` | 后续气泡按自身长度等待，像真人打字（最长 4.2 秒）；`0` 保持固定的学习间隔 |

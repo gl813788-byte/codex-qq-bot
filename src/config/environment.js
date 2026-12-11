@@ -153,6 +153,12 @@ export function createEnvironmentConfig(env = process.env) {
       ["low", "medium", "high", "xhigh", "max"],
       null
     ),
+    // Hub-internal background model tasks (summaries, reviews, routine
+    // planning, avatar descriptions, life activities): an empty model follows
+    // the reply model; the effort defaults to medium to spare the quota.
+    backgroundCodexModel: modelIdValue(env.CODEX_REMOTE_CONTACT_BACKGROUND_CODEX_MODEL, /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$/),
+    backgroundClaudeModel: modelIdValue(env.CODEX_REMOTE_CONTACT_BACKGROUND_CLAUDE_MODEL, /^[A-Za-z0-9][A-Za-z0-9._:@[\]-]{0,119}$/),
+    backgroundReasoningEffort: backgroundEffortValue(env.CODEX_REMOTE_CONTACT_BACKGROUND_REASONING_EFFORT),
     codexCliPath: env.CODEX_CLI_PATH || "/Applications/Codex.app/Contents/Resources/codex",
     codexModel: env.CODEX_REMOTE_CONTACT_CODEX_MODEL || "gpt-5.4-mini",
     codexReasoningEffort: env.CODEX_REMOTE_CONTACT_REASONING_EFFORT || "low",
@@ -432,6 +438,18 @@ export function createEnvironmentConfig(env = process.env) {
 
 function numberOrDefault(value, defaultValue) {
   return Number(value || defaultValue);
+}
+
+// "follow" uses the reply effort; anything unknown keeps the medium default.
+function backgroundEffortValue(value) {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (normalized === "follow") return "";
+  return ["low", "medium", "high", "xhigh"].includes(normalized) ? normalized : "medium";
+}
+
+function modelIdValue(value, pattern) {
+  const text = String(value || "").trim();
+  return pattern.test(text) ? text : "";
 }
 
 function enumValue(value, allowed, fallback) {

@@ -348,6 +348,8 @@ test("Claude child env keeps the login, applies a profile and drops Hub secrets"
     assert.equal(noProfile.CLAUDECODE, undefined);
     assert.equal(noProfile.CLAUDE_CODE_SESSION_ID, undefined);
     assert.equal(noProfile.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, "1");
+    // The operator's git status never reaches QQ turns.
+    assert.equal(noProfile.CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS, "1");
 
     const profilePath = join(dir, "active.env");
     writeFileSync(profilePath, "export ANTHROPIC_BASE_URL='https://relay.example'\nexport ANTHROPIC_AUTH_TOKEN='relay-token'\n");

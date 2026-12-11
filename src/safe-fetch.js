@@ -72,14 +72,27 @@ async function inspectSafeUrl(url, {
     throw createUrlPolicyError("URL_PRIVATE_ADDRESS", `Blocked private hostname: ${hostname || "empty"}`);
   }
   const hostnameIsIpLiteral = isIP(hostname) !== 0;
-  const addresses = hostnameIsIpLiteral ? [hostname] : await resolveHostname(hostname);
+  const resolved = hostnameIsIpLiteral ? [hostname] : await resolveHostname(hostname);
   const proxyCompatible = normalizeSafeFetchMode(mode) === "proxy-compatible";
+  const fakeIpAnswer = proxyCompatible && !hostnameIsIpLiteral && resolved.some((address) => isProxyFakeIpAddress(address));
+  // A fake-IP DNS answers AAAA queries from its own IPv6 range too (a
+  // unique-local fc00::/7 address next to the 198.18.x.x one). Those belong
+  // to the proxy, not to the network: they are dropped and only the IPv4
+  // fake address is pinned. Any other private address still blocks.
+  const addresses = fakeIpAnswer ? resolved.filter((address) => !isUniqueLocalIpv6Address(address)) : resolved;
   const blockedAddress = addresses.some((address) => isPrivateOrReservedAddress(address)
-    && !(proxyCompatible && !hostnameIsIpLiteral && isProxyFakeIpAddress(address)));
+    && !(fakeIpAnswer && isProxyFakeIpAddress(address)));
   if (!addresses.length || (!explicitlyAllowed && blockedAddress)) {
     throw createUrlPolicyError("URL_PRIVATE_ADDRESS", `Blocked private or unresolved address for ${hostname}`);
   }
   return { data: false, addresses: [...new Set(addresses.map(String))] };
+}
+
+export function isUniqueLocalIpv6Address(address) {
+  const value = String(address || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (isIP(value) !== 6) return false;
+  const firstHextet = Number.parseInt(value.split(":", 1)[0] || "0", 16);
+  return Number.isInteger(firstHextet) && (firstHextet & 0xfe00) === 0xfc00;
 }
 
 export function normalizeSafeFetchMode(value) {

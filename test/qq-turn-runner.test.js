@@ -99,6 +99,32 @@ test("turn startup failures preserve the actual error and record model settings"
   assert.equal(errors[1].workloadMessageCount, 4);
 });
 
+test("background-tier turns run on the background model and effort and say so", async () => {
+  const errors = [];
+  const noop = () => null;
+  const state = { ai: { model: "gpt-big", reasoningEffort: "high" }, maintenance: { codex: { quota: null }, agent: {} } };
+  const settings = { ai: state.ai, claudeModel: "opus", claudeReasoningEffort: "high", background: { codexModel: "gpt-mini", claudeModel: "sonnet", reasoningEffort: "medium" } };
+  for (const engine of ["codex", "claude"]) {
+    const runner = createQqCodexTurnRunner({
+      engine,
+      limiter: { run: (operation) => operation() }, state,
+      codexPath: "/nonexistent/qq-agent-tier", claudePath: "/nonexistent/qq-agent-tier", activeChildren: new Set(),
+      stoppedGenerationIds: new Set(), getReplyScope: noop,
+      createStoppedError: noop, trackGeneration: noop, attachSteering: noop,
+      clearGeneration: noop, logContext: noop, logger: { error: (message, details) => errors.push(details) },
+      resolveEngineSettings: () => settings
+    });
+    await assert.rejects(runner("test", { cwd: "/tmp", timeout: 1000, modelTier: "background" }));
+    await assert.rejects(runner("test", { cwd: "/tmp", timeout: 1000 }));
+  }
+  assert.deepEqual(errors.map((details) => [details.engine, details.model, details.reasoningEffort, details.modelTier ?? null]), [
+    ["codex", "gpt-mini", "medium", "background"],
+    ["codex", "gpt-big", "high", null],
+    ["claude", "sonnet", "medium", "background"],
+    ["claude", "opus", "high", null]
+  ]);
+});
+
 function capacityRunner({ engine = "claude", gate, logger = {} } = {}) {
   const noop = () => null;
   const state = { ai: { model: "m", reasoningEffort: "low" }, maintenance: { codex: { quota: null }, agent: {} } };

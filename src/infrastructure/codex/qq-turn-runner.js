@@ -11,6 +11,7 @@ import { assertAgentTurnNotNested, runAgentToolCall } from "../agent/agent-tool-
 import { notifyObserver } from "../agent/agent-turn-process.js";
 import { describeNativeAgentItem, summarizeAgentTurnTools } from "../agent/agent-tool-activity.js";
 import { agentTurnUsageLogFields, createAgentTurnUsageTracker } from "../agent/agent-token-usage.js";
+import { selectAgentTierSettings } from "../agent/agent-background-settings.js";
 import { buildCodexLeanQqConfig } from "./codex-lean-config.js";
 
 // Every difference between the two engines lives in this table (display
@@ -163,8 +164,10 @@ export function createQqCodexTurnRunner({
       const engineSettings = typeof resolveEngineSettings === "function"
         ? resolveEngineSettings()
         : { ai: state.ai, claudeModel, claudeReasoningEffort };
-      const model = agent.selectModel(engineSettings);
-      const reasoningEffort = agent.selectReasoningEffort(engineSettings);
+      // Hub-internal background tasks may run on a lighter tier (ai.background).
+      const tierSettings = selectAgentTierSettings(engineSettings, resolveModelTier(options));
+      const model = agent.selectModel(tierSettings);
+      const reasoningEffort = agent.selectReasoningEffort(tierSettings);
       let capacitySlot = null;
       // Every tool the engine itself ran in this turn (QQ tools included),
       // for the native-tool log lines and the turn's tool-step summary.
@@ -420,6 +423,10 @@ function recordAgentRun(state, { startedAt, ok, error }) {
   return run;
 }
 
+function resolveModelTier(options) {
+  return options?.modelTier === "background" ? "background" : "main";
+}
+
 function buildQqTurnOperationLogDetails(options, outcome, agent) {
   const event = options?.qqEvent || null;
   return {
@@ -431,6 +438,7 @@ function buildQqTurnOperationLogDetails(options, outcome, agent) {
       senderId: event?.senderId || null
     }),
     engine: agent.id,
+    ...(resolveModelTier(options) === "background" ? { modelTier: "background" } : {}),
     ...(normalizedWorkloadMessageCount(options) > 1
       ? { workloadMessageCount: normalizedWorkloadMessageCount(options) }
       : {})

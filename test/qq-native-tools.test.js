@@ -192,6 +192,9 @@ test("native tool arguments map to existing validated Hub commands", () => {
   assert.equal(mapQqNativeToolToCommand("qq_runtime", "configure", { command: "思考强度 high" }, { event: { isBotAdmin: true } }), "/思考强度 high");
   assert.equal(mapQqNativeToolToCommand("qq_social", "act", { action: "like", target: "发送者", value: "2" }), "/点赞 发送者 2");
   assert.equal(mapQqNativeToolToCommand("qq_social", "act", { action: "requests", target: "#abc123", value: "同意" }), "/申请 同意 #abc123");
+  assert.equal(mapQqNativeToolToCommand("qq_social", "act", { action: "requests", target: "13a69c6c1c", value: "reject" }), "/申请 reject 13a69c6c1c");
+  assert.equal(mapQqNativeToolToCommand("qq_social", "act", { action: "requests", target: "13a69c6c1c", value: "拒绝了吧 太多广告" }), "/申请 13a69c6c1c 拒绝了吧 太多广告");
+  assert.equal(mapQqNativeToolToCommand("qq_social", "act", { action: "requests", value: "同步" }), "/申请 同步");
   assert.equal(mapQqNativeToolToCommand("qq_social", "act", { action: "add_friend", target: "123456", value: "群里聊过" }), "/加好友 123456 群里聊过");
   assert.equal(mapQqNativeToolToCommand("qq_social", "act", { action: "add_friend", target: "发送者", value: "" }), "");
 });

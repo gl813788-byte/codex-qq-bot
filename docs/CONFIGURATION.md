@@ -202,7 +202,19 @@ The Hub classifies each Codex task and scales its base deadline by the current r
 | `CODEX_REMOTE_CONTACT_CLAUDE_EFFORT` | empty | Claude Code reasoning effort: `low`, `medium`, `high`, `xhigh` or `max`. When empty it follows the bot's `ai.reasoningEffort` (`minimal` maps to `low`, `ultra` to `max`). Also a default: the dashboard saves `ai.claude.reasoningEffort`, where empty means "same as Codex" |
 | `CLAUDE_ENV_FILE` | `~/.claude/ncc-profiles/active.env` | Optional Claude connection profile. When the file exists, its connection variables such as `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` replace inherited ones and are re-read every turn; without it the machine's own `claude` sign-in is used |
 
-With Claude Code, `ai.model`, the reasoning summary, the Codex personality and the service tier have no effect, and quota information only applies to Codex. The task deadlines above still apply, but every turn starts a new `claude -p` process and its cold start counts against the deadline. Claude children inherit only the variables they need to run plus `CODEX_REMOTE_CONTACT_*` markers (except names containing KEY, TOKEN, SECRET, PASSWORD or COOKIE); other Hub secrets are not passed on.
+With Claude Code, `ai.model`, the reasoning summary, the Codex personality and the service tier have no effect, and quota information only applies to Codex. The task deadlines above still apply, but every turn starts a new `claude -p` process and its cold start counts against the deadline. Claude children inherit only the variables they need to run plus `CODEX_REMOTE_CONTACT_*` markers (except names containing KEY, TOKEN, SECRET, PASSWORD or COOKIE); other Hub secrets are not passed on. They also run with `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1`: task workspaces sit inside the Hub's checkout, and without it every QQ turn carried the operator's git status (branch, recent commits, git user name).
+
+### Background-task model
+
+The Hub's own model tasks that nobody waits for — self-persona and scope summaries, style reviews, the daily routine plan, avatar descriptions and the Bot's own routine activities — run on a separate tier. Each empty field follows the reply settings of the active engine. User-requested work (replies, `/总结`, file tasks, sub-agent jobs someone asked for) and the main model's knowledge-deletion review keep the reply settings. The dashboard's main-model card edits the tier under "Background tasks" (`ai.background` in `data/settings.json`); these variables only supply the defaults.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `CODEX_REMOTE_CONTACT_BACKGROUND_REASONING_EFFORT` | `medium` | Effort of background tasks on either engine: `low`, `medium`, `high` or `xhigh`; `follow` uses the reply effort. High effort mainly spends output tokens on summaries that do not need it |
+| `CODEX_REMOTE_CONTACT_BACKGROUND_CLAUDE_MODEL` | empty | Claude Code model for background tasks, for example `sonnet` or `haiku`; empty follows the reply model |
+| `CODEX_REMOTE_CONTACT_BACKGROUND_CODEX_MODEL` | empty | Codex model for background tasks; the dashboard only offers models from the account's catalog; empty follows the reply model |
+
+Turn logs of background tasks carry `modelTier: "background"` next to the model and effort they used.
 
 ### Agent tools and context
 
@@ -254,7 +266,7 @@ Use the same token on both sides. Without one, the webhook trusts only requests 
 | `CODEX_REMOTE_CONTACT_QQ_IMAGE_MAX_BYTES` | `20971520` | QQ image limit, 20 MiB by default |
 | `CODEX_REMOTE_CONTACT_QQ_COMPRESSED_IMAGE_MAX_EDGE` | `1600` | Compressed inspection's longest edge, bounded 256–4096 px; automatic startup selects 1280/1600/2048 according to Hub memory |
 | `CODEX_REMOTE_CONTACT_QQ_FILE_MAX_BYTES` | `52428800` | Per-file limit for model-selected inbound QQ downloads; bounded to 1 MiB–1 GiB |
-| `CODEX_REMOTE_CONTACT_SAFE_FETCH_MODE` | `strict` | Safe-download mode; `proxy-compatible` additionally permits DNS names mapped into proxy Fake-IP range `198.18.0.0/15`, while literal private IPs and other reserved ranges stay blocked. QQ avatar downloads for person memory follow the same mode |
+| `CODEX_REMOTE_CONTACT_SAFE_FETCH_MODE` | `strict` | Safe-download mode; `proxy-compatible` additionally permits DNS names mapped into proxy Fake-IP range `198.18.0.0/15`, while literal private IPs and other reserved ranges stay blocked. A fake-IP DNS that also answers with its own unique-local IPv6 address (`fc00::/7`) is recognized: that IPv6 answer is dropped and only the IPv4 fake address is connected to. QQ avatar downloads for person memory, Bilibili and song downloads follow the same mode |
 | `CODEX_REMOTE_CONTACT_QQ_BUBBLE_SEPARATOR` | `|||` | Multi-bubble separator |
 | `..._BUBBLE_SEND_DELAY_MS` | `650` | Base inter-bubble delay |
 | `CODEX_REMOTE_CONTACT_QQ_TYPING_PACE` | `1` | Follow-up bubbles wait in proportion to their length, like typing (capped at 4.2 s); `0` keeps the fixed learned gap |

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import test from "node:test";
-import { assertSafeUrl, createPinnedLookup, fetchWithUrlPolicy, isPrivateOrReservedAddress, isProxyFakeIpAddress } from "../src/safe-fetch.js";
+import { assertSafeUrl, createPinnedLookup, fetchWithUrlPolicy, isPrivateOrReservedAddress, isProxyFakeIpAddress, isUniqueLocalIpv6Address } from "../src/safe-fetch.js";
 
 test("blocks local, private, reserved, credentialed, and unsafe protocol URLs", async () => {
   for (const url of [
@@ -43,6 +43,43 @@ test("proxy-compatible mode accepts DNS fake-IP results without allowing literal
   assert.equal(isProxyFakeIpAddress("198.18.0.127"), true);
   assert.equal(isProxyFakeIpAddress("198.19.255.255"), true);
   assert.equal(isProxyFakeIpAddress("198.20.0.1"), false);
+});
+
+test("proxy-compatible mode pins the IPv4 fake address when the fake DNS also answers with IPv6", async () => {
+  // Seen on a phone proxy: api.bilibili.com → fc00::71 and 198.18.0.114.
+  const fetched = [];
+  const response = await fetchWithUrlPolicy("https://api.bilibili.com/x/web-interface/popular", {}, {
+    mode: "proxy-compatible",
+    resolveHostname: async () => ["fc00::71", "198.18.0.114"],
+    fetchImpl: async (url) => {
+      fetched.push(String(url));
+      return new Response("{}", { status: 200 });
+    }
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(fetched, ["https://api.bilibili.com/x/web-interface/popular"]);
+  await assert.rejects(assertSafeUrl("https://api.bilibili.com/", {
+    resolveHostname: async () => ["fc00::71", "198.18.0.114"]
+  }), (error) => error.code === "URL_PRIVATE_ADDRESS");
+  // A unique-local address without a fake IPv4 answer is still private.
+  await assert.rejects(assertSafeUrl("https://ula-only.example/", {
+    mode: "proxy-compatible",
+    resolveHostname: async () => ["fd00::5"]
+  }), (error) => error.code === "URL_PRIVATE_ADDRESS");
+  // Other private answers next to a fake address still block.
+  await assert.rejects(assertSafeUrl("https://mixed.example/", {
+    mode: "proxy-compatible",
+    resolveHostname: async () => ["198.18.0.9", "::1"]
+  }), (error) => error.code === "URL_PRIVATE_ADDRESS");
+  await assert.rejects(assertSafeUrl("https://mixed.example/", {
+    mode: "proxy-compatible",
+    resolveHostname: async () => ["198.18.0.9", "127.0.0.1"]
+  }), (error) => error.code === "URL_PRIVATE_ADDRESS");
+  assert.equal(isUniqueLocalIpv6Address("fc00::71"), true);
+  assert.equal(isUniqueLocalIpv6Address("fdfe:dcba:9876::1"), true);
+  assert.equal(isUniqueLocalIpv6Address("fe80::1"), false);
+  assert.equal(isUniqueLocalIpv6Address("2001:db8::1"), false);
+  assert.equal(isUniqueLocalIpv6Address("198.18.0.1"), false);
 });
 
 test("revalidates every redirect target", async () => {

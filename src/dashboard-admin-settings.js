@@ -8,6 +8,7 @@ import {
   isValidReasoningEffort,
   isValidReasoningSummary
 } from "./app/qq-codex-runtime-settings.js";
+import { applyAgentBackgroundSettingsPatch } from "./infrastructure/agent/agent-background-settings.js";
 import { applyClaudeSettingsPatch } from "./infrastructure/claude/claude-settings.js";
 
 const QQ_ID_PATTERN = /^[1-9][0-9]{4,12}$/;
@@ -20,11 +21,16 @@ export function normalizeDashboardAiSettingsPatch(input, current = {}, { models 
     reasoningSummary: String(current.reasoningSummary || "auto"),
     personality: String(current.personality || "none"),
     serviceTier: String(current.serviceTier || ""),
-    ...(current.claude ? { claude: { ...current.claude } } : {})
+    ...(current.claude ? { claude: { ...current.claude } } : {}),
+    ...(current.background ? { background: { ...current.background } } : {})
   };
   // Claude Code's own model and effort, checked by the Claude validator.
   if (Object.hasOwn(input, "claude")) next.claude = applyClaudeSettingsPatch(input.claude, current.claude || {});
   const catalog = Array.isArray(models) ? models : [];
+  // The background-task tier; its Codex model must be in the same catalog.
+  if (Object.hasOwn(input, "background")) {
+    next.background = applyAgentBackgroundSettingsPatch(input.background, current.background || {}, { codexModels: catalog });
+  }
   let selected = catalog.find((item) => item.model === next.model) || null;
   if (Object.hasOwn(input, "model")) {
     const model = String(input.model || "").trim();

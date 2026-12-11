@@ -50,13 +50,15 @@ On this configured machine:
 - OneBot API: `http://127.0.0.1:3000`
 - Hub and dashboard: `http://127.0.0.1:3789`
 - Structured log default: `runtime/logs/hub.jsonl`
-- Tests: never run the parallel default of `npm run verify` / `npm test`; it
-  exhausts memory and Android kills the whole Termux session (NapCat, Hub and
-  the agent), even with the stack stopped. Use
-  `node --test --test-concurrency=1`. `npm run check` starts four
-  `node --check` children at once and has also killed the session while the
-  stack was up; then check only the changed files one at a time, and run the
-  full serial suite while the stack is stopped (ask first otherwise). The
+- Tests: plain `node --test` runs 7 files at once here; that exhausts memory
+  and Android kills the whole Termux session (protocol side, Hub and the
+  agent), even with the stack stopped. `npm test` (`scripts/run-tests.mjs`)
+  detects Android and runs one file at a time, and `npm run check` parses
+  every file inside one process (it used to start hundreds of `node --check`
+  children, four at a time, and killed the session too), so `npm run verify`
+  is the serial suite (about 2.5 min). Run it while the stack is stopped (ask
+  first otherwise); with the stack up run only the narrow test files with
+  `node --test --test-concurrency=1 <files>`. The
   limit is sudden memory spikes, not process ownership: starting services
   (`ncc all`, `ncc hub`, `ncc napcat`) from an agent session is fine. Local
   media work (ASR/storyboard/yt-dlp runs, model download and extraction) is a
@@ -131,9 +133,33 @@ LuckyLilliaBot facts on this machine:
 - `get_login_info` answers from cache even while logged out: confirm another
   action (for example `get_friend_list`) works; "Direct client not logged in"
   means the session was kicked.
-- LLBot 9.0.11 aborts under PRoot because `/proc/self/ns/pid` is missing; the
-  controller re-applies a one-line `.catch` patch to `bin/llbot/llbot-core.js`
-  before each start (`--update` replaces the file).
+- LLBot (9.0.11 through 9.0.13, the version here since 2026-12-12) aborts
+  under PRoot because `/proc/self/ns/pid` is missing; the controller
+  re-applies a one-line `.catch` patch to `bin/llbot/llbot-core.js` before
+  each start (a core update replaces the file).
+- LLBot's own plugins (`plugin-nt-protocol`, `plugin-onebot11` in
+  `bin/llbot/data/plugins/@luckylillia-dev/`) come from the CNB registry
+  `https://npm.cnb.cool/luckylillia/i/-/packages` (npmjs lags: NTQQ stops at
+  1.0.4 there). Its WebUI market updates them, but that needs LLBot running.
+  Offline (2026-12-11, NTQQ 1.1.3→1.1.9, OneBot 1.1.0→1.2.0): check
+  `dist.integrity`, extract, `npm install --omit=dev --omit=peer
+  --legacy-peer-deps --ignore-scripts --install-strategy=hoisted` with the
+  `@luckylillia-dev` scope on CNB, then delete the host-shared packages
+  (`SHARED_SPECIFIERS` in `llbot-core.js`: plugin-sdk, cordis, cosmokit,
+  schemastery, @standard-schema/spec, @satorijs/element, @satorijs/protocol;
+  a second cordis copy breaks services). Check the native package with
+  `native/platform.cjs` `resolveNativeRoot` and the loader's `loadNative`
+  under `bin/llbot/node`, then swap directories with the old ones moved to
+  `/root/LuckyLillia/plugin-backups/` (never inside `data/plugins`, which
+  LLBot scans). Trust in `instances/default/plugins.json` is by name, so
+  versions can change. Peers must stay within the core's plugin-sdk (9.0.13
+  ships 1.2.0). The core (npm `@luckylillia-dev/luckylillia`) updates from
+  the WebUI; offline, do what its `CoreUpdater` does: verify the tarball,
+  stage it in `bin/llbot/.llbot-update/staging-<v>`, move each entry the
+  package carries into place with the old one moved to
+  `.llbot-update/backup-<old>` (never `data/` or the bundled `node`), write
+  `installed-files.json`, then re-apply the PRoot patch. The startup flags
+  `ncc` passes are declared by the plugins' `llbot.launch` manifests.
 - The controller starts it with `env -i` (no Hub secrets) and repeats the
   OneBot flags, so its HTTP API stays on `127.0.0.1:3000` and events post to
   the Hub. It sends events with `X-Signature` only when a token is set; the
@@ -527,7 +553,11 @@ refactor with a behavior change.
   memory-image read revalidates size, signature and hash; prune only
   unreferenced files older than one hour and only when both owning stores
   loaded safely. Proxy fake-IP machines need
-  `CODEX_REMOTE_CONTACT_SAFE_FETCH_MODE=proxy-compatible` for avatars.
+  `CODEX_REMOTE_CONTACT_SAFE_FETCH_MODE=proxy-compatible` for avatars,
+  Bilibili and songs. This phone's proxy answers every name with
+  `198.18.x.x` plus a `fc00::` IPv6 fake address; the policy drops that ULA
+  answer only when a 198.18/15 answer accompanies it (before 2026-12-10 it
+  blocked every Bilibili/avatar fetch even in proxy-compatible mode).
 
 ### Proactive interest
 
@@ -757,6 +787,19 @@ Claude invariants that must not be weakened:
   reads them per turn through `resolveEngineSettings`. With Claude active the
   dashboard reads the Codex model list only on "refresh" (`catalog.peek()`
   otherwise), so opening settings never starts a codex process.
+- Hub-internal background tasks (self-persona/scope summaries, style reviews,
+  routine planning, avatar descriptions, life sub-agents) pass
+  `modelTier: "background"` and run on `ai.background`
+  (`src/infrastructure/agent/agent-background-settings.js`): empty fields
+  follow the reply settings, the effort defaults to `medium`. On 2026-12-03..06
+  they were about a third of the Claude quota at opus/high (persona refreshes
+  alone wrote ~8K output tokens each). User-requested work and the main
+  model's knowledge-deletion review keep the reply tier.
+- Claude children get `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1`; task
+  workspaces are inside the checkout, so otherwise every QQ turn carried the
+  operator's git status and git user name. Claude Code already uses a 1-hour
+  prompt cache on the subscription login; cross-turn cache misses come from
+  the per-role developer-instruction variants and the per-turn prompt.
 
 Claude Code has no native image generation; with a `codex` CLI installed
 (`CODEX_REMOTE_CONTACT_CODEX_DRAWING=auto`) its turns, owner image tasks and

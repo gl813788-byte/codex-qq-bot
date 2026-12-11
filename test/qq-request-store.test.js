@@ -3,7 +3,7 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { createQqRequestStore, formatQqRequestEntry, normalizeOneBotRequest } from "../src/qq-request-store.js";
+import { createQqRequestStore, formatQqRequestEntry, isQqRequestGoneFailure, normalizeOneBotRequest, parseQqRequestDecision } from "../src/qq-request-store.js";
 
 test("normalizeOneBotRequest normalizes friend and group requests", () => {
   const friend = normalizeOneBotRequest({
@@ -92,4 +92,42 @@ test("QQ request store persists, deduplicates and updates requests", async () =>
   assert.equal(reloaded.find(first.entry.id).status, "approved");
   const body = JSON.parse(await readFile(filePath, "utf8"));
   assert.equal(body.version, 2);
+});
+
+test("request decisions accept either order and English verbs", () => {
+  assert.deepEqual(parseQqRequestDecision("同意 #b85c93e069 欢迎"), { approve: true, selector: "#b85c93e069", note: "欢迎" });
+  assert.deepEqual(parseQqRequestDecision("拒绝"), { approve: false, selector: "最新", note: "" });
+  assert.deepEqual(parseQqRequestDecision("reject 13a69c6c1c"), { approve: false, selector: "13a69c6c1c", note: "" });
+  assert.deepEqual(parseQqRequestDecision("b85c93e069 reject spam"), { approve: false, selector: "b85c93e069", note: "spam" });
+  assert.deepEqual(parseQqRequestDecision("#b85c93e069 通过"), { approve: true, selector: "#b85c93e069", note: "" });
+  assert.deepEqual(parseQqRequestDecision("APPROVE latest"), { approve: true, selector: "latest", note: "" });
+  assert.equal(parseQqRequestDecision("rejected"), null);
+  assert.equal(parseQqRequestDecision("列表"), null);
+  assert.equal(parseQqRequestDecision("someone 拒绝"), null);
+});
+
+test("only a definite unknown-request answer marks a request gone", () => {
+  assert.equal(isQqRequestGoneFailure({ ok: false, error: "flag 不存在" }), true);
+  assert.equal(isQqRequestGoneFailure({ ok: false, body: { message: "flag not found" } }), true);
+  assert.equal(isQqRequestGoneFailure({ ok: false, error: "request_not_found" }), true);
+  assert.equal(isQqRequestGoneFailure({ ok: false, error: "flag 不存在", ambiguous: true }), false);
+  assert.equal(isQqRequestGoneFailure({ ok: false, error: "flag 不存在", timedOut: true }), false);
+  assert.equal(isQqRequestGoneFailure({ ok: false, error: "request_target_mismatch" }), false);
+  assert.equal(isQqRequestGoneFailure({ ok: false, error: "网络错误" }), false);
+  assert.equal(isQqRequestGoneFailure({ ok: true, error: "flag 不存在" }), false);
+});
+
+test("an expired request leaves the pending list and says so", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "qq-request-store-expired-"));
+  const store = createQqRequestStore({ filePath: join(dir, "requests.json") });
+  await store.load();
+  const { entry } = await store.record({ post_type: "request", request_type: "group", sub_type: "invite", flag: "1787753613625995", user_id: 10001, group_id: 20002 });
+  const updated = await store.update(entry.id, { status: "expired", handledAt: new Date().toISOString(), lastError: "flag 不存在" });
+  assert.equal(updated.status, "expired");
+  assert.equal(store.find(entry.id, { pendingOnly: true }), null);
+  assert.equal(store.list({ status: "pending" }).length, 0);
+  assert.match(formatQqRequestEntry(updated), /已失效/);
+  const reloaded = createQqRequestStore({ filePath: join(dir, "requests.json") });
+  await reloaded.load();
+  assert.equal(reloaded.list({ status: "all" })[0].status, "expired");
 });

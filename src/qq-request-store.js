@@ -2,7 +2,32 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { serializeFileOperation, writeJsonAtomically } from "./file-store.js";
 
-const requestStatuses = new Set(["pending", "approved", "rejected"]);
+// expired: QQ itself no longer knows the request (handled elsewhere, timed
+// out, or a flag from another protocol side), so it leaves the pending list.
+const requestStatuses = new Set(["pending", "approved", "rejected", "expired"]);
+const REQUEST_VERBS = "同意|通过|接受|拒绝|驳回|approve|accept|agree|reject|deny|decline|refuse";
+const APPROVE_VERB = /^(同意|通过|接受|approve|accept|agree)$/i;
+const REQUEST_SELECTOR = "#?[a-f0-9]{10}|最新|latest";
+
+// "/申请 …" decisions: the verb first (同意 #id 备注) or the request first
+// (#id 拒绝 理由); English verbs are accepted because models use them.
+export function parseQqRequestDecision(body) {
+  const text = String(body || "").trim();
+  const verbFirst = text.match(new RegExp(`^(${REQUEST_VERBS})(?:\\s+(\\S+))?(?:\\s+([\\s\\S]+))?$`, "i"));
+  if (verbFirst) return { approve: APPROVE_VERB.test(verbFirst[1]), selector: verbFirst[2] || "最新", note: verbFirst[3] || "" };
+  const selectorFirst = text.match(new RegExp(`^(${REQUEST_SELECTOR})\\s+(${REQUEST_VERBS})(?:\\s+([\\s\\S]+))?$`, "i"));
+  if (selectorFirst) return { approve: APPROVE_VERB.test(selectorFirst[2]), selector: selectorFirst[1], note: selectorFirst[3] || "" };
+  return null;
+}
+
+// A definite (not ambiguous, not timed out) answer that QQ has no such
+// request any more. Anything else keeps the request pending.
+export function isQqRequestGoneFailure(result) {
+  if (!result || result.ok || result.ambiguous || result.timedOut) return false;
+  const text = String(result.error || result.body?.message || result.body?.wording || "").trim();
+  return text === "request_not_found"
+    || /flag\s*(不存在|无效|not\s*(found|exists?))|(请求|申请)(不存在|已失效|已过期)/i.test(text);
+}
 
 export function normalizeOneBotRequest(payload, { now = () => new Date() } = {}) {
   if (!payload || payload.post_type !== "request") return null;
@@ -140,7 +165,7 @@ export function formatQqRequestEntry(entry) {
   const target = entry.requestType === "friend"
     ? `${entry.requesterNickname ? `${entry.requesterNickname} ` : ""}QQ ${entry.userId || "未知"}`
     : `${entry.requesterNickname ? `${entry.requesterNickname} ` : ""}${entry.userId ? `QQ ${entry.userId}` : "未知用户"}${entry.groupId ? ` / ${entry.groupName ? `${entry.groupName} ` : ""}群 ${entry.groupId}` : ""}`;
-  const status = { pending: "待处理", approved: "已同意", rejected: "已拒绝" }[entry.status] || entry.status;
+  const status = { pending: "待处理", approved: "已同意", rejected: "已拒绝", expired: "已失效" }[entry.status] || entry.status;
   const commentLabel = entry.requestType === "friend"
     ? entry.subType === "doubt" ? "可疑原因" : "验证信息"
     : entry.subType === "invite" ? "附言" : "回答/申请说明";

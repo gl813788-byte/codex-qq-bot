@@ -32,6 +32,8 @@ npm run ncc -- status
 
 通过标准：Node.js 20+、验证退出码 0、配置文件可读。`status` 显示 OneBot 或 Hub 不可连接时仍需继续检查，不能仅凭进程存在判断正常。
 
+`npm run verify` 在手机上也可以放心跑：语法检查在一个进程里解析全部文件；`npm test`（`scripts/run-tests.mjs`）在 Android（Termux/PRoot）上逐个运行测试文件，否则幽灵进程限制和内存尖峰会让整个 Termux 会话被杀。其他机器按 CPU 和可用内存决定并行数。`CODEX_REMOTE_CONTACT_TEST_CONCURRENCY` 或 `npm test -- --test-concurrency=N` 可以覆盖。
+
 ## 启动方式
 
 ### 让 Codex 启动

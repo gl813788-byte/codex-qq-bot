@@ -30,6 +30,8 @@ npm run ncc -- status
 
 Require Node.js 20+, a zero verification exit code and readable configuration. A running process alone does not prove that Hub or OneBot is usable.
 
+`npm run verify` is safe on a phone: the syntax check parses every file inside one process, and `npm test` (`scripts/run-tests.mjs`) runs test files one at a time on Android (Termux/PRoot), where the phantom-process killer and memory spikes otherwise take down the whole Termux session. Elsewhere it runs as many files in parallel as CPUs and available memory allow. `CODEX_REMOTE_CONTACT_TEST_CONCURRENCY` or `npm test -- --test-concurrency=N` overrides the choice.
+
 ## Starting
 
 ### Let Codex start it

@@ -35,6 +35,12 @@ test("Claude Code model settings are edited beside the Codex ones", () => {
   assert.deepEqual(current.claude, { model: "opus", reasoningEffort: "" });
   // Only the given field changes; an empty effort follows Codex.
   assert.deepEqual(normalizeDashboardAiSettingsPatch({ claude: { reasoningEffort: "" } }, next, { models }).claude, { model: "sonnet[1m]", reasoningEffort: "" });
+  // The background-task tier is patched on its own and checked against the catalog.
+  const withBackground = normalizeDashboardAiSettingsPatch({ background: { claudeModel: "haiku", reasoningEffort: "low" } }, next, { models });
+  assert.deepEqual(withBackground.background, { codexModel: "", claudeModel: "haiku", reasoningEffort: "low" });
+  assert.deepEqual(withBackground.claude, next.claude);
+  assert.throws(() => normalizeDashboardAiSettingsPatch({ background: { codexModel: "not-listed" } }, next, { models }), RangeError);
+  assert.equal(normalizeDashboardAiSettingsPatch({ model: next.model }, withBackground, { models }).background.claudeModel, "haiku");
   assert.deepEqual(normalizeDashboardAiSettingsPatch({ claude: { model: "claude-opus-4-5@20251101" } }, current, { models }).claude.model, "claude-opus-4-5@20251101");
   assert.throws(() => normalizeDashboardAiSettingsPatch({ claude: { model: "opus; rm -rf /" } }, current, { models }), RangeError);
   assert.throws(() => normalizeDashboardAiSettingsPatch({ claude: { reasoningEffort: "ultra" } }, current, { models }), /low, medium, high, xhigh, max/);

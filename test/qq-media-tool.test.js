@@ -32,6 +32,8 @@ test("storyboard output parsing keeps sheets in the output directory and hides l
     "[sheet] /work/out/storyboard.jpg  798x502  4 帧  cell>=399x222",
     "[sheet] /elsewhere/x.jpg  798x502  4 帧",
     "[done] 4091ms",
+    "[scene] liquid 接管（模型出边界）：hsv 2 刀 → 模型 2 刀",
+    "[shadow] 分歧率 0.0%  hsv 2 / liquid 2 / 一致 2  → /root/media-tools/cache/shadow-cuts.jsonl",
     "",
     '<storyboard path="/root/video.mp4" duration="16.00">',
     "cell 1 = 00:00.00-00:04.00",
@@ -43,6 +45,9 @@ test("storyboard output parsing keeps sheets in the output directory and hides l
   assert.equal(parsed.summary, "4 帧 → 1 张");
   assert.match(parsed.manifest, /path="video"/);
   assert.doesNotMatch(parsed.manifest, /\/root\/video|evidence\.json|video_zoom/);
+  // Storyboard 0.9's detector log lines stay out, with the local path they name.
+  assert.doesNotMatch(parsed.manifest, /\[scene\]|\[shadow\]|shadow-cuts|media-tools/);
+  assert.match(parsed.manifest, /^<storyboard /);
   assert.match(parsed.manifest, /qq_media\.analyze\(using=\[frames\], from, to\)/);
 });
 

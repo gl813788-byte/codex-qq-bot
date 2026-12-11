@@ -30,7 +30,9 @@ test("settings snapshot persists every native Codex runtime parameter", () => {
     personality: "pragmatic",
     serviceTier: "priority",
     // Claude Code's own model, defaulted from the environment.
-    claude: { model: "opus", reasoningEffort: "" }
+    claude: { model: "opus", reasoningEffort: "" },
+    // Background tasks follow the reply models at medium effort by default.
+    background: { codexModel: "", claudeModel: "", reasoningEffort: "medium" }
   });
   assert.equal(snapshot.qq.proactive.judge.apiKeyConfigured, true);
   assert.deepEqual(snapshot.qq.adminUserIds, ["123456789"]);

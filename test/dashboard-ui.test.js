@@ -142,7 +142,8 @@ test("the main-model card puts the active engine's group first and saves Claude 
   const element = (id) => ({ id, textContent: "", className: "", innerHTML: "", value: "", hidden: false, dataset: {}, focus() { focused.push(id); } });
   const nodes = Object.fromEntries([
     "aiSettingsHint", "aiClaudeBadge", "aiCodexBadge", "aiClaudeNote", "aiCodexNote", "aiClaudeModel", "aiClaudeModelCustom",
-    "aiClaudeModelCustomField", "aiClaudeEffort", "aiModel", "aiEffort", "aiServiceTier", "aiSummary", "aiPersonality"
+    "aiClaudeModelCustomField", "aiClaudeEffort", "aiModel", "aiEffort", "aiServiceTier", "aiSummary", "aiPersonality",
+    "aiBackgroundClaudeModel", "aiBackgroundCodexModel", "aiBackgroundEffort"
   ].map((id) => [id, element(id)]));
   const claudeGroup = element("aiClaudeGroup");
   const codexGroup = element("aiCodexGroup");
@@ -163,7 +164,7 @@ test("the main-model card puts the active engine's group first and saves Claude 
     Object.defineProperty(group, "nextElementSibling", { get: () => form.children[form.children.indexOf(group) + 1] || null });
   }
   Object.assign(nodes, { aiSettingsForm: form, aiClaudeGroup: claudeGroup, aiCodexGroup: codexGroup });
-  const translations = { aiActiveEngine: "当前引擎", aiStandbyEngine: "未使用", aiClaudeActiveNote: "claude-active {model}", aiCodexDrawingNote: "codex-draws", aiClaudeStandbyNote: "claude-standby", aiCodexActiveNote: "", claudeEffortFollow: "跟随 Codex（{effort}）", aiSettingsHint: "hint" };
+  const translations = { aiActiveEngine: "当前引擎", aiStandbyEngine: "未使用", aiClaudeActiveNote: "claude-active {model}", aiCodexDrawingNote: "codex-draws", aiClaudeStandbyNote: "claude-standby", aiCodexActiveNote: "", claudeEffortFollow: "跟随 Codex（{effort}）", aiSettingsHint: "hint", backgroundFollowModel: "跟随回复模型（{model}）", backgroundFollowEffort: "跟随回复（{effort}）" };
   const posted = [];
   const context = {
     $: (selector) => nodes[selector.slice(1)],
@@ -179,7 +180,7 @@ test("the main-model card puts the active engine's group first and saves Claude 
     refreshMaintenance: async () => {}
   };
   vm.runInNewContext(
-    [pick("renderAiSettingsForm"), pick("renderClaudeSettingsFields"), pick("fillAiModelDependents"), pick("saveAiSettings"),
+    [pick("renderAiSettingsForm"), pick("renderClaudeSettingsFields"), pick("renderBackgroundSettingsFields"), pick("fillAiModelDependents"), pick("saveAiSettings"),
       "this.render = renderAiSettingsForm; this.save = saveAiSettings;"].join("\n"),
     context,
     { timeout: 100 }
@@ -195,6 +196,7 @@ test("the main-model card puts the active engine's group first and saves Claude 
       efforts: ["low", "high"],
       defaultModel: "opus"
     },
+    background: { codexModel: "", claudeModel: "claude-sonnet-4-5", reasoningEffort: "medium", efforts: ["low", "medium", "high", "xhigh"] },
     models: []
   };
   context.personaUi.admin = admin;
@@ -216,10 +218,23 @@ test("the main-model card puts the active engine's group first and saves Claude 
   assert.match(nodes.aiClaudeEffort.innerHTML, /跟随 Codex（high）/);
   assert.equal(nodes.aiClaudeEffort.value, "");
 
+  // Background tasks: empty follows the reply settings; a saved model the
+  // list does not offer stays selectable.
+  assert.match(nodes.aiBackgroundClaudeModel.innerHTML, /<option value="">跟随回复模型（sonnet）<\/option>/);
+  assert.equal(nodes.aiBackgroundClaudeModel.value, "claude-sonnet-4-5");
+  assert.match(nodes.aiBackgroundClaudeModel.innerHTML, /value="claude-sonnet-4-5"/);
+  assert.match(nodes.aiBackgroundCodexModel.innerHTML, /跟随回复模型（gpt-x）/);
+  assert.equal(nodes.aiBackgroundCodexModel.value, "");
+  assert.match(nodes.aiBackgroundEffort.innerHTML, /跟随回复（high）/);
+  assert.equal(nodes.aiBackgroundEffort.value, "medium");
+
   nodes.aiClaudeModel.value = "haiku";
   nodes.aiClaudeEffort.value = "low";
+  nodes.aiBackgroundClaudeModel.value = "haiku";
+  nodes.aiBackgroundEffort.value = "";
   await context.save(null, { announce: false });
   assert.deepEqual(posted.at(-1).body.claude, { model: "haiku", reasoningEffort: "low" });
+  assert.deepEqual(posted.at(-1).body.background, { claudeModel: "haiku", codexModel: "", reasoningEffort: "" });
   assert.equal(posted.at(-1).body.model, "gpt-x");
   // "Custom" (the empty value) saves the typed name.
   nodes.aiClaudeModel.value = "";

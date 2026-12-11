@@ -10,6 +10,7 @@ import {
   normalizeQqCodexSessionSettings
 } from "../qq-codex-session.js";
 import { resolveInterestModelRuntimeConfig } from "../interest-model-provider.js";
+import { normalizeAgentBackgroundSettings } from "../infrastructure/agent/agent-background-settings.js";
 import { normalizeClaudeSettings } from "../infrastructure/claude/claude-settings.js";
 
 export function createInitialState({
@@ -36,6 +37,12 @@ export function createInitialState({
       claude: normalizeClaudeSettings(null, {
         model: config.claudeModel,
         reasoningEffort: config.claudeReasoningEffort || ""
+      }),
+      // Hub-internal background tasks; empty fields follow the reply settings.
+      background: normalizeAgentBackgroundSettings(null, {
+        codexModel: config.backgroundCodexModel || "",
+        claudeModel: config.backgroundClaudeModel || "",
+        reasoningEffort: config.backgroundReasoningEffort ?? "medium"
       })
     },
     channels: {

@@ -183,8 +183,67 @@ export function normalizeQqMusicDetail(site, raw) {
   return null;
 }
 
+function list(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+// Raw search answers → the item shape normalizeSearchItem reads. Search asks
+// Meting for the raw answer because its own formatter throws on items without
+// album data: NetEase's empty result becomes [{}] and the formatter reads
+// `al.name` of nothing ("Cannot read properties of undefined (reading
+// 'name')"). An already formatted array is accepted as it is.
+export function extractQqMusicSearchItems(site, raw) {
+  const data = parseJson(raw);
+  if (Array.isArray(data)) return data;
+  if (!data || typeof data !== "object") return [];
+  if (site === "netease") {
+    return list(data.result?.songs).map((song) => ({
+      id: song?.id,
+      name: song?.name,
+      artist: list(song?.ar || song?.artists).map((artist) => artist?.name),
+      album: song?.al?.name || song?.album?.name || ""
+    }));
+  }
+  if (site === "tencent") {
+    return list(data.data?.song?.list).map((item) => {
+      const song = item?.musicData || item || {};
+      const mid = song.songmid || song.mid;
+      return {
+        id: mid,
+        name: song.songname || song.name,
+        artist: list(song.singer).map((artist) => artist?.name),
+        album: song.album?.title ?? song.albumname ?? ""
+      };
+    });
+  }
+  if (site === "kugou") {
+    return list(data.data?.info).map((song) => {
+      const fileName = String(song?.filename || song?.fileName || "");
+      const [fileArtist, fileTitle] = fileName.includes(" - ") ? fileName.split(" - ") : ["", fileName];
+      const singers = String(song?.singername || fileArtist || "");
+      return {
+        id: song?.hash,
+        name: song?.songname || song?.songName || fileTitle,
+        artist: singers ? singers.split("、") : [],
+        album: song?.album_name || "",
+        url_id: song?.hash,
+        lyric_id: song?.hash
+      };
+    });
+  }
+  if (site === "kuwo") {
+    return list(data.data?.list).map((song) => ({
+      id: song?.rid,
+      name: song?.name,
+      artist: String(song?.artist || "").split("&"),
+      album: song?.album || ""
+    }));
+  }
+  return [];
+}
+
 function normalizeSearchItem(site, item) {
-  if (!item || !item.id) return null;
+  if (!item || !item.id || !clean(item.name)) return null;
   return {
     site,
     platform: qqMusicPlatformForSite(site),
@@ -226,11 +285,32 @@ export function createQqMusicResolver({
     return { ...song, site, platform: qqMusicPlatformForSite(site), platformName: QQ_MUSIC_PLATFORM_NAMES[qqMusicPlatformForSite(site)] || site };
   }
 
-  async function search(query, { site = "netease", limit = 8, signal, type } = {}) {
+  async function searchOn(site, keyword, { limit, signal, type }) {
+    const raw = await call(site, "search", [keyword, { page: 1, limit: Math.max(1, Math.min(20, limit)), ...(type ? { type } : {}) }], { format: false, signal });
+    return extractQqMusicSearchItems(site, raw).map((item) => normalizeSearchItem(site, item)).filter(Boolean).slice(0, limit);
+  }
+
+  // `fallback` (no platform was asked for) tries the other search platforms
+  // when the first one finds nothing or fails; an explicit platform is
+  // searched alone. Errors surface only when every platform failed.
+  async function search(query, { site = "netease", limit = 8, signal, type, fallback = false } = {}) {
     const keyword = clean(query, 80);
     if (!keyword) return [];
-    const parsed = parseJson(await call(site, "search", [keyword, { page: 1, limit: Math.max(1, Math.min(20, limit)), ...(type ? { type } : {}) }], { signal }));
-    return (Array.isArray(parsed) ? parsed : []).map((item) => normalizeSearchItem(site, item)).filter(Boolean).slice(0, limit);
+    const sites = fallback ? [...new Set([site, ...SEARCH_SITES])] : [site];
+    let firstError = null;
+    let answered = false;
+    for (const candidate of sites) {
+      try {
+        const items = await searchOn(candidate, keyword, { limit, signal, type });
+        answered = true;
+        if (items.length) return items;
+      } catch (error) {
+        if (error?.code === "MEDIA_UNAVAILABLE" || signal?.aborted) throw error;
+        firstError ||= error;
+      }
+    }
+    if (firstError && !answered) throw firstError;
+    return [];
   }
 
   async function lyrics(song, { signal } = {}) {
