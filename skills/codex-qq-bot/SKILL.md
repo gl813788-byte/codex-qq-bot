@@ -800,6 +800,12 @@ Claude invariants that must not be weakened:
 - All Bot model calls launch in `runtime/QQ-Bot` with distinct sessions.
   Keep the shared cwd empty and task inputs and outputs in separate sibling
   workspaces. Pass the roots explicitly and preserve per-scope resume policy.
+- `/路由` or `/route` lists single-reply model choices. The separate `route`
+  permission defaults to owners and Bot administrators. A selector plus text
+  or a quote goes through `src/qq-route-command.js`. The reply lease carries
+  the model and effort. Keep manual turns separate in steering, send-time
+  fusion and dequeue, including when automatic routing is disabled. Verify
+  `agent.turn` has `modelTier: "manual"` and the next reply uses normal routing.
 - Optional dashboard small talk routing (`ai.routing`, off by default) uses
   `src/qq-reply-model-router.js` to ask the active interest provider for a
   structured tier decision. Errors, timeouts and media stay on main.

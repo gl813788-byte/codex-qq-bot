@@ -119,6 +119,7 @@ test("each engine reads live routing and keeps casual, main and background turns
     await run({ modelTier: "background" });
     await run({ casualReply: true });
     await run({ casualReply: false });
+    await run({ manualRoute: { model: "pinned", reasoningEffort: "medium" }, casualReply: true });
     await run({});
     state.ai.routing.enabled = false;
     await run({ casualReply: true });
@@ -127,11 +128,13 @@ test("each engine reads live routing and keeps casual, main and background turns
     ["codex", "gpt-mini", "medium", "background"],
     ["codex", "gpt-chat", "low", "casual"],
     ["codex", "gpt-big", "high", "main"],
+    ["codex", "pinned", "medium", "manual"],
     ["codex", "gpt-big", "high", null],
     ["codex", "gpt-big", "high", null],
     ["claude", "sonnet", "medium", "background"],
     ["claude", "haiku", "low", "casual"],
     ["claude", "opus", "high", "main"],
+    ["claude", "pinned", "medium", "manual"],
     ["claude", "opus", "high", null],
     ["claude", "opus", "high", null]
   ]);

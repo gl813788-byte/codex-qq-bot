@@ -118,6 +118,7 @@
 | `src/qq-command-catalog.js` + `src/qq-command-reply.js` | 唯一的 QQ 指令目录与回复排版 | 新增指令及其权限 key、菜单行、说明和用法；所有指令回复统一使用卡片、`✅` 结果与 `⚠️` 警告格式 |
 | `src/qq-manual-ai-task-runner.js` | 手动 AI 任务生命周期 | 前台结果/后台受理、同任务锁、有界状态历史；后台工作保留原模型限流 |
 | `src/infrastructure/agent/agent-process-gate.js` | Agent CLI 启动前的本机余量闸门 | 按 Android 幻影进程上限统计存活进程并检查可用内存，为刚启动的回合预留余量，排队等待或以 `CODEX_HOST_BUSY` 拒绝 |
+| `src/qq-route-command.js` | 单次手动路由 | 解析模型名、序号或档位，保留引用并把选定模型限定在当前回复，单独排队 |
 | `src/qq-reply-model-router.js` | 闲聊路由 | 用兴趣模型做结构化分类，只有明确的闲聊走轻量档，出错使用主模型 |
 | `src/app/qq-native-audio.js`、`src/app/qq-video-input.js` | 多模态输入 | 按模型能力验证语音，为 Codex 准备视频输入和本地分镜回退 |
 | `src/infrastructure/codex/codex-video-reader.js` | 官方视频工具 | 按线程核实连接器和文件上传能力，校验本轮输入文件，生成应用引用及观看指引 |

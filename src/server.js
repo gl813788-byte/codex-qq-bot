@@ -32,7 +32,7 @@ import {
 import { createLogChangeGate, createLogger } from "./logger.js";
 import { buildLogsResponse } from "./log-api.js";
 import { importOptionalModule } from "./optional-modules.js";
-import { defaultQqPublicCommands, getQqCommand, qqCommandCatalog } from "./qq-command-catalog.js";
+import { defaultQqPublicCommands, getQqCommand, isQqCommandAllowed, qqCommandCatalog } from "./qq-command-catalog.js";
 import {
   formatQqCard,
   formatQqCommandUsage,
@@ -130,6 +130,7 @@ import {
 } from "./qq-bot-language-habits.js";
 import { createQqVideoSession } from "./app/qq-video-input.js";
 import { canAttachQqVoice, prepareQqNativeVoice } from "./app/qq-native-audio.js";
+import { buildQqRouteAction, parseQqRouteCommand, resolveQqModelAlias } from "./qq-route-command.js";
 import { routeQqReply } from "./qq-reply-model-router.js";
 import { AGENT_BACKGROUND_REASONING_EFFORTS, normalizeAgentBackgroundSettings, normalizeAgentRoutingSettings } from "./infrastructure/agent/agent-background-settings.js";
 import { createQqRequestStore, formatQqRequestEntry, isQqRequestGoneFailure, parseQqRequestDecision } from "./qq-request-store.js";
@@ -429,6 +430,7 @@ import { createScopedReplyScheduler } from "./scoped-reply-scheduler.js";
 import {
   createQqReplySteeringCoordinator,
   fuseCompletedQqReplyFollowUps,
+  selectQqPendingBatch,
   QQ_FOLLOW_UP_WINDOW_MS
 } from "./qq-reply-steering.js";
 import { createQqOutgoingMentionResolver } from "./qq-outgoing-mentions.js";
@@ -1257,7 +1259,7 @@ const qqReplySteering = createQqReplySteeringCoordinator({
   delayMs: QQ_FOLLOW_UP_WINDOW_MS,
   maxDelayMs: null,
   getActiveGeneration: getSteerableQqGeneration,
-  getPendingEntries: getQqPendingReplyEvents,
+  getPendingEntries: getQqFusionBatch,
   buildSteeringInput: buildQqPendingSteeringInput,
   consumeEntries: consumeQqPendingReplyEvents,
   onResult: logQqReplySteeringResult
@@ -2093,9 +2095,10 @@ function getActiveQqReplyScopeForEvent(event) {
   return qqReplyScheduler.get(getQqMemoryScopeId(event));
 }
 
-function startQqReplyScope(event) {
+function startQqReplyScope(event, manualRoute) {
   const scopeId = getQqMemoryScopeId(event);
   return qqReplyScheduler.start(scopeId, {
+    manualRoute,
     groupId: event?.groupId || null,
     senderId: event?.senderId || null
   });
@@ -2135,7 +2138,7 @@ function shouldQueueQqEventDuringGeneration(event, decision, commandAction) {
   return Boolean(getActiveQqReplyScopeForEvent(event) || getActiveQqGenerationForEvent(event));
 }
 
-function queueQqPendingReplyEvent(event, source, decision) {
+function queueQqPendingReplyEvent(event, source, decision, routeAction) {
   const scopeId = getQqMemoryScopeId(event);
   if (!scopeId) return null;
   const pending = state.qq.pendingReplies[scopeId] || {
@@ -2149,6 +2152,7 @@ function queueQqPendingReplyEvent(event, source, decision) {
   pending.events.push({
     id: crypto.randomUUID(),
     event: cloneQqEventForPendingReply(event),
+    routeAction,
     decision,
     receivedAt: new Date().toISOString()
   });
@@ -2204,11 +2208,16 @@ function cloneQqEventForPendingReply(event) {
   };
 }
 
-function takeQqPendingReplyEvents(scopeId) {
-  if (!scopeId) return [];
-  const pending = state.qq.pendingReplies[scopeId];
-  delete state.qq.pendingReplies[scopeId];
-  return Array.isArray(pending?.events) ? pending.events : [];
+function getQqFusionBatch(scopeId) {
+  return selectQqPendingBatch(getQqPendingReplyEvents(scopeId), {
+    fusion: true, manualActive: Boolean(qqReplyScheduler.get(scopeId)?.manualRoute)
+  });
+}
+
+function takeQqPendingReplyEvents(scopeId, { fusion = false } = {}) {
+  const entries = fusion ? getQqFusionBatch(scopeId) : selectQqPendingBatch(getQqPendingReplyEvents(scopeId));
+  consumeQqPendingReplyEvents(scopeId, entries);
+  return entries;
 }
 
 function restoreQqPendingReplyEvents(scopeId, entries, source = "queued") {
@@ -2607,15 +2616,18 @@ function getQqScopeUpdatedAt(scopeId) {
 }
 
 async function processQueuedQqRepliesForScope(scopeId, source = "queued") {
+  if (qqReplyScheduler.get(scopeId)) return;
   await qqReplySteering.handoff(scopeId);
+  if (qqReplyScheduler.get(scopeId) || state.qq.activeGenerations[scopeId]) return;
   const queued = takeQqPendingReplyEvents(scopeId);
   if (queued.length === 0) return;
-  const event = buildAggregatedQqEvent(queued);
+  const { routeAction } = queued[0];
+  const event = routeAction ? enrichQqEvent(queued[0].event) : buildAggregatedQqEvent(queued);
   if (!event) return;
   await processQqReplyEvent(event, {
-    source,
+    source: event.qqTransportSource || source,
     alreadyRemembered: true,
-    queuedAggregate: true
+    routeAction
   });
 }
 
@@ -3844,8 +3856,8 @@ function normalizeMemoryEntries(entries, limit) {
   })).filter((entry) => entry.text);
 }
 
-function describeActiveAgent() {
-  return describeAgentEngine(agentEngine, resolveAgentEngineSettings());
+function describeActiveAgent(replyScope) {
+  return { ...describeAgentEngine(agentEngine, resolveAgentEngineSettings()), ...replyScope?.manualRoute };
 }
 
 // Live engine settings for every turn: Codex from state.ai, Claude Code from
@@ -7066,11 +7078,20 @@ async function runQqManualAiTaskRequest({
   });
 }
 
-async function buildQqCommandAction(event) {
+async function buildQqCommandAction(event, queuedRoute = null) {
   const command = stripMentionText(event.text).trim();
   if (!command.startsWith("/")) return null;
   const normalized = command.replace(/^\/+/, "").trim();
   const compact = normalized.replace(/\s+/g, "").toLowerCase();
+
+  const request = parseQqRouteCommand(normalized);
+  if (request && !event.isBotMenuAction) {
+    const allowed = isQqCommandAllowedForEvent("route", event);
+    if (allowed && queuedRoute) return queuedRoute;
+    return buildQqRouteAction({
+      request, event, allowed, engine: agentEngine, settings: resolveAgentEngineSettings(), catalog: codexModelCatalog
+    });
+  }
 
   if (isQqCommandAllowedForEvent("stop", event) && isPublicQqStopCommand(normalized, compact)) {
     return {
@@ -7370,6 +7391,7 @@ function isAllowedQqCommandEvent(event) {
   if (!command.startsWith("/")) return false;
   const normalized = command.replace(/^\/+/, "").trim();
   const compact = normalized.replace(/\s+/g, "").toLowerCase();
+  if (parseQqRouteCommand(normalized)) return isQqCommandAllowedForEvent("route", event);
   if (isQqCommandAllowedForEvent("menu", event) && isQqMenuCommand(normalized, compact)) return true;
   if (isQqCommandAllowedForEvent("stop", event) && isPublicQqStopCommand(normalized, compact)) return true;
   if (isQqCommandAllowedForEvent("newDialog", event) && isPublicQqClearContextCommand(normalized, compact)) return true;
@@ -7381,10 +7403,7 @@ function isAllowedQqCommandEvent(event) {
 }
 
 function isQqCommandAllowedForEvent(key, event) {
-  if (hasQqPrivilegedAccess(event)) return true;
-  if (state.qq.commandPermissions.publicCommands[key] === true) return true;
-  const senderId = event?.senderId == null ? "" : String(event.senderId);
-  return Boolean(senderId && state.qq.commandPermissions.userCommands[key]?.includes(senderId));
+  return isQqCommandAllowed(key, event, state.qq.commandPermissions);
 }
 
 function isAllowedPublicQqCommand(normalized, compact, event) {
@@ -11230,24 +11249,6 @@ function formatQqHistoryLine(entry, line) {
   return `${parts.filter(Boolean).join(" ")}${suffix}`;
 }
 
-function resolveQqModelAlias(value) {
-  const raw = String(value || "").trim().replace(/^\/+/, "");
-  const normalized = raw.toLowerCase().replace(/\s+/g, "");
-  const aliases = {
-    "5": "gpt-5",
-    "5.5": "gpt-5.5",
-    "5.4": "gpt-5.4",
-    "5.4mini": "gpt-5.4-mini",
-    "5.4-mini": "gpt-5.4-mini",
-    "mini": "gpt-5.4-mini",
-    "5.3": "gpt-5.3-codex",
-    "5.3codex": "gpt-5.3-codex",
-    "5.3-codex": "gpt-5.3-codex",
-    "codex": "gpt-5.3-codex"
-  };
-  return aliases[normalized] || raw;
-}
-
 function extractQqCommandTarget(event, command) {
   const selfId = event.selfId == null ? "" : String(event.selfId);
   const atTarget = (event.atTargets || []).map(String).find((id) => id && id !== selfId);
@@ -11580,7 +11581,7 @@ async function buildModelReply(event, { replyScope = null } = {}) {
     })
     : [];
   const video = createQqVideoSession({
-    agent: describeActiveAgent(), models: codexModelCatalog.peek(), direct: isMentionEvent(event),
+    agent: describeActiveAgent(replyScope), models: codexModelCatalog.peek(), direct: Boolean(replyScope?.manualRoute) || isMentionEvent(event),
     candidate: !nativeAudio && event.contentContext?.media?.videos?.length === 1 ? mediaCandidates.videos[0] : null,
     inputDir: taskWorkspace.inputDir, runtime: qqMediaRuntime, maxBytes: mediaMaxDownloadBytes,
     fetchVideo: qqMediaServices.fetchQqVideo, state: getQqMediaTurnState(event), signal: replyScope?.signal
@@ -11658,11 +11659,11 @@ async function buildModelReply(event, { replyScope = null } = {}) {
     const currentTaskPolicy = getCodexTaskTimeoutPolicy(
       codexTaskTimeouts,
       taskType,
-      state.ai.reasoningEffort
+      replyScope?.manualRoute?.reasoningEffort || state.ai.reasoningEffort
     );
     const interest = getActiveQqInterestModelConfig();
     const route = await routeQqReply({
-      enabled: state.ai.routing.enabled, event, text, intent: conversationIntent,
+      enabled: state.ai.routing.enabled, manualRoute: replyScope?.manualRoute, event, text, intent: conversationIntent,
       workloadMessageCount: replyWorkloadMessageCount, imagePaths: currentImagePaths,
       exchanges: state.qq.memory.entries[scopeId], interest,
       timeoutMs: state.qq.proactive.judge.timeoutMs, runTask: runQqInterestModelStructuredTask,
@@ -11672,8 +11673,8 @@ async function buildModelReply(event, { replyScope = null } = {}) {
     if (route.outcome !== "disabled") {
       logger.info("QQ reply model routing finished", {
         operation: "interest.reply_route", outcome: route.outcome,
-        provider: interest.provider, model: interest.model,
-        modelTier: route.casual ? "casual" : "main", durationMs: Date.now() - turnStartedAt
+        provider: route.manualRoute ? null : interest.provider, model: route.manualRoute?.model || interest.model,
+        modelTier: route.manualRoute ? "manual" : route.casual ? "casual" : "main", durationMs: Date.now() - turnStartedAt
       }, "interest", qqLogContext(event));
     }
     const result = await runSteerableQqCodexTurn(prompt, {
@@ -11682,6 +11683,7 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       timeout: currentTaskPolicy.maximumMs,
       replacementIdleTimeoutMs: currentTaskPolicy.timeoutMs,
       casualReply: route.casual,
+      manualRoute: route.manualRoute,
       nativeMedia: nativeAudio ? { model: nativeAudio.model, audioPaths: [nativeAudio.path] } : null,
       video,
       workloadMessageCount: replyWorkloadMessageCount,
@@ -11923,7 +11925,7 @@ async function buildModelReply(event, { replyScope = null } = {}) {
     scopeId,
     initialReply,
     handoff: (key) => qqReplySteering.handoff(key),
-    takePendingEntries: takeQqPendingReplyEvents,
+    takePendingEntries: (key) => takeQqPendingReplyEvents(key, { fusion: true }),
     restorePendingEntries: restoreQqPendingReplyEvents,
     replaceReply: async ({ draft, entries, fusionRound }) => {
       const fusionGeneration = {
@@ -12324,7 +12326,7 @@ async function buildQqOwnerFileImageReply(event, { replyScope = null } = {}) {
   const taskPolicy = getCodexTaskTimeoutPolicy(
     codexTaskTimeouts,
     taskType,
-    state.ai.reasoningEffort
+    replyScope?.manualRoute?.reasoningEffort || state.ai.reasoningEffort
   );
   const id = crypto.randomUUID();
   const taskStartedAt = Date.now();
@@ -12383,9 +12385,10 @@ async function buildQqOwnerFileImageReply(event, { replyScope = null } = {}) {
 
   try {
     const result = await runSteerableQqCodexTurn(turn.prompt, {
+      manualRoute: replyScope?.manualRoute,
       cwd: codexWorkspaceDir,
       video: createQqVideoSession({
-        agent: describeActiveAgent(), models: codexModelCatalog.peek(), state: getQqMediaTurnState(event),
+        agent: describeActiveAgent(replyScope), models: codexModelCatalog.peek(), state: getQqMediaTurnState(event),
         inputDir: taskWorkspace.inputDir, maxBytes: mediaMaxDownloadBytes, signal: replyScope?.signal
       }),
       taskType,
@@ -13526,7 +13529,9 @@ async function processQqReplyEvent(event, options = {}) {
     const generationStartedAt = Date.now();
     try {
       event.proactiveDecision = decision.proactive ? decision : undefined;
-      commandAction = await buildQqCommandAction(event);
+      const action = await buildQqCommandAction(event, options.routeAction);
+      const routeAction = action?.manualRoute ? action : null;
+      commandAction = routeAction ? null : action;
       // A concurrent event can take the scope between intake and dispatch.
       // A queued follow-up must carry text, never another turn's local path.
       if (event.qqNativeAudioModel && shouldQueueQqEventDuringGeneration(event, decision, commandAction)) {
@@ -13535,21 +13540,23 @@ async function processQqReplyEvent(event, options = {}) {
       }
       if (shouldQueueQqEventDuringGeneration(event, decision, commandAction)) {
         if (!event.qqColdProactive && !event.qqPrivateProactive) {
-          const pending = queueQqPendingReplyEvent(event, source, decision);
+          const pending = queueQqPendingReplyEvent(event, source, decision, routeAction);
           queued = true;
           queuedCount = Array.isArray(pending?.events) ? pending.events.length : 0;
         }
       } else if (commandAction) {
         reply = commandAction.reply;
       } else {
-        replyScope = startQqReplyScope(event);
+        replyScope = startQqReplyScope(event, routeAction?.manualRoute);
         if (!replyScope) {
           if (!event.qqColdProactive) {
-            const pending = queueQqPendingReplyEvent(event, source, decision);
+            const pending = queueQqPendingReplyEvent(event, source, decision, routeAction);
             queued = true;
             queuedCount = Array.isArray(pending?.events) ? pending.events.length : 0;
           }
         } else {
+          // Strip once after dispatch. The body (even "/stop") is model input.
+          if (routeAction) Object.assign(event, routeAction.message);
           const stopTypingIndicator = startQqTypingIndicator(event);
           let modelReply;
           try {
@@ -13797,7 +13804,7 @@ async function processQqReplyEvent(event, options = {}) {
   logQqPrivateInterestOutcome(record);
 
   const scopeId = getQqMemoryScopeId(event);
-  if (replyScope || record.reply) {
+  if (replyScope || record.reply || (options.routeAction && !queued)) {
     try {
       await processQueuedQqRepliesForScope(scopeId, source === "onebot" ? "onebot" : "qq");
     } catch (caught) {

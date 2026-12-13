@@ -166,16 +166,18 @@ export function createQqCodexTurnRunner({
         ? resolveEngineSettings()
         : { ai: state.ai, claudeModel, claudeReasoningEffort };
       // Decide once at turn start. Steering and recovery keep this choice.
-      if (typeof options.casualReply === "boolean" && !options.modelTier && engineSettings.ai?.routing?.enabled) {
+      if (options.manualRoute) {
+        options = { ...options, modelTier: "manual" };
+      } else if (typeof options.casualReply === "boolean" && !options.modelTier && engineSettings.ai?.routing?.enabled) {
         options = { ...options, modelTier: options.casualReply ? "casual" : "main" };
       }
       const tierSettings = selectAgentTierSettings(engineSettings, options.modelTier);
       // Keep the audio-capable model selected at intake if settings change
       // while this turn is waiting for a slot.
-      const model = options.nativeMedia?.model || (options.video?.automatic && options.video.model) || agent.selectModel(tierSettings);
-      const reasoningEffort = agent.selectReasoningEffort(tierSettings);
+      const model = options.manualRoute?.model || options.nativeMedia?.model || (options.video?.automatic && options.video.model) || agent.selectModel(tierSettings);
+      const reasoningEffort = options.manualRoute?.reasoningEffort || agent.selectReasoningEffort(tierSettings);
       // A different Codex model may not offer the main model's service tier.
-      const serviceTier = options.modelTier === "casual" && tierSettings.ai.model !== engineSettings.ai.model
+      const serviceTier = (options.manualRoute || options.modelTier === "casual") && model !== agent.selectModel(engineSettings)
         ? null : state.ai.serviceTier;
       let capacitySlot = null;
       // Every tool the engine itself ran in this turn (QQ tools included),
