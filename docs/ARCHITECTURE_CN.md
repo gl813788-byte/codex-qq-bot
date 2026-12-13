@@ -119,7 +119,8 @@
 | `src/qq-manual-ai-task-runner.js` | 手动 AI 任务生命周期 | 前台结果/后台受理、同任务锁、有界状态历史；后台工作保留原模型限流 |
 | `src/infrastructure/agent/agent-process-gate.js` | Agent CLI 启动前的本机余量闸门 | 按 Android 幻影进程上限统计存活进程并检查可用内存，为刚启动的回合预留余量，排队等待或以 `CODEX_HOST_BUSY` 拒绝 |
 | `src/qq-reply-model-router.js` | 闲聊路由 | 用兴趣模型做结构化分类，只有明确的闲聊走轻量档，出错使用主模型 |
-| `src/app/qq-native-audio.js`、`src/app/qq-video-input.js` | 多模态输入 | 按模型目录能力验证语音，给长视频选取带原声的分镜 |
+| `src/app/qq-native-audio.js`、`src/app/qq-video-input.js` | 多模态输入 | 按模型能力验证语音，为 Codex 准备视频输入和本地分镜回退 |
+| `src/infrastructure/codex/codex-video-reader.js` | 官方视频工具 | 按线程核实连接器和文件上传能力，校验本轮输入文件，生成应用引用及观看指引 |
 | `src/infrastructure/agent/agent-background-settings.js` | 后台任务模型档 | 校验 `ai.background`，为带 `modelTier: "background"` 的轮次选模型和强度；留空字段跟随回复设置 |
 | `src/infrastructure/agent/agent-tool-context.js` | 原生工具模型调用边界 | 标记工具异步上下文，拒绝同步嵌套模型；后台提交显式脱离工具等待链 |
 | `src/unified-memory/` | 跨通道统一记忆 | SQLite/FTS/语义向量混合召回、QQ 号/唯一别名人物识别、AI 画像提升、跨会话人物范围过滤和单次简述注入 |

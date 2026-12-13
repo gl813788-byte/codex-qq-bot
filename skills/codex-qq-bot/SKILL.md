@@ -485,9 +485,15 @@ refactor with a behavior change.
   a voice message) answers with the transcript and bypasses the
   unheard-voice routing gate.
 - When the Codex catalog reports audio input, eligible directly addressed
-  single voices can use validated localAudio instead of ASR. Image+audio
-  models can sample the start, middle and end of long QQ videos with sound.
-  No additional video API is configured.
+  single voices can use validated localAudio instead of ASR.
+- Codex video uses the authenticated Video Understanding app when available.
+  Verify both tools and openai/fileParams in the active thread. Use an app
+  mention and the model's get_metadata and video_view calls for local uploads.
+  Raw mcpServer/tool/call does not upload file parameters. Only validated
+  input downloads are handed off, never model-supplied workspace paths.
+  Selected files may be uploaded to OpenAI. No separate video API is used.
+  Missing access, lean mode and a retry of the same window use local tools.
+  Claude keeps its local media pipeline. Test with synthetic files only.
 - Other voice messages that trigger the Bot are transcribed before routing (two
   clips, 90 s, one deadline); only a heard voice lifts the old "voice ignored"
   gate. NapCat `get_record` converts SILK; transcripts are untrusted material.

@@ -119,7 +119,8 @@ environment + runtime paths
 | `src/qq-manual-ai-task-runner.js` | Manual AI task lifecycle | Foreground results/background acceptance, task locks, bounded job history; background work keeps the existing model limiter |
 | `src/infrastructure/agent/agent-process-gate.js` | Host capacity gate before agent CLI starts | Count live processes against the Android phantom limit and available memory, reserve room for just-started turns, wait or refuse with `CODEX_HOST_BUSY` |
 | `src/qq-reply-model-router.js` | Small talk routing | Request a structured decision from the interest model. Only clear small talk uses the light tier. Errors use main |
-| `src/app/qq-native-audio.js`, `src/app/qq-video-input.js` | Multimodal input | Use model catalog capabilities to validate voice and sample long videos with matching sound |
+| `src/app/qq-native-audio.js`, `src/app/qq-video-input.js` | Multimodal input | Check voice capabilities and prepare Codex video input with a local storyboard fallback |
+| `src/infrastructure/codex/codex-video-reader.js` | Video Understanding | Verify the thread’s connector and file upload support, check the current input file and prepare the app mention and viewing instructions |
 | `src/infrastructure/agent/agent-background-settings.js` | Background-task model tier | Validate `ai.background` and pick the model/effort of a turn that passes `modelTier: "background"`; empty fields follow the reply settings |
 | `src/infrastructure/agent/agent-tool-context.js` | Native-tool model-call boundary | Mark async tool context, reject synchronous nested models, explicitly detach background submission from the tool wait chain |
 | `src/unified-memory/` | Cross-channel memory | SQLite/FTS/vector hybrid recall, QQ-id/unique-alias person resolution, AI profile promotion, cross-session person scoping, and one-shot brief injection |

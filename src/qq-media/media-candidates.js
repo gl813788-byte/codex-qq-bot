@@ -253,9 +253,10 @@ export function formatQqMediaCandidates(candidates = {}, { available = {} } = {}
   if (videos.length || musics.length || audios.length || files.length) {
     tips.push("都用 qq_media.analyze(selector) 打开：不填 using 就按类型自动（视频看画面+听台词，语音听内容，歌真的听一遍）；也可以自己挑 using——info 只看是什么（很轻，不下载）、frames 画面、speech 说的话、voice 声音特点、music 音乐、subtitle B站字幕、audio_file 把声音存成可发送的文件");
   }
-  if (videos.length && !available.video) tips.push("本机还没装视频分镜组件，看不了视频画面；只能听声音或根据标题聊，别假装看过");
+  if (videos.length && available.codexVideo) tips.push("收到 Video Understanding 文件指引时，优先用官方工具查看。没收到指引时用 qq_media.analyze 打开");
+  else if (videos.length && !available.video) tips.push("本机还没装视频分镜组件，看不了视频画面；只能听声音或根据标题聊，别假装看过");
   if (musics.length && !available.music) tips.push("本机还没装音乐解析组件，只能根据卡片上的歌名歌手聊，别假装听过");
-  if ((audios.length || videos.length) && !available.audio) tips.push("本机还没装语音识别组件，听不了说的话；可以如实说没听清");
+  if ((audios.length || (videos.length && !available.codexVideo)) && !available.audio) tips.push("本机还没装语音识别组件，听不了说的话；可以如实说没听清");
   if (files.length && available.analysis === false) tips.push("本机没有 ffmpeg/ffprobe，打不开这些音频/视频文件；如实说没法听/看");
   if (files.length && available.analysis !== false) tips.push("这些文件不用先 qq_context.download_file，直接把 file-N 交给 qq_media.analyze");
   tips.push("没看没听就别装看过听过；info 只是解析，不算看过或听过");

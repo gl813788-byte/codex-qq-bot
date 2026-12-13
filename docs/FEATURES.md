@@ -20,7 +20,11 @@ The rest of this page describes Codex. With Claude Code the reply chain, QQ tool
 
 With [small talk routing](CONFIGURATION.md#small-talk-routing) enabled, the interest model classifies text replies. Small talk uses the chosen lighter model. Other requests use the main model. All tasks share a single `QQ-Bot` project with separate sessions.
 
-When the Codex catalog lists audio input, an eligible single WAV voice message addressed to the Bot can skip local transcription. Group messages that need text upfront, commands and unsupported formats still use transcription. Models supporting both image and audio can receive storyboards and matching sound from one directly addressed QQ video. Clips up to 90 seconds use one window. Longer videos sample 30 seconds each at the start, middle and end. Use `qq_media.analyze` with `from/to` to inspect further. Other models retain existing media tools.
+When the Codex catalog lists audio input, an eligible single WAV voice message addressed to the Bot can skip local transcription. Group messages that need text upfront, commands and unsupported formats still use transcription.
+
+Codex prefers the official Video Understanding app for one QQ video addressed directly to the Bot. For other shared videos or a closer look at a segment, `qq_media.analyze` selects the source and time range. The app may upload the selected MP4 or WebM to OpenAI and consumes the current Codex account’s allowance. No separate video API is configured. Models with audio input can also hear the soundtrack.
+
+When apps are disabled or unavailable, local processing remains available. Models with image and audio input can receive local storyboards and sound from a directly addressed video. Clips longer than 90 seconds use 30 seconds each at the start, middle and end. If the app fails, the model can retry the same source and time range once to use the local decoder. Claude continues to use local tools.
 
 Every normal QQ reply uses the same Agent pipeline:
 

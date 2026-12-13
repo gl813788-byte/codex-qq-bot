@@ -179,6 +179,17 @@ async function analyzeSource(source, requestedModes, args, deps) {
   const allowed = MODES_BY_KIND[kind];
   const auto = requestedModes.length === 0;
   const wanted = auto ? chooseQqMediaAutoModes(kind, { probe }) : requestedModes;
+  // Only conversation downloads are eligible. A model-provided path must
+  // never cause a workspace file to be uploaded to a connector.
+  if (kind === "video" && state.videoReader && source.kind !== "workspace_file"
+    && wanted.includes("frames") && wanted.every((mode) => mode === "frames" || mode === "speech")) {
+    const dir = await turnDir(deps.taskWorkspace, `analyze-${state.analyses}`);
+    const path = await ensureVideoFile(source, dir, deps);
+    assertActive();
+    const result = await state.videoReader(path, { audio: wanted.includes("speech"), from: args.from, to: args.to });
+    assertActive();
+    if (result) return { ok: true, reply: result.prompt };
+  }
   const skipped = wanted.filter((mode) => !allowed.includes(mode));
   let modes = MODE_ORDER.filter((mode) => wanted.includes(mode) && allowed.includes(mode));
   const label = sourceLabel(source);

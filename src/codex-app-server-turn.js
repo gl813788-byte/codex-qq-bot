@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createProtocolImageBudget } from "./infrastructure/codex/protocol-image-budget.js";
+import { createCodexVideoReader, videoAppMention } from "./infrastructure/codex/codex-video-reader.js";
 import {
   QQ_MCP_SERVER_NAME,
   buildCodexQqMcpServerConfig,
@@ -43,6 +44,7 @@ export function runCodexAppServerTurn({
   resumePrompt = null,
   imagePaths = [],
   audioPaths = [],
+  video = null,
   developerInstructions = null,
   baseInstructions = null,
   dynamicTools = [],
@@ -114,7 +116,7 @@ export function runCodexAppServerTurn({
     let pendingRestart = null;
     const pendingRequests = new Map();
     const dynamicToolCalls = new Map();
-    const imageBudget = createProtocolImageBudget();
+    const imageBudget = createProtocolImageBudget({ allowVideo: Boolean(video) });
     // Messages steered or restarted into this turn widen its output budget.
     let turnWorkloadMessages = normalizePositiveInteger(workloadMessageCount, 1);
     const addWorkload = (options) => {
@@ -157,6 +159,7 @@ export function runCodexAppServerTurn({
         pendingRestart = null;
       }
       deadlines.clear();
+      video?.close();
       signal?.removeEventListener("abort", abortTurn);
       const stderr = supervisor?.stderr() || "";
       const deadlineRenewalCount = deadlines.renewalCount;
@@ -512,7 +515,7 @@ export function runCodexAppServerTurn({
           },
           capabilities: {
             experimentalApi: experimentalApi == null
-              ? Boolean(dynamicTools.length || permissions || runtimeWorkspaceRoots.length)
+              ? Boolean(dynamicTools.length || permissions || runtimeWorkspaceRoots.length || video)
               : Boolean(experimentalApi),
             requestAttestation: false
           }
@@ -578,13 +581,27 @@ export function runCodexAppServerTurn({
         threadId = thread?.thread?.id || null;
         if (!threadId) throw errors.protocol("Codex app-server did not return a thread id");
         const turnInputText = resumed && resumePrompt != null ? String(resumePrompt) : String(prompt || "");
+        let preview;
+        if (video) {
+          const read = config?.["features.apps"] === false ? null : createCodexVideoReader({
+            request, threadId, signal, inputDir: video.inputDir, maxBytes: video.maxBytes
+          });
+          preview = await video.prepare(read);
+          if (settled) return;
+        }
         const turn = await request("turn/start", buildTurnStartParams({
           threadId,
-          input: normalizeUserInput([
-            { type: "text", text: turnInputText },
-            ...normalizeImagePaths(imagePaths),
-            ...audioPaths.map((path) => ({ type: "localAudio", path }))
-          ]),
+          input: [
+            ...normalizeUserInput([
+              { type: "text", text: turnInputText },
+              ...normalizeImagePaths(imagePaths),
+              ...audioPaths.map((path) => ({ type: "localAudio", path }))
+            ]),
+            ...(preview ? [{ type: "text", text: preview.prompt }] : []),
+            ...normalizeImagePaths(preview?.imagePaths),
+            ...(preview?.audioPaths || []).map((path) => ({ type: "localAudio", path })),
+            ...(preview?.official ? [videoAppMention] : [])
+          ],
           cwd,
           model,
           reasoningEffort,

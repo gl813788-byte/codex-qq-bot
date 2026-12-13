@@ -3,6 +3,11 @@ import { EventEmitter } from "node:events";
 import { PassThrough, Writable } from "node:stream";
 import test from "node:test";
 import { runCodexAppServerTurn } from "../src/codex-app-server-turn.js";
+import { createQqVideoSession } from "../src/app/qq-video-input.js";
+import { getQqMediaTurnState, executeQqMediaAnalyzeTool } from "../src/app/qq-media-tool.js";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { fingerprintQqCodexDynamicTools, resolveQqCodexReusableThreadId, QQ_CODEX_SESSION_PROTOCOL_VERSION } from "../src/qq-codex-session.js";
 
 test("a changed QQ tool catalog starts a fresh thread with complete context", async () => {
@@ -583,7 +588,7 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function createFakeAppServer({ resume = "ok", interrupt = "ok" } = {}) {
+function createFakeAppServer({ resume = "ok", interrupt = "ok", videoTools } = {}) {
   const messages = [];
   let child;
   let currentTurnId = null;
@@ -610,6 +615,8 @@ function createFakeAppServer({ resume = "ok", interrupt = "ok" } = {}) {
           }
           if (message.method === "initialize") {
             send({ id: message.id, result: { userAgent: "test" } });
+          } else if (message.method === "mcpServerStatus/list") {
+            send({ id: message.id, result: { data: [{ name: "codex_apps", tools: videoTools }] } });
           } else if (message.method === "thread/start") {
             send({ id: message.id, result: { thread: { id: "thread-1" } } });
           } else if (message.method === "thread/resume") {
@@ -810,4 +817,97 @@ test("dynamic tools can be deferred and never carry MCP-only annotations", async
     tools: [{ type: "function", name: "history", description: "History.", inputSchema: { type: "object" }, deferLoading: true }]
   }]);
   assert.equal(threadStart.params.config?.mcp_servers, undefined);
+});
+
+const videoConnector = "connector_openai_video_tool";
+const videoTools = Object.fromEntries(["get_metadata", "video_view"].map((tool) => {
+  const name = "video_understanding." + tool;
+  return [name, { name, _meta: { connector_id: videoConnector, "openai/fileParams": tool === "get_metadata" ? ["path"] : [] } }];
+}));
+
+async function videoFixture(t) {
+  const root = await mkdtemp(join(tmpdir(), "qq-video-app-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const path = join(root, "clip.mp4");
+  await writeFile(path, "synthetic");
+  const candidate = { source: "current", kind: "qq_video", selector: "video-1", file: "clip" };
+  return {
+    agent: { engine: "codex", modelCatalog: true, model: "test" },
+    models: [{ model: "test", inputModalities: ["image", "audio"] }],
+    direct: true, inputDir: root, maxBytes: 200, candidate, state: getQqMediaTurnState({}),
+    runtime: { status: async () => ({ video: false }) }, fetchVideo: async () => path
+  };
+}
+
+test("Codex hands a direct video to its authenticated app on a resumed thread, with a local retry", async (t) => {
+  const options = await videoFixture(t);
+  const server = createFakeAppServer({ videoTools });
+  let ready;
+  const started = new Promise((resolve) => { ready = resolve; });
+  const result = runCodexAppServerTurn({
+    video: createQqVideoSession(options), spawnProcess: server.spawn,
+    prompt: "full", resumePrompt: "delta", threadId: "thread-1",
+    maxProtocolBytes: 4000, timeoutMs: 5000, onReady: ready
+  });
+  await started;
+  assert.deepEqual(server.messages.map((m) => m.method), [
+    "initialize", "initialized", "thread/resume", "mcpServerStatus/list", "turn/start"
+  ]);
+  assert.deepEqual(server.messages.at(-2).params, {
+    threadId: "thread-1", serverName: "codex_apps", connectorId: videoConnector, detail: "toolsAndAuthOnly"
+  });
+  const input = server.messages.at(-1).params.input;
+  assert.equal(input[0].text, "delta");
+  assert.match(input[1].text, /\$video-understanding[\s\S]+get_metadata[\s\S]+clip\.mp4[\s\S]+video_view/);
+  assert.match(input[1].text, /frames 和 audio/);
+  assert.deepEqual(input[2], { type: "mention", path: "app://" + videoConnector, name: "Video Understanding" });
+  const deps = { ...options, candidates: { videos: [options.candidate] }, taskWorkspace: { root: options.inputDir, inputDir: options.inputDir } };
+  const retry = await executeQqMediaAnalyzeTool({ selector: "video-1" }, deps);
+  assert.match(retry.error, /分镜组件/);
+  const detail = await executeQqMediaAnalyzeTool({ selector: "video-1", from: 7, to: 9, using: ["frames"] }, deps);
+  assert.match(detail.reply, /7 秒到9 秒/);
+  assert.match(detail.reply, /只取 frames/);
+  assert.equal(options.state.watched.length, 0, "a handoff alone cannot count as watching");
+  assert.equal(server.messages.filter((m) => m.method === "mcpServerStatus/list").length, 1);
+  server.notify({ method: "item/completed", params: { item: {
+    type: "mcpToolCall", server: "codex_apps", tool: "video_understanding.video_view",
+    result: { content: [{ type: "audio", mimeType: "audio/wav", data: "A".repeat(6000) }] }
+  } } });
+  server.complete("done");
+  assert.equal((await result).finalResponse, "done");
+  assert.equal(options.state.videoReader, undefined);
+});
+
+test("missing video app, wrong connector and disabled apps never grant an official handoff", async (t) => {
+  const options = await videoFixture(t);
+  assert.equal(createQqVideoSession({ ...options, agent: { engine: "claude" } }), null);
+  const wrong = structuredClone(videoTools);
+  wrong["video_understanding.video_view"]._meta.connector_id = "other";
+  for (const [tools, disabled] of [[{}, false], [wrong, false], [videoTools, true]]) {
+    const server = createFakeAppServer({ videoTools: tools });
+    await runCodexAppServerTurn({
+      video: createQqVideoSession(options), spawnProcess: server.spawn, prompt: "test",
+      config: { "features.apps": !disabled }, onReady: () => server.complete("done")
+    });
+    assert.equal(server.messages.some((m) => m.method === "mcpServerStatus/list"), !disabled);
+    assert.deepEqual(server.messages.at(-1).params.input, [{ type: "text", text: "test" }]);
+  }
+});
+
+test("ordinary Codex turns skip video discovery and reject off-workspace or oversized videos", async (t) => {
+  const options = await videoFixture(t);
+  const other = await videoFixture(t);
+  const server = createFakeAppServer({ videoTools });
+  let ready;
+  const started = new Promise((resolve) => { ready = resolve; });
+  const result = runCodexAppServerTurn({
+    video: createQqVideoSession({ ...options, direct: false, maxBytes: 2 }),
+    spawnProcess: server.spawn, prompt: "plain", onReady: ready
+  });
+  await started;
+  assert.equal(await options.state.videoReader(await other.fetchVideo(), {}), null);
+  assert.equal(await options.state.videoReader(await options.fetchVideo(), {}), null);
+  assert.equal(server.messages.some((m) => m.method === "mcpServerStatus/list"), false);
+  server.complete("done");
+  await result;
 });
