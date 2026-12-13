@@ -4,6 +4,7 @@ import {
   AGENT_BACKGROUND_DEFAULT_REASONING_EFFORT,
   applyAgentBackgroundSettingsPatch,
   normalizeAgentBackgroundSettings,
+  normalizeAgentRoutingSettings,
   selectAgentTierSettings
 } from "../src/infrastructure/agent/agent-background-settings.js";
 
@@ -51,4 +52,17 @@ test("only background turns use the background tier, field by field", () => {
   assert.deepEqual([following.ai.model, following.ai.reasoningEffort, following.claudeModel, following.claudeReasoningEffort], ["gpt-big", "high", "opus", "high"]);
   // Settings saved before the tier existed get the medium default.
   assert.equal(selectAgentTierSettings({ ...settings, background: undefined }, "background").claudeReasoningEffort, "medium");
+});
+
+test("routing defaults off, ignores malformed saved fields and follows main field by field", () => {
+  const routing = normalizeAgentRoutingSettings({ enabled: "false", claudeModel: "-invalid", reasoningEffort: "bad" });
+  assert.deepEqual(routing, { enabled: false, claudeModel: "", codexModel: "", reasoningEffort: "medium" });
+  const settings = { ai: { model: "gpt-big", reasoningEffort: "high", routing }, claudeModel: "opus", claudeReasoningEffort: "high" };
+  assert.equal(selectAgentTierSettings(settings, "casual"), settings);
+  settings.ai.routing = normalizeAgentRoutingSettings({ enabled: true, claudeModel: " sonnet ", reasoningEffort: "" });
+  const chat = selectAgentTierSettings(settings, "casual");
+  assert.equal(chat.claudeModel, "sonnet");
+  assert.equal(chat.claudeReasoningEffort, "high");
+  assert.equal(chat.ai.model, "gpt-big");
+  assert.equal(chat.ai.reasoningEffort, "high");
 });

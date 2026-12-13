@@ -109,6 +109,7 @@ export function buildClaudeCodeArgs({
   model = null,
   reasoningEffort = null,
   cwd = null,
+  sharedProject = false,
   sandbox = "read-only",
   sandboxPolicy = null,
   runtimeWorkspaceRoots = [],
@@ -155,6 +156,11 @@ export function buildClaudeCodeArgs({
   const effort = normalizeClaudeEffort(reasoningEffort);
   if (effort) args.push("--effort", effort);
   for (const root of extraRoots) args.push("--add-dir", root);
+  // The common cwd groups sessions only. PRoot can ignore mode 0555.
+  // Claude absolute permission patterns start with // on Unix.
+  if (sharedProject && cwd?.startsWith("/") && cwd !== "/") {
+    args.push("--disallowedTools", `Read(/${cwd}/**)`, `Edit(/${cwd}/**)`);
+  }
   if (mcpConfigPath) args.push("--mcp-config", mcpConfigPath);
   if (outputSchema) args.push("--json-schema", JSON.stringify(outputSchema));
   if (systemPromptPath) {
@@ -181,6 +187,7 @@ export function runClaudeCodeTurn(options = {}) {
 function runClaudeCodeTurnOnce({
   claudePath = "claude",
   cwd,
+  sharedProject = false,
   env,
   model = null,
   reasoningEffort = null,
@@ -545,6 +552,7 @@ function runClaudeCodeTurnOnce({
         model,
         reasoningEffort,
         cwd,
+        sharedProject,
         sandbox,
         sandboxPolicy,
         runtimeWorkspaceRoots,

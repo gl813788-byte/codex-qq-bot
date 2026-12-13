@@ -124,6 +124,8 @@ export function normalizeCodexModels(models) {
     .map((item) => ({
       id: String(item.id || item.model),
       model: item.model.trim(),
+      inputModalities: Array.isArray(item.inputModalities)
+        ? item.inputModalities.filter((type) => ["text", "image", "audio"].includes(type)) : [],
       displayName: String(item.displayName || item.model).trim(),
       description: String(item.description || "").trim(),
       isDefault: Boolean(item.isDefault),

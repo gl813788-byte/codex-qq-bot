@@ -18,6 +18,10 @@ The rest of this page describes Codex. With Claude Code the reply chain, QQ tool
 
 ## Codex Agent reply path
 
+With [small talk routing](CONFIGURATION.md#small-talk-routing) enabled, the interest model classifies text replies. Small talk uses the chosen lighter model. Other requests use the main model. All tasks share a single `QQ-Bot` project with separate sessions.
+
+When the Codex catalog lists audio input, an eligible single WAV voice message addressed to the Bot can skip local transcription. Group messages that need text upfront, commands and unsupported formats still use transcription. Models supporting both image and audio can receive storyboards and matching sound from one directly addressed QQ video. Clips up to 90 seconds use one window. Longer videos sample 30 seconds each at the start, middle and end. Use `qq_media.analyze` with `from/to` to inspect further. Other models retain existing media tools.
+
 Every normal QQ reply uses the same Agent pipeline:
 
 ```text

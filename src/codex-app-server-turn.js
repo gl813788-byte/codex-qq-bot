@@ -42,6 +42,7 @@ export function runCodexAppServerTurn({
   prompt,
   resumePrompt = null,
   imagePaths = [],
+  audioPaths = [],
   developerInstructions = null,
   baseInstructions = null,
   dynamicTools = [],
@@ -581,7 +582,8 @@ export function runCodexAppServerTurn({
           threadId,
           input: normalizeUserInput([
             { type: "text", text: turnInputText },
-            ...normalizeImagePaths(imagePaths)
+            ...normalizeImagePaths(imagePaths),
+            ...audioPaths.map((path) => ({ type: "localAudio", path }))
           ]),
           cwd,
           model,
@@ -708,6 +710,7 @@ function normalizeUserInput(value) {
   return entries
     .filter((entry) => entry && typeof entry === "object")
     .map((entry) => {
+      if (entry.type === "localAudio" && entry.path) return { type: "localAudio", path: String(entry.path) };
       if (entry.type === "localImage" && entry.path) {
         return { type: "localImage", path: String(entry.path), detail: entry.detail || null };
       }

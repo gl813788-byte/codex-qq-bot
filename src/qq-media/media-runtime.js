@@ -370,7 +370,7 @@ export function createQqMediaRuntime({
   // The sound track as its own audio file (AAC in .m4a through ffmpeg's
   // built-in encoder), so the Bot can hand it over as a QQ file. Light next
   // to recognition, but still one bounded media job behind the memory gate.
-  async function extractAudio(inputPath, { outputPath, from = 0, to = 0, maxSeconds = maxVideoSeconds, signal } = {}) {
+  async function extractAudio(inputPath, { outputPath, pcm = false, from = 0, to = 0, maxSeconds = maxVideoSeconds, signal } = {}) {
     const tools = await status();
     if (!tools.ffmpeg) throw mediaError("MEDIA_UNAVAILABLE", `本机没有 ffmpeg，导出不了声音（安装：${QQ_MEDIA_INSTALL_HINT}）`);
     if (!outputPath) throw mediaError("MEDIA_WORKSPACE", "没有导出位置");
@@ -385,7 +385,8 @@ export function createQqMediaRuntime({
       "-i", inputPath,
       "-t", String(length),
       "-map", "0:a:0", "-vn", "-sn", "-dn",
-      "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
+      ...(pcm ? ["-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-f", "wav"]
+        : ["-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart"]),
       outputPath
     ];
     await runJob(() => runProcess(tools.ffmpeg, args, {

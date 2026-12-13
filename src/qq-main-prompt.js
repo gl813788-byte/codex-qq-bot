@@ -213,6 +213,7 @@ export function formatQqTaskWorkspaceContext(taskWorkspace, { canGenerateImages 
   }
   return [
     "【本轮文件工作区】",
+    "启动目录仅用于归类会话。文件操作使用下方本轮目录的绝对路径，操作已授权项目时先切到指定项目目录。",
     `本轮 task workspace：${taskWorkspace.root}`,
     `输入目录：${taskWorkspace.inputDir}`,
     `输出目录（task output）：${taskWorkspace.outputDir}`,

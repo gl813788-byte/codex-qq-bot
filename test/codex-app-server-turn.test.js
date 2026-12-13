@@ -39,6 +39,7 @@ test("runs one app-server turn and steers additional input into the active turn"
     reasoningEffort: "low",
     prompt: "first message",
     imagePaths: ["/tmp/one.png"],
+    audioPaths: ["/tmp/voice.wav"],
     timeoutMs: 5_000,
     spawnProcess: server.spawn,
     onReady: ready
@@ -61,7 +62,8 @@ test("runs one app-server turn and steers additional input into the active turn"
   );
   assert.deepEqual(server.messages[3].params.input, [
     { type: "text", text: "first message" },
-    { type: "localImage", path: "/tmp/one.png", detail: null }
+    { type: "localImage", path: "/tmp/one.png", detail: null },
+    { type: "localAudio", path: "/tmp/voice.wav" }
   ]);
   assert.deepEqual(server.messages[4].params, {
     threadId: "thread-1",

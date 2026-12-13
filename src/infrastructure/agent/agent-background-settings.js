@@ -1,10 +1,9 @@
-// The model tier for the Hub's own background model tasks: persona and scope
+// Settings shared by two independent tiers, ai.routing for casual replies
+// and ai.background for the Hub's own background model tasks: persona and scope
 // summaries, style and knowledge reviews, routine planning, avatar
-// descriptions and the Bot's own life activities. Nobody waits on them and
-// nobody reads their raw output, so they may run on a lighter model or a
-// lower reasoning effort than QQ replies. Each empty field follows the reply
-// settings of the active engine. Saved in data/settings.json (ai.background);
-// CODEX_REMOTE_CONTACT_BACKGROUND_* only supply the defaults.
+// descriptions and the Bot's own life activities. Each empty field follows
+// the main settings. CODEX_REMOTE_CONTACT_BACKGROUND_* applies only to
+// background tasks.
 
 // Efforts both engines accept; "" follows the reply effort.
 export const AGENT_BACKGROUND_REASONING_EFFORTS = Object.freeze(["low", "medium", "high", "xhigh"]);
@@ -49,27 +48,52 @@ export function normalizeAgentBackgroundSettings(value, defaults = {}) {
 
 // A dashboard patch: only the fields present change; invalid values throw.
 // A Codex model is checked against the account's catalog when one is known.
-export function applyAgentBackgroundSettingsPatch(input, current = {}, { codexModels = [] } = {}) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError("background settings must be an object");
+export function applyAgentBackgroundSettingsPatch(input, current = {}, options = {}) {
+  return applyTierPatch("background", input, current, options);
+}
+
+// The two tiers share a model/effort format, never the saved values.
+export function normalizeAgentRoutingSettings(value, defaults = {}) {
+  return {
+    enabled: typeof value?.enabled === "boolean" ? value.enabled : defaults.enabled === true,
+    ...normalizeAgentBackgroundSettings(value, defaults)
+  };
+}
+
+export function applyAgentRoutingSettingsPatch(input, current = {}, options = {}) {
+  const next = applyTierPatch("routing", input, current, options);
+  if (Object.hasOwn(input, "enabled") && typeof input.enabled !== "boolean") {
+    throw new TypeError("routing.enabled must be a boolean");
+  }
+  const model = options.codexModels?.find((item) => item.model === next.codexModel || item.id === next.codexModel);
+  if (model?.supportedReasoningEfforts?.length && next.reasoningEffort
+    && !model.supportedReasoningEfforts.includes(next.reasoningEffort)) {
+    throw new RangeError(`routing.reasoningEffort must be one of: ${model.supportedReasoningEfforts.join(", ")}`);
+  }
+  return { enabled: input.enabled ?? (current.enabled === true), ...next };
+}
+
+function applyTierPatch(name, input, current, { codexModels = [] }) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new TypeError(`${name} settings must be an object`);
   const next = normalizeAgentBackgroundSettings(current);
   if (Object.hasOwn(input, "codexModel")) {
-    const model = String(input.codexModel ?? "").trim();
-    if (!isValidModel(model, CODEX_MODEL_PATTERN)) throw new RangeError("background.codexModel must be empty or a valid model id");
+    const model = readString(input.codexModel);
+    if (!isValidModel(model, CODEX_MODEL_PATTERN)) throw new RangeError(`${name}.codexModel must be empty or a valid model id`);
     const catalog = Array.isArray(codexModels) ? codexModels : [];
     if (model && catalog.length && !catalog.some((item) => item?.model === model || item?.id === model)) {
-      throw new RangeError("background.codexModel is not in this account's model list");
+      throw new RangeError(`${name}.codexModel is not in this account's model list`);
     }
     next.codexModel = model;
   }
   if (Object.hasOwn(input, "claudeModel")) {
-    const model = String(input.claudeModel ?? "").trim();
-    if (!isValidModel(model, CLAUDE_MODEL_PATTERN)) throw new RangeError("background.claudeModel must be empty, an alias such as sonnet, or a full model id");
+    const model = readString(input.claudeModel);
+    if (!isValidModel(model, CLAUDE_MODEL_PATTERN)) throw new RangeError(`${name}.claudeModel must be empty, an alias such as sonnet, or a full model id`);
     next.claudeModel = model;
   }
   if (Object.hasOwn(input, "reasoningEffort")) {
-    const effort = String(input.reasoningEffort ?? "").trim().toLowerCase();
+    const effort = readString(input.reasoningEffort, { lowerCase: true });
     if (!isValidEffort(effort)) {
-      throw new RangeError(`background.reasoningEffort must be empty or one of: ${AGENT_BACKGROUND_REASONING_EFFORTS.join(", ")}`);
+      throw new RangeError(`${name}.reasoningEffort must be empty or one of: ${AGENT_BACKGROUND_REASONING_EFFORTS.join(", ")}`);
     }
     next.reasoningEffort = effort;
   }
@@ -79,17 +103,18 @@ export function applyAgentBackgroundSettingsPatch(input, current = {}, { codexMo
 // The engine settings ({ ai, claudeModel, claudeReasoningEffort }) a turn of
 // the given tier runs with. Reply turns ("main") are returned unchanged.
 export function selectAgentTierSettings(engineSettings = {}, tier = "main") {
-  if (tier !== "background") return engineSettings;
-  const background = normalizeAgentBackgroundSettings(engineSettings.background);
+  const routing = engineSettings.ai?.routing;
+  if (tier !== "background" && !(tier === "casual" && routing?.enabled === true)) return engineSettings;
+  const selected = normalizeAgentBackgroundSettings(tier === "casual" ? routing : engineSettings.background);
   const ai = engineSettings.ai || {};
   return {
     ...engineSettings,
     ai: {
       ...ai,
-      model: background.codexModel || ai.model,
-      reasoningEffort: background.reasoningEffort || ai.reasoningEffort
+      model: selected.codexModel || ai.model,
+      reasoningEffort: selected.reasoningEffort || ai.reasoningEffort
     },
-    claudeModel: background.claudeModel || engineSettings.claudeModel,
-    claudeReasoningEffort: background.reasoningEffort || engineSettings.claudeReasoningEffort
+    claudeModel: selected.claudeModel || engineSettings.claudeModel,
+    claudeReasoningEffort: selected.reasoningEffort || engineSettings.claudeReasoningEffort
   };
 }

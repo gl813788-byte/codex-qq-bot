@@ -66,6 +66,11 @@ export function createQqReplySteeringCoordinator({
       || (typeof generation.steer !== "function" && typeof generation.restart !== "function")) {
       return report({ ok: false, scopeId, reason: "no_controllable_generation", consumedCount: 0 });
     }
+    // The running CLI cannot change models. Leave follow-ups in the buffer
+    // for send-boundary fusion, which starts a main-model turn for the batch.
+    if (generation.modelTier === "casual") {
+      return { ok: false, scopeId, reason: "handed_off", consumedCount: 0 };
+    }
     const entries = [...(getPendingEntries?.(scopeId) || [])];
     if (entries.length === 0) {
       return report({ ok: false, scopeId, reason: "no_pending_entries", consumedCount: 0 });

@@ -204,6 +204,20 @@ The Hub classifies each Codex task and scales its base deadline by the current r
 
 With Claude Code, `ai.model`, the reasoning summary, the Codex personality and the service tier have no effect, and quota information only applies to Codex. The task deadlines above still apply, but every turn starts a new `claude -p` process and its cold start counts against the deadline. Claude children inherit only the variables they need to run plus `CODEX_REMOTE_CONTACT_*` markers (except names containing KEY, TOKEN, SECRET, PASSWORD or COOKIE); other Hub secrets are not passed on. They also run with `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1`: task workspaces sit inside the Hub's checkout, and without it every QQ turn carried the operator's git status (branch, recent commits, git user name).
 
+### Small talk routing
+
+Enable **Settings → Main model → Small talk routing** on the dashboard. The active engine's main model handles complex questions. Choose a separate model and reasoning effort for small talk below it. Claude accepts aliases and custom model names. Codex uses the account catalog. Each blank field follows the main settings. Saving applies to the next turn. Switching routing off keeps the saved choices.
+
+The Hub stores `ai.routing` in `data/settings.json`. Routing defaults to off with both models empty and effort set to `medium`. With `opus` as the main Claude model, this partial update to `POST /api/settings/ai` selects `sonnet` for small talk.
+
+```json
+{"routing":{"enabled":true,"claudeModel":"sonnet","codexModel":"","reasoningEffort":"medium"}}
+```
+
+When enabled, the configured interest model makes an extra classification for text replies. It sees the current text, a quote excerpt and excerpts from the same sender’s last exchange in this conversation. An external API provider receives those excerpts when configured. This decision is separate from proactive interest. The wait is capped at 30 seconds for a subscription and 15 seconds for HTTP. Only explicit small talk decisions select the lighter tier. Media, links, batches, timeouts and errors use the main model. Follow-ups during a casual turn wait for fusion on the main model. See `interest.reply_route` for the decision and `agent.turn` for the actual `modelTier`, `model` and `reasoningEffort`. Background settings are independent.
+
+Bot replies, background activities, subscription judgments and drawing use a single project directory, `runtime/QQ-Bot`. Sessions have independent IDs. Temporary sessions remain ephemeral, persistent sessions resume per group or private chat, and sub-agents resume per job. Inputs and outputs stay in separate task workspaces. Previous project records are preserved.
+
 ### Background-task model
 
 The Hub's own model tasks that nobody waits for — self-persona and scope summaries, style reviews, the daily routine plan, avatar descriptions and the Bot's own routine activities — run on a separate tier. Each empty field follows the reply settings of the active engine. User-requested work (replies, `/总结`, file tasks, sub-agent jobs someone asked for) and the main model's knowledge-deletion review keep the reply settings. The dashboard's main-model card edits the tier under "Background tasks" (`ai.background` in `data/settings.json`); these variables only supply the defaults.
@@ -290,7 +304,7 @@ Self-persona thresholds use `CODEX_REMOTE_CONTACT_QQ_SELF_PERSONA_*`; account st
 | `CODEX_REMOTE_CONTACT_MEDIA_ASR_THREADS` | `2` | Speech-recognition threads, range 1–4 |
 | `CODEX_REMOTE_CONTACT_MEDIA_JOB_TIMEOUT_MS` | `300000` | Timeout of one media child process (download/transcribe/storyboard), range 30000–1800000 |
 | `CODEX_REMOTE_CONTACT_MEDIA_COOKIES_FILE` | empty | Optional yt-dlp cookies.txt (signed-in Bilibili gives higher resolutions); never logged |
-| `CODEX_REMOTE_CONTACT_MEDIA_VOICE_AUTO` | `1` | Transcribe voice messages that trigger the Bot before routing; `0` disables (voice is ignored again) |
+| `CODEX_REMOTE_CONTACT_MEDIA_VOICE_AUTO` | `1` | Enable automatic voice handling. Eligible models can listen directly. Other messages use transcription. Set to 0 to disable |
 | `CODEX_REMOTE_CONTACT_MEDIA_VOICE_AUTO_MAX_SECONDS` | `90` | Longest clip transcribed automatically, range 5–600 |
 | `CODEX_REMOTE_CONTACT_MEDIA_MIN_AVAILABLE_MB` | `1200` | Minimum available physical memory (MB) before a media job starts; `0` disables the check |
 | `CODEX_REMOTE_CONTACT_MEDIA_AUTO_UPDATE` | `compatible` | Media component releases: `compatible` installs same-major (same 0.x minor) releases and newly added components automatically, `all` also major versions, `check` only reports, `off` disables checking |

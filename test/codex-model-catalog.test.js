@@ -7,6 +7,7 @@ test("normalizes visible Codex models and their reasoning efforts", () => {
     {
       id: "gpt-current",
       model: "gpt-current",
+      inputModalities: ["text", "image", "audio"],
       displayName: "GPT Current",
       description: "Current model",
       hidden: false,
@@ -29,6 +30,7 @@ test("normalizes visible Codex models and their reasoning efforts", () => {
     description: "Current model",
     isDefault: true,
     defaultReasoningEffort: "medium",
+    inputModalities: ["text", "image", "audio"],
     supportedReasoningEfforts: ["low", "medium"],
     defaultServiceTier: null,
     serviceTiers: [{ id: "fast", name: "Fast", description: "Higher speed" }]

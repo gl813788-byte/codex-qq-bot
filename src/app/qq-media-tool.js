@@ -104,6 +104,10 @@ export async function executeQqMediaAnalyzeTool(args = {}, deps = {}) {
   if (!requested.ok) return requested;
   const source = resolveAnalyzeSource(args, { candidates, state, deps });
   if (!source.ok) return source;
+  if (!requested.modes.length && deps.nativeVoiceFile && source.value.mediaKind === "voice"
+    && source.value.file === deps.nativeVoiceFile) {
+    return { ok: true, reply: "这条语音已附在本轮原生音频输入里，直接听即可。需要单独转写时指定 using=speech。" };
+  }
   const infoOnly = requested.modes.length > 0 && requested.modes.every((mode) => mode === "info");
   if (infoOnly && state.parses >= MAX_PARSES_PER_TURN) return { ok: false, error: `本轮已经解析了 ${MAX_PARSES_PER_TURN} 次，先根据已有结果回应。` };
   if (!infoOnly && state.analyses >= MAX_ANALYSES_PER_TURN) return { ok: false, error: `本轮已经看/听了 ${MAX_ANALYSES_PER_TURN} 次，先根据已经看到听到的回应。` };
