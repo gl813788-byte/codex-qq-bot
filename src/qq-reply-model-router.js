@@ -1,4 +1,4 @@
-// Only the configured interest model can approve a lighter reply. Keep
+// Only the configured interest model can automatically select a lighter reply. Keep
 // routing separate from proactive interest (whether to speak at all).
 const systemPrompt = [
   "判断当前 QQ 消息需要哪一档回复能力。只判断复杂度，不判断是否值得回复，不生成回答。",
@@ -21,9 +21,10 @@ function validDecision(value) {
 }
 
 export async function routeQqReply({
-  enabled, event, text, intent, workloadMessageCount, imagePaths, exchanges = [],
+  enabled, manualRoute, event, text, intent, workloadMessageCount, imagePaths, exchanges = [],
   interest, timeoutMs, runTask, signal
 }) {
+  if (manualRoute) return { manualRoute, outcome: "manual" };
   if (!enabled) return { casual: false, outcome: "disabled" };
   // The classifier sees text only. Never send attachments, internal tasks,
   // assembled prompts or unrelated speakers' history to the provider.

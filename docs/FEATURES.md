@@ -20,6 +20,14 @@ The rest of this page describes Codex. With Claude Code the reply chain, QQ tool
 
 With [small talk routing](CONFIGURATION.md#small-talk-routing) enabled, the interest model classifies text replies. Small talk uses the chosen lighter model. Other requests use the main model. All tasks share a single `QQ-Bot` project with separate sessions.
 
+**Choose a model for one message.** Send `/路由` or `/route` in a private chat or an allowed group to list models. Owners and Bot administrators have access by default. Use `/允许指令 route QQ_ID` to grant access to one person. No group mention is required.
+
+- `/route main Explain this code` and `/route casual Tell me a joke` use the configured model and effort for that tier.
+- `/route 2 Rewrite this paragraph` selects the second Codex model in the list. A model ID also works. Claude Code accepts an alias or full model ID.
+- Quote a message and send `/route main` to answer the quote. You can append instructions after the selector.
+
+Manual requests skip small talk classification even when automatic routing is enabled. Each queues separately from other follow-ups. The current conversation and sender permissions still apply. The `/模型` setting stays unchanged.
+
 When the Codex catalog lists audio input, an eligible single WAV voice message addressed to the Bot can skip local transcription. Group messages that need text upfront, commands and unsupported formats still use transcription.
 
 Codex prefers the official Video Understanding app for one QQ video addressed directly to the Bot. For other shared videos or a closer look at a segment, `qq_media.analyze` selects the source and time range. The app may upload the selected MP4 or WebM to OpenAI and consumes the current Codex account’s allowance. No separate video API is configured. Models with audio input can also hear the soundtrack.

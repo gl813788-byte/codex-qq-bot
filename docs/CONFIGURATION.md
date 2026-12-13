@@ -216,6 +216,8 @@ The Hub stores `ai.routing` in `data/settings.json`. Routing defaults to off wit
 
 When enabled, the configured interest model makes an extra classification for text replies. It sees the current text, a quote excerpt and excerpts from the same sender’s last exchange in this conversation. An external API provider receives those excerpts when configured. This decision is separate from proactive interest. The wait is capped at 30 seconds for a subscription and 15 seconds for HTTP. Only explicit small talk decisions select the lighter tier. Media, links, batches, timeouts and errors use the main model. Follow-ups during a casual turn wait for fusion on the main model. See `interest.reply_route` for the decision and `agent.turn` for the actual `modelTier`, `model` and `reasoningEffort`. Background settings are independent.
 
+[Per-message routing](FEATURES.md#codex-agent-reply-path) has its own `route` command permission. Even with `ai.routing.enabled` set to `false`, `/route casual` uses the saved small talk settings. Choosing by name or number uses the main reasoning effort when supported, otherwise the selected Codex model's default. The turn log shows `modelTier` as `manual`.
+
 Bot replies, background activities, subscription judgments and drawing use a single project directory, `runtime/QQ-Bot`. Sessions have independent IDs. Temporary sessions remain ephemeral, persistent sessions resume per group or private chat, and sub-agents resume per job. Inputs and outputs stay in separate task workspaces. Previous project records are preserved.
 
 ### Background-task model

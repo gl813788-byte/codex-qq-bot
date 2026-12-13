@@ -136,6 +136,19 @@ const commands = [
     configurable: true
   },
   {
+    key: "route",
+    category: "intelligence",
+    menuLine: "/路由",
+    description: "只为这条消息指定回复模型",
+    usage: [
+      ["/路由", "查看主模型、闲聊模型和可选模型"],
+      ["/路由 模型名|序号|主|闲聊 消息", "也可以引用一条消息后只写 /路由 模型名"]
+    ],
+    aliases: ["路由", "route"],
+    defaultPublic: false,
+    configurable: true
+  },
+  {
     key: "reasoning",
     category: "intelligence",
     menuLine: "/思考强度",
@@ -312,4 +325,11 @@ export const defaultQqPublicCommands = Object.fromEntries(
 
 export function getQqCommand(key) {
   return qqCommandCatalog.find((command) => command.key === key) || null;
+}
+
+export function isQqCommandAllowed(key, event, permissions) {
+  if (event?.isOwner || event?.isBotAdmin) return true;
+  if (permissions.publicCommands[key] === true) return true;
+  const senderId = event?.senderId == null ? "" : String(event.senderId);
+  return Boolean(senderId && permissions.userCommands[key]?.includes(senderId));
 }

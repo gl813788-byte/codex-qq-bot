@@ -1,5 +1,14 @@
 export const QQ_FOLLOW_UP_WINDOW_MS = 5_000;
 
+// Manual requests run alone, in arrival order. Neither live steering nor
+// send-time replacement may cross a manual request in the queue.
+export function selectQqPendingBatch(entries, { fusion = false, manualActive = false } = {}) {
+  if (fusion && manualActive) return [];
+  const boundary = entries.findIndex((entry) => entry.routeAction);
+  if (boundary < 0) return entries;
+  return entries.slice(0, boundary === 0 && !fusion ? 1 : boundary);
+}
+
 export async function fuseCompletedQqReplyFollowUps({
   scopeId,
   initialReply = "",
