@@ -206,6 +206,20 @@ Hub 会先识别 Codex 任务类型，再把上表的任务基础时限按当前
 
 用 Claude Code 时，`ai.model`、推理摘要、Codex 人格和服务档位不生效，额度信息也只对 Codex 有效。任务时限表同样适用，但每轮都会新起一个 `claude -p` 进程，冷启动时间计入时限。Claude 子进程只继承运行必需的变量和 `CODEX_REMOTE_CONTACT_*` 标记（名称里带 KEY、TOKEN、SECRET、PASSWORD、COOKIE 的除外），Hub 的其他密钥不会传进去。子进程还固定带 `CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1`：任务工作区位于 Hub 的源码目录里，不加它时每轮 QQ 对话都会带上运营者的 git 状态（分支、最近提交、git 用户名）。
 
+### 闲聊路由
+
+在仪表盘的「设置 → 主模型 → 闲聊路由」启用。上方当前引擎的主模型处理复杂问题，下方可单独选闲聊模型和思考强度。Claude 支持别名和自定义模型名，Codex 从账号模型列表选择。每个留空字段跟随主模型。保存后下一轮生效，关闭开关会保留已选的模型。
+
+设置保存在 `data/settings.json` 的 `ai.routing`。默认关闭，两个模型名为空，思考强度为 `medium`。例如，当前 Claude 主模型为 `opus` 时，可向 `POST /api/settings/ai` 提交以下部分更新，让闲聊使用 `sonnet`。
+
+```json
+{"routing":{"enabled":true,"claudeModel":"sonnet","codexModel":"","reasoningEffort":"medium"}}
+```
+
+开启后，Hub 使用当前兴趣模型单独判断文字消息的复杂度。它会收到当前正文、引用片段以及同一会话内同一发送者最近一轮对话的节选。选用外部 API 时，这些文字会发送到该服务。此判断独立于是否主动接话，每次多一次模型判断。订阅模型最多等待 30 秒，HTTP 最多等待 15 秒。只有明确判为闲聊才用轻量模型。含媒体、链接、合并消息、判断超时和失败都使用主模型。闲聊期间到达的追问留给主模型合并处理。日志 `interest.reply_route` 记录判断结果，`agent.turn` 记录实际的 `modelTier`、`model` 和 `reasoningEffort`。后台模型设置独立。
+
+所有 Bot 启动的模型任务使用同一项目目录 `runtime/QQ-Bot`，包括回复、后台活动、订阅兴趣判定和代画。每个会话使用独立 ID。临时会话不保留历史，长期会话按群或私聊恢复，子代理按自己的任务恢复。输入和输出仍在独立工作区。旧项目记录保留。
+
 ### 后台任务模型
 
 Hub 自己发起、没人在等的模型任务——自我人设与群聊总结、风格复盘、每日作息规划、头像描述和 Bot 自己的作息活动——走单独的一档。每个留空的字段都跟随当前引擎的回复设置。用户发起的工作（回复、`/总结`、文件任务、别人交代的子代理任务）和主模型的知识删除复核仍用回复设置。仪表盘“主模型”卡片的“后台任务”一组可以修改（保存在 `data/settings.json` 的 `ai.background`）；下面的变量只是默认值。
@@ -292,7 +306,7 @@ Hub 和 OneBot 两端 token 应一致。未配置 token 时，Webhook 仅信任 
 | `CODEX_REMOTE_CONTACT_MEDIA_ASR_THREADS` | `2` | 语音识别线程数，范围 1–4 |
 | `CODEX_REMOTE_CONTACT_MEDIA_JOB_TIMEOUT_MS` | `300000` | 单个媒体子进程（下载/转写/分镜）的超时，范围 30000–1800000 |
 | `CODEX_REMOTE_CONTACT_MEDIA_COOKIES_FILE` | 空 | 可选的 yt-dlp cookies.txt（登录后 B站可取更高清晰度）；不会写入日志 |
-| `CODEX_REMOTE_CONTACT_MEDIA_VOICE_AUTO` | `1` | 触发 Bot 的语音消息在路由前自动转写；`0` 关闭（语音消息恢复为忽略） |
+| `CODEX_REMOTE_CONTACT_MEDIA_VOICE_AUTO` | `1` | 开启自动语音处理，支持音频输入的模型可直接听，其他情况先转写。设为 0 关闭 |
 | `CODEX_REMOTE_CONTACT_MEDIA_VOICE_AUTO_MAX_SECONDS` | `90` | 自动转写的单段最长秒数，范围 5–600 |
 | `CODEX_REMOTE_CONTACT_MEDIA_MIN_AVAILABLE_MB` | `1200` | 媒体任务启动前要求的最少可用物理内存（MB）；`0` 关闭检查 |
 | `CODEX_REMOTE_CONTACT_MEDIA_AUTO_UPDATE` | `compatible` | 媒体组件新版本：`compatible` 自动安装同一大版本（0.x 为同一小版本）的新版本和新增组件，`all` 连大版本也装，`check` 只检查，`off` 关闭检查 |

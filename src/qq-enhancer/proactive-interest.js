@@ -711,7 +711,7 @@ export async function runQqInterestModelStructuredTask(options = {}) {
         method: "POST",
         headers: request.headers,
         body: JSON.stringify(request.body),
-        signal: controller.signal
+        signal: options.signal ? AbortSignal.any([controller.signal, options.signal]) : controller.signal
       });
       if (!response.ok) {
         const errorBody = parseJsonObject(await response.text());
@@ -910,6 +910,7 @@ async function runQqInterestAgentStructuredTask(options = {}) {
       userText: JSON.stringify(options.payload ?? {}),
       images: [],
       outputSchema: strictSchema,
+      signal: options.signal,
       timeoutMs: agent.timeoutMs
     });
     if (!result?.ok) {

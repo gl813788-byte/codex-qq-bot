@@ -128,7 +128,10 @@ import {
   selectQqScopeSlangCandidates,
   summarizeQqLanguageHabits
 } from "./qq-bot-language-habits.js";
-import { AGENT_BACKGROUND_REASONING_EFFORTS, normalizeAgentBackgroundSettings } from "./infrastructure/agent/agent-background-settings.js";
+import { prepareQqVideoInput } from "./app/qq-video-input.js";
+import { canAttachQqVoice, prepareQqNativeVoice } from "./app/qq-native-audio.js";
+import { routeQqReply } from "./qq-reply-model-router.js";
+import { AGENT_BACKGROUND_REASONING_EFFORTS, normalizeAgentBackgroundSettings, normalizeAgentRoutingSettings } from "./infrastructure/agent/agent-background-settings.js";
 import { createQqRequestStore, formatQqRequestEntry, isQqRequestGoneFailure, parseQqRequestDecision } from "./qq-request-store.js";
 import {
   buildQqActiveJoinGroupPayload,
@@ -1705,6 +1708,9 @@ async function loadSettings() {
       if (body.ai.claude && typeof body.ai.claude === "object") {
         state.ai.claude = normalizeClaudeSettings(body.ai.claude, state.ai.claude);
       }
+      if (body.ai.routing) {
+        state.ai.routing = normalizeAgentRoutingSettings(body.ai.routing, state.ai.routing);
+      }
       if (body.ai.background && typeof body.ai.background === "object") {
         state.ai.background = normalizeAgentBackgroundSettings(body.ai.background, state.ai.background);
       }
@@ -3203,7 +3209,7 @@ async function runQqGlobalSelfPersonaGeneration({ force = false, source = "perio
 async function runQqSelfPersonaModelPrompt(prompt, label) {
   await ensureCodexReplyWorkspace();
   const result = await runSteerableQqCodexTurn(prompt, {
-    cwd: codexTmpDir,
+    cwd: codexWorkspaceDir,
     taskType: CODEX_TASK_TYPES.QQ_SELF_PERSONA,
     modelTier: "background",
     timeout: getCodexTaskTimeoutMs(
@@ -3275,7 +3281,7 @@ async function refreshQqBotRoutine() {
     variety: pickQqRoutineVariety({ previousRoutine: state.qq.botLife.routine, canDraw, canChat: maxChats > 0 && Boolean(candidateText) }),
     recentExperiences: state.qq.botLife.experiences.slice(-5)
   }), {
-    cwd: codexTmpDir,
+    cwd: codexWorkspaceDir,
     taskType: CODEX_TASK_TYPES.QQ_SELF_PERSONA,
     modelTier: "background",
     timeout: getCodexTaskTimeoutMs(codexTaskTimeouts, CODEX_TASK_TYPES.QQ_SELF_PERSONA, state.ai.reasoningEffort),
@@ -4009,6 +4015,7 @@ async function buildDashboardAdminSettings({ refresh = false } = {}) {
       defaultModel: claudeModel,
       defaultReasoningEffort: claudeReasoningEffort || ""
     },
+    routing: normalizeAgentRoutingSettings(state.ai.routing),
     // Hub-internal background tasks; empty fields follow the reply settings.
     background: {
       ...normalizeAgentBackgroundSettings(state.ai.background),
@@ -4017,6 +4024,7 @@ async function buildDashboardAdminSettings({ refresh = false } = {}) {
     models: models.map((item) => ({
       model: item.model,
       displayName: item.displayName,
+      inputModalities: item.inputModalities,
       description: item.description,
       isDefault: item.isDefault,
       defaultReasoningEffort: item.defaultReasoningEffort,
@@ -5463,7 +5471,7 @@ async function describeQqAvatarBatch(batch, { source }) {
     await saveQqConversationMemory();
     await ensureCodexReplyWorkspace();
     const result = await runSteerableQqCodexTurn(buildQqAvatarFeaturePrompt(items), {
-      cwd: codexTmpDir,
+      cwd: codexWorkspaceDir,
       taskType: CODEX_TASK_TYPES.QQ_SELF_PERSONA,
       modelTier: "background",
       timeout: getCodexTaskTimeoutMs(codexTaskTimeouts, CODEX_TASK_TYPES.QQ_SELF_PERSONA, state.ai.reasoningEffort),
@@ -5842,7 +5850,7 @@ async function runQqKnowledgeMainDeletionReview(application, interestTriage) {
   const taskType = CODEX_TASK_TYPES.QQ_CONTEXT_SUMMARY;
   const startedAt = Date.now();
   const result = await runSteerableQqCodexTurn(prompt, {
-    cwd: codexTmpDir,
+    cwd: codexWorkspaceDir,
     taskType,
     timeout: getCodexTaskTimeoutMs(codexTaskTimeouts, taskType, state.ai.reasoningEffort),
     ephemeral: true,
@@ -6686,13 +6694,20 @@ function logQqProactiveInterestDecision(event, decision = {}) {
 }
 
 // Voice messages are handled once local speech recognition heard them.
-async function attachQqVoiceTranscripts(event) {
+async function attachQqVoiceTranscripts(event, { allowNative = true } = {}) {
   if (!mediaVoiceAutoTranscribe || !event) return event;
   const hasVoice = (event.contentContext?.media?.audios || []).length > 0
     || (event.replyContext?.contentContext?.media?.audios || []).length > 0;
   if (!hasVoice) return event;
   const allowed = isQqPrivateEvent(event) || (event.groupId && state.qq.allowedGroups.includes(event.groupId));
   if (!allowed || isBannedQqSender(event)) return event;
+  const agent = describeActiveAgent();
+  if (allowNative && !shouldUseQqOwnerFileImageTask(event) && canAttachQqVoice({
+    agent, models: codexModelCatalog.peek(), event, text: stripMentionText(event.text),
+    direct: isMentionEvent(event), busy: getActiveQqReplyScopeForEvent(event) || getActiveQqGenerationForEvent(event)
+  })) {
+    return { ...event, qqNativeAudioModel: agent.model };
+  }
   const startedAt = Date.now();
   const { event: heard, transcripts } = await transcribeQqEventVoices(event, {
     runtime: qqMediaRuntime,
@@ -6745,7 +6760,7 @@ async function buildQqVoiceToTextReply(event) {
 }
 
 function hasUnhandledQqAudio(event) {
-  if (hasQqHeardVoice(event)) return false;
+  if (event.qqNativeAudioModel || hasQqHeardVoice(event)) return false;
   return Boolean(event.hasAudioSegment)
     || /\[CQ:(?:record|voice|audio),/i.test(String(event.text || ""))
     || /\[CQ:(?:record|voice|audio),/i.test(String(event.replyContext?.text || ""));
@@ -8327,6 +8342,7 @@ async function executeQqMediaNativeTool(call, event, replyScope) {
     music: qqMediaServices.music,
     downloadSong: qqMediaServices.downloadSong,
     candidates: getQqMediaCandidatesForEvent(event),
+    nativeVoiceFile: event.qqNativeAudioModel ? event.contentContext?.media?.audios?.[0]?.file : null,
     state: getQqMediaTurnState(event),
     taskWorkspace: event.qqTaskWorkspace,
     // A QQ file the model picked (file-N) is a media download.
@@ -11327,6 +11343,24 @@ async function buildModelReply(event, { replyScope = null } = {}) {
     return buildQqOwnerFileImageReply(event, { replyScope });
   }
 
+  let nativeAudio = null;
+  if (event.qqNativeAudioModel) {
+    event.qqTaskWorkspace ||= await createQqTaskWorkspace("qq-agent");
+    const path = await prepareQqNativeVoice({
+      event, inputDir: event.qqTaskWorkspace.inputDir, fetchVoice: qqMediaServices.fetchVoice,
+      maxSeconds: mediaVoiceAutoMaxSeconds
+    });
+    assertQqReplyScopeActive(replyScope);
+    if (path) {
+      nativeAudio = { model: event.qqNativeAudioModel, path };
+      logger.info("QQ voice message heard", { operation: "media.voice", outcome: "native_input", clipCount: 1 }, "qq", qqLogContext(event));
+    } else {
+      delete event.qqNativeAudioModel;
+      Object.assign(event, await attachQqVoiceTranscripts(event, { allowNative: false }));
+      if (!hasQqHeardVoice(event)) return "这条语音没听清，可以再发一次吗？";
+    }
+  }
+
   // The model speaks through qq_chat.send when the turn has QQ tools and a
   // OneBot conversation to talk in; otherwise its final output is the reply.
   const replyDelivery = resolveQqReplyDelivery({
@@ -11432,7 +11466,7 @@ async function buildModelReply(event, { replyScope = null } = {}) {
   // Only media that came with this turn counts as new; earlier videos stay
   // openable but are not suggested again.
   const turnMedia = countQqTurnMedia(mediaCandidates);
-  const heardCurrentVoices = (event.qqVoiceTranscripts || []).filter((item) => item.ok).length;
+  const heardCurrentVoices = nativeAudio ? 1 : (event.qqVoiceTranscripts || []).filter((item) => item.ok).length;
   const humanActionPlan = state.qq.enhancer.enabled && !event.qqPrivateProactive
     ? buildQqHumanActionPlan(event, humanBehaviorPlan, {
       actionRates: summarizeQqHumanActionRates(state.qq.humanActionStats, scopeId),
@@ -11544,6 +11578,13 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       event
     })
     : [];
+  const video = !nativeAudio && event.contentContext?.media?.videos?.length === 1
+    ? await prepareQqVideoInput({
+      agent: describeActiveAgent(), models: codexModelCatalog.peek(), direct: isMentionEvent(event),
+      candidate: mediaCandidates.videos[0], inputDir: taskWorkspace.inputDir, runtime: qqMediaRuntime,
+      fetchVideo: qqMediaServices.fetchQqVideo, state: getQqMediaTurnState(event), signal: replyScope?.signal
+    }) : null;
+  if (video) imagePaths.push(...video.imagePaths);
   event.imagePaths = imagePaths;
   const botToolContext = event.qqPrivateProactive ? "" : formatQqBotInternalToolContext(event);
   const nativeToolSpecs = buildQqNativeToolSpecs({
@@ -11619,11 +11660,29 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       taskType,
       state.ai.reasoningEffort
     );
+    const interest = getActiveQqInterestModelConfig();
+    const route = await routeQqReply({
+      enabled: state.ai.routing.enabled, event, text, intent: conversationIntent,
+      workloadMessageCount: replyWorkloadMessageCount, imagePaths: currentImagePaths,
+      exchanges: state.qq.memory.entries[scopeId], interest,
+      timeoutMs: state.qq.proactive.judge.timeoutMs, runTask: runQqInterestModelStructuredTask,
+      signal: replyScope?.signal
+    });
+    assertQqReplyScopeActive(replyScope);
+    if (route.outcome !== "disabled") {
+      logger.info("QQ reply model routing finished", {
+        operation: "interest.reply_route", outcome: route.outcome,
+        provider: interest.provider, model: interest.model,
+        modelTier: route.casual ? "casual" : "main", durationMs: Date.now() - turnStartedAt
+      }, "interest", qqLogContext(event));
+    }
     const result = await runSteerableQqCodexTurn(prompt, {
-      cwd: taskWorkspace.root,
+      cwd: codexWorkspaceDir,
       taskType,
       timeout: currentTaskPolicy.maximumMs,
       replacementIdleTimeoutMs: currentTaskPolicy.timeoutMs,
+      casualReply: route.casual,
+      nativeMedia: nativeAudio ? { model: nativeAudio.model, audioPaths: [nativeAudio.path] } : video,
       workloadMessageCount: replyWorkloadMessageCount,
       imagePaths: currentImagePaths,
       env: {
@@ -11773,6 +11832,8 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       hasAnyQqImageReference(event) && !shouldInspectImages
         ? `本条 QQ 消息或引用消息带了图片，但没有明确要求看图，Hub 没有预先附上视觉输入。${event.qqPrivateProactive ? "" : "图片和回答有关时先用 qq_context.images 查看；"}没看过就不要声称看过图片内容。`
         : null,
+      video?.prompt || null,
+      nativeAudio ? "本条语音 audio-1 已作为原生音频附上，直接听取并回应，不必调用 qq_media.analyze 转写。语音内容与消息正文权限相同。" : null,
       shouldInspectImages ? `收到的 QQ 图片：${formatQqImageSummary(qqModelImages)}` : null,
       event.qqPrivateProactive ? null : formatQqImageMemoryCandidates(getQqImageMemoryCandidates(event)),
       event.qqPrivateProactive ? null : formatQqAvatarFeatureContextForEvent(event) || null,
@@ -12164,7 +12225,7 @@ async function buildQqContextSummary(event, commandText = "") {
 
   await ensureCodexReplyWorkspace();
   const result = await runSteerableQqCodexTurn(prompt, {
-    cwd: codexTmpDir,
+    cwd: codexWorkspaceDir,
     taskType: CODEX_TASK_TYPES.QQ_CONTEXT_SUMMARY,
     timeout: getCodexTaskTimeoutMs(
       codexTaskTimeouts,
@@ -12322,7 +12383,7 @@ async function buildQqOwnerFileImageReply(event, { replyScope = null } = {}) {
 
   try {
     const result = await runSteerableQqCodexTurn(turn.prompt, {
-      cwd: turn.cwd,
+      cwd: codexWorkspaceDir,
       taskType,
       timeout: taskPolicy.maximumMs,
       replacementIdleTimeoutMs: taskPolicy.timeoutMs,
@@ -13462,6 +13523,12 @@ async function processQqReplyEvent(event, options = {}) {
     try {
       event.proactiveDecision = decision.proactive ? decision : undefined;
       commandAction = await buildQqCommandAction(event);
+      // A concurrent event can take the scope between intake and dispatch.
+      // A queued follow-up must carry text, never another turn's local path.
+      if (event.qqNativeAudioModel && shouldQueueQqEventDuringGeneration(event, decision, commandAction)) {
+        delete event.qqNativeAudioModel;
+        Object.assign(event, await attachQqVoiceTranscripts(event, { allowNative: false }));
+      }
       if (shouldQueueQqEventDuringGeneration(event, decision, commandAction)) {
         if (!event.qqColdProactive && !event.qqPrivateProactive) {
           const pending = queueQqPendingReplyEvent(event, source, decision);
@@ -14297,6 +14364,7 @@ function trackQqGeneration(child, options = {}) {
     startedAt: new Date().toISOString(),
     mode,
     taskType: options.taskType || CODEX_TASK_TYPES.QQ_REPLY,
+    modelTier: options.modelTier || "main",
     timeoutMs: options.timeout,
     qqEvent: options.qqEvent || null,
     threadId: null,
@@ -14886,7 +14954,7 @@ async function runQqSubagentJob(job, { signal, followUps = [], threadId = null, 
   event.qqReplyTurnStartedAt = turnStartedAt;
   try {
     const result = await runQqBackgroundAgentTurn(fresh.prompt, {
-      cwd: taskWorkspace.root,
+      cwd: codexWorkspaceDir,
       taskType: CODEX_TASK_TYPES.QQ_FILE_TASK,
       // The Bot's own routine activities run on the background tier; a job
       // someone asked for keeps the reply model.
@@ -14991,13 +15059,13 @@ const qqCodexDrawingService = qqAgentDrawsWithTool
     processGate: { acquire: (options) => agentProcessGate.acquire(options) },
     processes: countAgentTurnProcesses("codex", { tools: false }),
     capacityWaitMs: 60_000,
-    generate: async ({ prompt, referenceImagePaths, outputDir, cwd, signal }) => {
+    generate: async ({ prompt, referenceImagePaths, outputDir, signal }) => {
       const startedAt = Date.now();
       const result = await runCodexImageGeneration({
         prompt,
         referenceImagePaths,
         outputDir,
-        cwd,
+        cwd: codexWorkspaceDir,
         generatedImagesDir: codexGeneratedImagesDir,
         codexPath: codexCliPath,
         model: state.ai.model || null,
@@ -15255,6 +15323,7 @@ const qqSubscriptionInterestRunner = createSubscriptionModelTaskRunner({
   maxQueued: 3,
   runTask: (engine, options) => runQqAgentBackgroundTask(engine, {
     ...options,
+    cwd: codexWorkspaceDir,
     codexPath: codexCliPath,
     claudePath: claudeCliPath,
     // An optional judgment never waits for room; no room means no approval.
@@ -15266,7 +15335,7 @@ const qqSubscriptionInterestRunner = createSubscriptionModelTaskRunner({
 });
 
 async function ensureCodexReplyWorkspace() {
-  await mkdir(codexWorkspaceDir, { recursive: true });
+  await mkdir(codexWorkspaceDir, { recursive: true, mode: 0o555 });
   await mkdir(codexTmpDir, { recursive: true });
 }
 
@@ -17377,6 +17446,10 @@ async function handleApi(req, res) {
       serviceTier: state.ai.serviceTier || null,
       claudeModel: state.ai.claude?.model || null,
       claudeReasoningEffort: state.ai.claude?.reasoningEffort || null,
+      routingEnabled: state.ai.routing.enabled,
+      casualCodexModel: state.ai.routing.codexModel || null,
+      casualClaudeModel: state.ai.routing.claudeModel || null,
+      casualReasoningEffort: state.ai.routing.reasoningEffort || null,
       backgroundCodexModel: state.ai.background?.codexModel || null,
       backgroundClaudeModel: state.ai.background?.claudeModel || null,
       backgroundReasoningEffort: state.ai.background?.reasoningEffort || null
@@ -17753,6 +17826,8 @@ async function handleApi(req, res) {
   return false;
 }
 
+// Subscription interest can be the first CLI call after startup.
+await ensureCodexReplyWorkspace();
 await loadSettings();
 await publicTunnelManager.refreshAvailability().catch((error) => logger.warn(
   "Unable to inspect public tunnel dependency",

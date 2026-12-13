@@ -99,7 +99,7 @@ test("turn startup failures preserve the actual error and record model settings"
   assert.equal(errors[1].workloadMessageCount, 4);
 });
 
-test("background-tier turns run on the background model and effort and say so", async () => {
+test("each engine reads live routing and keeps casual, main and background turns independent", async () => {
   const errors = [];
   const noop = () => null;
   const state = { ai: { model: "gpt-big", reasoningEffort: "high" }, maintenance: { codex: { quota: null }, agent: {} } };
@@ -114,13 +114,25 @@ test("background-tier turns run on the background model and effort and say so", 
       clearGeneration: noop, logContext: noop, logger: { error: (message, details) => errors.push(details) },
       resolveEngineSettings: () => settings
     });
-    await assert.rejects(runner("test", { cwd: "/tmp", timeout: 1000, modelTier: "background" }));
-    await assert.rejects(runner("test", { cwd: "/tmp", timeout: 1000 }));
+    const run = (options) => assert.rejects(runner("test", { cwd: "/tmp", timeout: 1000, ...options }), /ENOENT|spawn|start/i);
+    state.ai.routing = { enabled: true, codexModel: "gpt-chat", claudeModel: "haiku", reasoningEffort: "low" };
+    await run({ modelTier: "background" });
+    await run({ casualReply: true });
+    await run({ casualReply: false });
+    await run({});
+    state.ai.routing.enabled = false;
+    await run({ casualReply: true });
   }
   assert.deepEqual(errors.map((details) => [details.engine, details.model, details.reasoningEffort, details.modelTier ?? null]), [
     ["codex", "gpt-mini", "medium", "background"],
+    ["codex", "gpt-chat", "low", "casual"],
+    ["codex", "gpt-big", "high", "main"],
+    ["codex", "gpt-big", "high", null],
     ["codex", "gpt-big", "high", null],
     ["claude", "sonnet", "medium", "background"],
+    ["claude", "haiku", "low", "casual"],
+    ["claude", "opus", "high", "main"],
+    ["claude", "opus", "high", null],
     ["claude", "opus", "high", null]
   ]);
 });

@@ -143,6 +143,7 @@ test("the main-model card puts the active engine's group first and saves Claude 
   const nodes = Object.fromEntries([
     "aiSettingsHint", "aiClaudeBadge", "aiCodexBadge", "aiClaudeNote", "aiCodexNote", "aiClaudeModel", "aiClaudeModelCustom",
     "aiClaudeModelCustomField", "aiClaudeEffort", "aiModel", "aiEffort", "aiServiceTier", "aiSummary", "aiPersonality",
+    "aiRoutingEnabled", "aiRoutingClaudeModel", "aiRoutingCustomField", "aiRoutingCustom", "aiRoutingCodexModel", "aiRoutingEffort",
     "aiBackgroundClaudeModel", "aiBackgroundCodexModel", "aiBackgroundEffort"
   ].map((id) => [id, element(id)]));
   const claudeGroup = element("aiClaudeGroup");
@@ -180,7 +181,7 @@ test("the main-model card puts the active engine's group first and saves Claude 
     refreshMaintenance: async () => {}
   };
   vm.runInNewContext(
-    [pick("renderAiSettingsForm"), pick("renderClaudeSettingsFields"), pick("renderBackgroundSettingsFields"), pick("fillAiModelDependents"), pick("saveAiSettings"),
+    [pick("renderAiSettingsForm"), pick("renderClaudeSettingsFields"), pick("renderTierSettingsFields"), pick("fillAiModelDependents"), pick("saveAiSettings"),
       "this.render = renderAiSettingsForm; this.save = saveAiSettings;"].join("\n"),
     context,
     { timeout: 100 }
@@ -196,6 +197,7 @@ test("the main-model card puts the active engine's group first and saves Claude 
       efforts: ["low", "high"],
       defaultModel: "opus"
     },
+    routing: { enabled: true, claudeModel: "sonnet[1m]", codexModel: "gpt-mini", reasoningEffort: "low" },
     background: { codexModel: "", claudeModel: "claude-sonnet-4-5", reasoningEffort: "medium", efforts: ["low", "medium", "high", "xhigh"] },
     models: []
   };
@@ -228,12 +230,21 @@ test("the main-model card puts the active engine's group first and saves Claude 
   assert.match(nodes.aiBackgroundEffort.innerHTML, /跟随回复（high）/);
   assert.equal(nodes.aiBackgroundEffort.value, "medium");
 
+  assert.equal(nodes.aiRoutingEnabled.checked, true);
+  assert.equal(nodes.aiRoutingClaudeModel.value, "sonnet[1m]");
+  assert.match(nodes.aiRoutingClaudeModel.innerHTML, /value="__custom"/);
+  assert.match(nodes.aiRoutingCodexModel.innerHTML, /value="gpt-mini"/);
+  assert.equal(nodes.aiRoutingEffort.value, "low");
+  nodes.aiRoutingEnabled.checked = false;
+  nodes.aiRoutingClaudeModel.value = "__custom";
+  nodes.aiRoutingCustom.value = " claude-example ";
   nodes.aiClaudeModel.value = "haiku";
   nodes.aiClaudeEffort.value = "low";
   nodes.aiBackgroundClaudeModel.value = "haiku";
   nodes.aiBackgroundEffort.value = "";
   await context.save(null, { announce: false });
   assert.deepEqual(posted.at(-1).body.claude, { model: "haiku", reasoningEffort: "low" });
+  assert.deepEqual(posted.at(-1).body.routing, { enabled: false, claudeModel: "claude-example", codexModel: "gpt-mini", reasoningEffort: "low" });
   assert.deepEqual(posted.at(-1).body.background, { claudeModel: "haiku", codexModel: "", reasoningEffort: "" });
   assert.equal(posted.at(-1).body.model, "gpt-x");
   // "Custom" (the empty value) saves the typed name.

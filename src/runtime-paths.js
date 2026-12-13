@@ -13,7 +13,9 @@ export function createRuntimePaths({
     dataDir,
     codexHomeDir,
     codexGeneratedImagesDir: join(codexHomeDir, "generated_images"),
-    codexWorkspaceDir: join(projectDir, "workspaces", "codex-cli"),
+    // CLI project identity only. Inputs and outputs stay in sibling,
+    // per-request workspaces, never below the common working directory.
+    codexWorkspaceDir: join(projectDir, "runtime", "QQ-Bot"),
     codexTmpDir,
     logFilePath: env.CODEX_REMOTE_CONTACT_LOG_FILE || join(projectDir, "runtime", "logs", "hub.jsonl"),
     qqStickerDir: env.CODEX_REMOTE_CONTACT_QQ_STICKER_DIR || join(projectDir, "data", "qq-stickers"),

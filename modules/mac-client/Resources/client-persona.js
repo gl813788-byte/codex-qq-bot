@@ -83,6 +83,7 @@ const personaTranslations = {
     aiSettings: "主模型", aiSettingsHint: "QQ 回复使用的模型与推理参数，保存后下一轮生效。", refreshModels: "刷新模型列表", reasoningSummary: "推理摘要",
     codexPersonality: "Codex 人格", serviceTier: "服务档位", saveAiSettings: "保存模型设置", aiSettingsSaved: "模型设置已保存", defaultTier: "默认",
     aiClaudeGroup: "Claude Code", aiCodexGroup: "Codex", aiActiveEngine: "当前引擎", aiStandbyEngine: "未使用",
+    aiRoutingGroup: "闲聊路由", aiRoutingNote: "由已配置的兴趣模型判断文字消息。明确的闲聊用下方设置，复杂问题、附件和判断失败时用上方主模型。留空跟随主模型。",
     aiBackgroundGroup: "后台任务", aiBackgroundClaudeModel: "Claude 模型", aiBackgroundCodexModel: "Codex 模型",
     aiBackgroundNote: "人设与群聊总结、风格复盘、作息规划、头像描述和 Bot 自己的日常活动用这一档；留空跟随回复设置，换小模型或降低思考强度能明显省额度。",
     backgroundFollowModel: "跟随回复模型（{model}）", backgroundFollowEffort: "跟随回复（{effort}）",
@@ -185,6 +186,7 @@ const personaTranslations = {
     aiSettings: "Main model", aiSettingsHint: "Model and reasoning settings for QQ replies; applies from the next turn.", refreshModels: "Refresh models", reasoningSummary: "Reasoning summary",
     codexPersonality: "Codex personality", serviceTier: "Service tier", saveAiSettings: "Save model settings", aiSettingsSaved: "Model settings saved", defaultTier: "Default",
     aiClaudeGroup: "Claude Code", aiCodexGroup: "Codex", aiActiveEngine: "Active engine", aiStandbyEngine: "Not in use",
+    aiRoutingGroup: "Small talk routing", aiRoutingNote: "The configured interest model classifies text. Clear small talk uses these settings. Complex requests, attachments and failed classifications use the main model. Blank fields follow the main settings.",
     aiBackgroundGroup: "Background tasks", aiBackgroundClaudeModel: "Claude model", aiBackgroundCodexModel: "Codex model",
     aiBackgroundNote: "Persona and chat summaries, style reviews, routine planning, avatar descriptions and the Bot's own activities use this tier; empty follows the reply settings, and a smaller model or a lower effort saves a lot of quota.",
     backgroundFollowModel: "Same as replies ({model})", backgroundFollowEffort: "Same as replies ({effort})",
@@ -1180,7 +1182,7 @@ function renderAiSettingsForm(admin) {
     : t("aiCodexActiveNote");
   if (form.contains(document.activeElement) || form.dataset.dirty === "1") return;
   renderClaudeSettingsFields(admin);
-  renderBackgroundSettingsFields(admin);
+  renderTierSettingsFields(admin);
   const models = admin.models?.length ? admin.models : [{ model: admin.ai.model, displayName: admin.ai.model, supportedReasoningEfforts: [admin.ai.reasoningEffort], serviceTiers: [] }];
   $("#aiModel").innerHTML = models.map((item) => `<option value="${escapeHtml(item.model)}">${escapeHtml(item.displayName || item.model)}${item.isDefault ? " ★" : ""}</option>`).join("");
   $("#aiModel").value = admin.ai.model;
@@ -1225,23 +1227,34 @@ function renderClaudeSettingsFields(admin) {
   $("#aiClaudeEffort").value = efforts.includes(claude.reasoningEffort) ? claude.reasoningEffort : "";
 }
 
-// Background tasks: each empty choice follows the reply settings. A saved
-// model the lists do not offer stays selectable so a save never drops it.
-function renderBackgroundSettingsFields(admin) {
-  const background = admin.background || {};
+// A saved model stays selectable even when the catalog is unavailable.
+function renderTierSettingsFields(admin) {
   const claude = admin.claude || {};
   const option = (value, label = value) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
   const withSaved = (list, saved) => (saved && !list.includes(saved) ? [...list, saved] : list);
-  const claudeModels = withSaved(claude.suggestions?.length ? claude.suggestions : ["fable", "opus", "sonnet", "haiku"], background.claudeModel || "");
-  $("#aiBackgroundClaudeModel").innerHTML = option("", t("backgroundFollowModel", { model: claude.model || "—" })) + claudeModels.map((model) => option(model)).join("");
-  $("#aiBackgroundClaudeModel").value = background.claudeModel || "";
-  const codexModels = withSaved((admin.models || []).map((item) => item.model), background.codexModel || "");
-  $("#aiBackgroundCodexModel").innerHTML = option("", t("backgroundFollowModel", { model: admin.ai?.model || "—" })) + codexModels.map((model) => option(model)).join("");
-  $("#aiBackgroundCodexModel").value = background.codexModel || "";
-  const efforts = background.efforts?.length ? background.efforts : ["low", "medium", "high", "xhigh"];
+  const suggestions = claude.suggestions?.length ? claude.suggestions : ["fable", "opus", "sonnet", "haiku"];
+  const efforts = admin.background?.efforts?.length ? admin.background.efforts : ["low", "medium", "high", "xhigh"];
   const replyEffort = admin.agent?.engine === "claude" ? (claude.reasoningEffort || admin.ai?.reasoningEffort) : admin.ai?.reasoningEffort;
-  $("#aiBackgroundEffort").innerHTML = option("", t("backgroundFollowEffort", { effort: replyEffort || "—" })) + efforts.map((effort) => option(effort)).join("");
-  $("#aiBackgroundEffort").value = efforts.includes(background.reasoningEffort) ? background.reasoningEffort : "";
+  $("#aiRoutingEnabled").checked = admin.routing?.enabled === true;
+  $("#aiRoutingCustomField").hidden = true;
+  $("#aiRoutingCustom").value = "";
+  for (const [prefix, tier] of [["aiRouting", admin.routing || {}], ["aiBackground", admin.background || {}]]) {
+    const claudeModel = $(`#${prefix}ClaudeModel`);
+    const codexModel = $(`#${prefix}CodexModel`);
+    const effort = $(`#${prefix}Effort`);
+    const claudeModels = withSaved(suggestions, tier.claudeModel);
+    claudeModel.innerHTML = option("", t("backgroundFollowModel", { model: claude.model || "—" }))
+      + claudeModels.map((model) => option(model)).join("")
+      + (prefix === "aiRouting" ? option("__custom", t("modelCustomOption")) : "");
+    claudeModel.value = tier.claudeModel || "";
+    const codexModels = withSaved((admin.models || []).map((item) => item.model), tier.codexModel);
+    codexModel.innerHTML = option("", t("backgroundFollowModel", { model: admin.ai?.model || "—" }))
+      + codexModels.map((model) => option(model)).join("");
+    codexModel.value = tier.codexModel || "";
+    effort.innerHTML = option("", t("backgroundFollowEffort", { effort: replyEffort || "—" }))
+      + efforts.map((value) => option(value)).join("");
+    effort.value = efforts.includes(tier.reasoningEffort) ? tier.reasoningEffort : "";
+  }
 }
 
 async function saveAiSettings(control, { announce = true } = {}) {
@@ -1252,6 +1265,13 @@ async function saveAiSettings(control, { announce = true } = {}) {
     $(picked ? "#aiClaudeModel" : "#aiClaudeModelCustom").focus();
     return false;
   }
+  const casual = $("#aiRoutingClaudeModel").value;
+  const custom = $("#aiRoutingCustom").value.trim();
+  if (casual === "__custom" && !/^[A-Za-z0-9][A-Za-z0-9._:@[\]-]{0,119}$/.test(custom)) {
+    showToast(t("claudeModelInvalid"), "error");
+    $("#aiRoutingCustom").focus();
+    return false;
+  }
   const body = {
     model: $("#aiModel").value,
     reasoningEffort: $("#aiEffort").value,
@@ -1259,6 +1279,12 @@ async function saveAiSettings(control, { announce = true } = {}) {
     personality: $("#aiPersonality").value,
     serviceTier: $("#aiServiceTier").value,
     claude: { model: claudeModel, reasoningEffort: $("#aiClaudeEffort").value },
+    routing: {
+      enabled: $("#aiRoutingEnabled").checked,
+      claudeModel: casual === "__custom" ? custom : casual,
+      codexModel: $("#aiRoutingCodexModel").value,
+      reasoningEffort: $("#aiRoutingEffort").value
+    },
     background: {
       claudeModel: $("#aiBackgroundClaudeModel").value,
       codexModel: $("#aiBackgroundCodexModel").value,
@@ -1570,6 +1596,11 @@ function personaInit() {
     const custom = !event.currentTarget.value;
     $("#aiClaudeModelCustomField").hidden = !custom;
     if (custom) $("#aiClaudeModelCustom").focus();
+  });
+  $("#aiRoutingClaudeModel").addEventListener("change", (event) => {
+    const custom = event.currentTarget.value === "__custom";
+    $("#aiRoutingCustomField").hidden = !custom;
+    if (custom) $("#aiRoutingCustom").focus();
   });
   $("#aiSettingsForm").addEventListener("input", (event) => { event.currentTarget.dataset.dirty = "1"; });
   $("#aiSettingsForm").addEventListener("submit", (event) => { event.preventDefault(); void saveAiSettings(event.submitter); });

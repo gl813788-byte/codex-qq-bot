@@ -398,3 +398,24 @@ async function waitFor(predicate, timeoutMs = 1_000) {
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
+
+test("a follow-up to casual chat stays queued for a fresh main-model turn", async () => {
+  const pending = [{ text: "帮我分析报错" }];
+  const coordinator = createQqReplySteeringCoordinator({
+    delayMs: 0,
+    getActiveGeneration: () => ({ id: "chat", modelTier: "casual", steer: assert.fail, restart: assert.fail }),
+    getPendingEntries: () => pending,
+    buildSteeringInput: assert.fail,
+    consumeEntries: assert.fail
+  });
+  const result = await coordinator.schedule("group");
+  assert.equal(result.reason, "handed_off");
+  const fused = await fuseCompletedQqReplyFollowUps({
+    scopeId: "group", initialReply: "你好", handoff: coordinator.handoff,
+    takePendingEntries: () => pending.splice(0),
+    replaceReply: ({ entries }) => entries[0].text
+  });
+  assert.equal(fused.fusedCount, 1);
+  assert.equal(fused.reply, "帮我分析报错");
+  coordinator.close();
+});

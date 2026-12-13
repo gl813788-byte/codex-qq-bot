@@ -81,6 +81,7 @@ export function runQqAgentBackgroundTask(engine, {
     codexPath,
     claudePath,
     cwd,
+    sharedProject: true,
     env: agent.buildEnv({}),
     model,
     reasoningEffort,
@@ -164,10 +165,18 @@ export function createQqCodexTurnRunner({
       const engineSettings = typeof resolveEngineSettings === "function"
         ? resolveEngineSettings()
         : { ai: state.ai, claudeModel, claudeReasoningEffort };
-      // Hub-internal background tasks may run on a lighter tier (ai.background).
-      const tierSettings = selectAgentTierSettings(engineSettings, resolveModelTier(options));
-      const model = agent.selectModel(tierSettings);
+      // Decide once at turn start. Steering and recovery keep this choice.
+      if (typeof options.casualReply === "boolean" && !options.modelTier && engineSettings.ai?.routing?.enabled) {
+        options = { ...options, modelTier: options.casualReply ? "casual" : "main" };
+      }
+      const tierSettings = selectAgentTierSettings(engineSettings, options.modelTier);
+      // Keep the audio-capable model selected at intake if settings change
+      // while this turn is waiting for a slot.
+      const model = options.nativeMedia?.model || agent.selectModel(tierSettings);
       const reasoningEffort = agent.selectReasoningEffort(tierSettings);
+      // A different Codex model may not offer the main model's service tier.
+      const serviceTier = options.modelTier === "casual" && tierSettings.ai.model !== engineSettings.ai.model
+        ? null : state.ai.serviceTier;
       let capacitySlot = null;
       // Every tool the engine itself ran in this turn (QQ tools included),
       // for the native-tool log lines and the turn's tool-step summary.
@@ -189,14 +198,16 @@ export function createQqCodexTurnRunner({
           codexPath,
           claudePath,
           cwd: options.cwd,
+          sharedProject: Boolean(state.ai.workspace && options.cwd === state.ai.workspace),
           env: agent.buildEnv({ overrides: options.env }),
           model,
           reasoningEffort,
           reasoningSummary: options.reasoningSummary || state.ai.reasoningSummary || "auto",
           personality: options.personality || state.ai.personality || null,
-          serviceTier: options.serviceTier || state.ai.serviceTier || null,
+          serviceTier: options.serviceTier || serviceTier || null,
           prompt: Object.hasOwn(attempt, "prompt") ? attempt.prompt : input,
           resumePrompt: Object.hasOwn(attempt, "resumePrompt") ? attempt.resumePrompt : options.resumePrompt,
+          audioPaths: options.nativeMedia?.audioPaths || [],
           imagePaths: Object.hasOwn(attempt, "imagePaths") ? attempt.imagePaths : options.imagePaths || [],
           threadId: requestedThreadId(Object.hasOwn(attempt, "threadId") ? attempt.threadId : options.threadId || null),
           ephemeral: Object.hasOwn(attempt, "ephemeral") ? attempt.ephemeral : options.ephemeral !== false,
@@ -423,10 +434,6 @@ function recordAgentRun(state, { startedAt, ok, error }) {
   return run;
 }
 
-function resolveModelTier(options) {
-  return options?.modelTier === "background" ? "background" : "main";
-}
-
 function buildQqTurnOperationLogDetails(options, outcome, agent) {
   const event = options?.qqEvent || null;
   return {
@@ -438,7 +445,7 @@ function buildQqTurnOperationLogDetails(options, outcome, agent) {
       senderId: event?.senderId || null
     }),
     engine: agent.id,
-    ...(resolveModelTier(options) === "background" ? { modelTier: "background" } : {}),
+    ...(options?.modelTier ? { modelTier: options.modelTier } : {}),
     ...(normalizedWorkloadMessageCount(options) > 1
       ? { workloadMessageCount: normalizedWorkloadMessageCount(options) }
       : {})

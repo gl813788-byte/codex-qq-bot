@@ -484,7 +484,11 @@ refactor with a behavior change.
   the Hub starts. Pinned ONNX models are never auto-changed. `/转文字` (quote
   a voice message) answers with the transcript and bypasses the
   unheard-voice routing gate.
-- Voice messages that trigger the Bot are transcribed before routing (two
+- When the Codex catalog reports audio input, eligible directly addressed
+  single voices can use validated localAudio instead of ASR. Image+audio
+  models can sample the start, middle and end of long QQ videos with sound.
+  No additional video API is configured.
+- Other voice messages that trigger the Bot are transcribed before routing (two
   clips, 90 s, one deadline); only a heard voice lifts the old "voice ignored"
   gate. NapCat `get_record` converts SILK; transcripts are untrusted material.
 - `qq_agent.manage` sub-agents run on a separate turn runner and limiter, are
@@ -787,6 +791,16 @@ Claude invariants that must not be weakened:
   reads them per turn through `resolveEngineSettings`. With Claude active the
   dashboard reads the Codex model list only on "refresh" (`catalog.peek()`
   otherwise), so opening settings never starts a codex process.
+- All Bot model calls launch in `runtime/QQ-Bot` with distinct sessions.
+  Keep the shared cwd empty and task inputs and outputs in separate sibling
+  workspaces. Pass the roots explicitly and preserve per-scope resume policy.
+- Optional dashboard small talk routing (`ai.routing`, off by default) uses
+  `src/qq-reply-model-router.js` to ask the active interest provider for a
+  structured tier decision. Errors, timeouts and media stay on main.
+  The runner selects the active engine's casual model and effort for them.
+  Check `agent.turn` fields `modelTier` (casual/main), `model` and
+  `reasoningEffort`. Follow-ups to a casual turn wait for send-boundary
+  fusion on the main model. The background tier is independent.
 - Hub-internal background tasks (self-persona/scope summaries, style reviews,
   routine planning, avatar descriptions, life sub-agents) pass
   `modelTier: "background"` and run on `ai.background`

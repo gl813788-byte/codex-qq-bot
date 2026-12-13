@@ -25,6 +25,14 @@ export function createSettingsSnapshot({
       personality: state.ai.personality,
       serviceTier: state.ai.serviceTier,
       ...(state.ai.claude ? { claude: { model: state.ai.claude.model, reasoningEffort: state.ai.claude.reasoningEffort } } : {}),
+      ...(state.ai.routing ? {
+        routing: {
+          enabled: state.ai.routing.enabled,
+          codexModel: state.ai.routing.codexModel,
+          claudeModel: state.ai.routing.claudeModel,
+          reasoningEffort: state.ai.routing.reasoningEffort
+        }
+      } : {}),
       ...(state.ai.background ? {
         background: {
           codexModel: state.ai.background.codexModel,

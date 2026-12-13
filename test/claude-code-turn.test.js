@@ -17,6 +17,7 @@ import {
   startClaudeToolBridge,
   toMcpToolResult
 } from "../src/infrastructure/claude/claude-code-turn.js";
+import { createRuntimePaths } from "../src/runtime-paths.js";
 import { buildIsolatedClaudeChildEnv } from "../src/infrastructure/claude/claude-child-env.js";
 
 const schema = { type: "object", properties: { text: { type: "string" } }, required: ["text"] };
@@ -44,6 +45,7 @@ test("public turns get restricted file tools without a shell or WebFetch", () =>
   assert.equal(valueAfter(args, "--setting-sources"), "");
   assert.ok(args.includes("--strict-mcp-config"));
   assert.equal(args.includes("--add-dir"), false);
+  assert.equal(args.includes("--disallowedTools"), false);
   assert.deepEqual(JSON.parse(valueAfter(args, "--json-schema")), schema);
   assert.equal(valueAfter(args, "--session-id"), "11111111-2222-4333-8444-555555555555");
   assert.ok(args.includes("--no-session-persistence"));
@@ -350,6 +352,7 @@ test("Claude child env keeps the login, applies a profile and drops Hub secrets"
     assert.equal(noProfile.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, "1");
     // The operator's git status never reaches QQ turns.
     assert.equal(noProfile.CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS, "1");
+    assert.equal(noProfile.CLAUDE_CODE_DISABLE_AUTO_MEMORY, "1");
 
     const profilePath = join(dir, "active.env");
     writeFileSync(profilePath, "export ANTHROPIC_BASE_URL='https://relay.example'\nexport ANTHROPIC_AUTH_TOKEN='relay-token'\n");
@@ -393,6 +396,7 @@ function createFakeClaude({ onSpawn = null } = {}) {
     },
     args: () => lastArgs,
     env: () => lastOptions.env,
+    cwd: () => lastOptions.cwd,
     userInputs: () => inputs,
     lastUserInput: () => inputs.at(-1),
     emit(message) {
@@ -521,4 +525,36 @@ test("a Claude tool call completes when its result arrives, with the outcome and
   assert.equal(grep.ok, false);
   assert.equal(grep.errorText, "Path does not exist");
   assert.deepEqual(result.items.filter((item) => item.type === "claudeToolCall").map((item) => item.tool), ["Read", "Grep"]);
+});
+
+test("one QQ project hosts distinct sessions with independent task directories", async () => {
+  const paths = createRuntimePaths({ projectDir: "/bot", env: {} });
+  assert.equal(paths.codexWorkspaceDir, "/bot/runtime/QQ-Bot");
+  const ids = new Set();
+  for (const name of ["chat", "life", "judge"]) {
+    const claude = createFakeClaude();
+    const workspace = join(paths.qqTaskWorkspacesDir, name);
+    const judge = name === "judge";
+    const result = await runClaudeCodeTurn({
+      cwd: paths.codexWorkspaceDir, sharedProject: true, prompt: name, ephemeral: judge,
+      sandbox: judge ? "read-only" : "workspace-write",
+      runtimeWorkspaceRoots: judge ? [] : [workspace],
+      spawnProcess: claude.spawn,
+      onReady() {
+        claude.replay(claude.lastUserInput());
+        claude.result(null, "ok");
+      }
+    });
+    assert.equal(claude.cwd(), paths.codexWorkspaceDir);
+    const deny = claude.args().indexOf("--disallowedTools");
+    assert.ok(deny > 0);
+    assert.deepEqual(claude.args().slice(deny + 1, deny + 3), [
+      "Read(//bot/runtime/QQ-Bot/**)", "Edit(//bot/runtime/QQ-Bot/**)"
+    ]);
+    assert.deepEqual(valuesAfter(claude.args(), "--add-dir"), judge ? [] : [workspace]);
+    assert.equal(claude.args().includes("--no-session-persistence"), judge);
+    assert.equal(claude.args().includes("--resume"), false);
+    ids.add(result.threadId);
+  }
+  assert.equal(ids.size, 3);
 });

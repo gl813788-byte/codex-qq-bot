@@ -65,3 +65,18 @@ test("command permissions only toggle configurable commands", () => {
   assert.throws(() => normalizeDashboardCommandPermissionsPatch({ publicCommands: { fixed: true } }, {}, catalog), /fixed/);
   assert.throws(() => normalizeDashboardCommandPermissionsPatch({ publicCommands: { menu: "yes" } }, {}, catalog), TypeError);
 });
+
+test("routing is independently editable and checks model ids, effort and switch", () => {
+  const routing = { enabled: true, codexModel: "gpt-b", claudeModel: "sonnet[1m]", reasoningEffort: "medium" };
+  const current = { model: "gpt-a", background: { claudeModel: "haiku" } };
+  const next = normalizeDashboardAiSettingsPatch({ routing }, current, { models });
+  assert.deepEqual(next.routing, routing);
+  assert.deepEqual(next.background, current.background);
+  assert.equal(next.model, current.model);
+  const disabled = normalizeDashboardAiSettingsPatch({ routing: { enabled: false } }, next, { models });
+  assert.deepEqual(disabled.routing, { ...routing, enabled: false });
+  assert.deepEqual(normalizeDashboardAiSettingsPatch({ model: "gpt-b" }, next, { models }).routing, routing);
+  for (const patch of [{ enabled: "false" }, { claudeModel: "--bad" }, { codexModel: "unlisted" }, { reasoningEffort: "huge" }, { reasoningEffort: "low" }]) {
+    assert.throws(() => normalizeDashboardAiSettingsPatch({ routing: patch }, next, { models }), /routing/);
+  }
+});
