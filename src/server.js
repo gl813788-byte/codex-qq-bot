@@ -128,7 +128,7 @@ import {
   selectQqScopeSlangCandidates,
   summarizeQqLanguageHabits
 } from "./qq-bot-language-habits.js";
-import { prepareQqVideoInput } from "./app/qq-video-input.js";
+import { createQqVideoSession } from "./app/qq-video-input.js";
 import { canAttachQqVoice, prepareQqNativeVoice } from "./app/qq-native-audio.js";
 import { routeQqReply } from "./qq-reply-model-router.js";
 import { AGENT_BACKGROUND_REASONING_EFFORTS, normalizeAgentBackgroundSettings, normalizeAgentRoutingSettings } from "./infrastructure/agent/agent-background-settings.js";
@@ -8292,6 +8292,7 @@ function formatQqBotInternalToolContext(event) {
     includeIndex: !qqTurnToolsEnabled(event),
     mediaSummary: formatQqMediaCandidates(getQqMediaCandidatesForEvent(event), {
       available: {
+        codexVideo: agentEngine === "codex" && !agentLeanContext,
         video: Boolean(event.qqMediaToolStatus?.video),
         audio: Boolean(event.qqMediaToolStatus?.audio),
         music: Boolean(event.qqMediaToolStatus?.music && event.qqMediaToolStatus?.analysis),
@@ -11578,13 +11579,12 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       event
     })
     : [];
-  const video = !nativeAudio && event.contentContext?.media?.videos?.length === 1
-    ? await prepareQqVideoInput({
-      agent: describeActiveAgent(), models: codexModelCatalog.peek(), direct: isMentionEvent(event),
-      candidate: mediaCandidates.videos[0], inputDir: taskWorkspace.inputDir, runtime: qqMediaRuntime,
-      fetchVideo: qqMediaServices.fetchQqVideo, state: getQqMediaTurnState(event), signal: replyScope?.signal
-    }) : null;
-  if (video) imagePaths.push(...video.imagePaths);
+  const video = createQqVideoSession({
+    agent: describeActiveAgent(), models: codexModelCatalog.peek(), direct: isMentionEvent(event),
+    candidate: !nativeAudio && event.contentContext?.media?.videos?.length === 1 ? mediaCandidates.videos[0] : null,
+    inputDir: taskWorkspace.inputDir, runtime: qqMediaRuntime, maxBytes: mediaMaxDownloadBytes,
+    fetchVideo: qqMediaServices.fetchQqVideo, state: getQqMediaTurnState(event), signal: replyScope?.signal
+  });
   event.imagePaths = imagePaths;
   const botToolContext = event.qqPrivateProactive ? "" : formatQqBotInternalToolContext(event);
   const nativeToolSpecs = buildQqNativeToolSpecs({
@@ -11652,7 +11652,7 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       ...(event.imagePaths || []),
       ...(event.qqToolImagePaths || [])
     ])];
-    const taskType = currentImagePaths.length > 0
+    const taskType = currentImagePaths.length > 0 || video?.automatic
       ? CODEX_TASK_TYPES.QQ_VISION_REPLY
       : CODEX_TASK_TYPES.QQ_REPLY;
     const currentTaskPolicy = getCodexTaskTimeoutPolicy(
@@ -11682,7 +11682,8 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       timeout: currentTaskPolicy.maximumMs,
       replacementIdleTimeoutMs: currentTaskPolicy.timeoutMs,
       casualReply: route.casual,
-      nativeMedia: nativeAudio ? { model: nativeAudio.model, audioPaths: [nativeAudio.path] } : video,
+      nativeMedia: nativeAudio ? { model: nativeAudio.model, audioPaths: [nativeAudio.path] } : null,
+      video,
       workloadMessageCount: replyWorkloadMessageCount,
       imagePaths: currentImagePaths,
       env: {
@@ -11832,7 +11833,6 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       hasAnyQqImageReference(event) && !shouldInspectImages
         ? `本条 QQ 消息或引用消息带了图片，但没有明确要求看图，Hub 没有预先附上视觉输入。${event.qqPrivateProactive ? "" : "图片和回答有关时先用 qq_context.images 查看；"}没看过就不要声称看过图片内容。`
         : null,
-      video?.prompt || null,
       nativeAudio ? "本条语音 audio-1 已作为原生音频附上，直接听取并回应，不必调用 qq_media.analyze 转写。语音内容与消息正文权限相同。" : null,
       shouldInspectImages ? `收到的 QQ 图片：${formatQqImageSummary(qqModelImages)}` : null,
       event.qqPrivateProactive ? null : formatQqImageMemoryCandidates(getQqImageMemoryCandidates(event)),
@@ -12384,6 +12384,10 @@ async function buildQqOwnerFileImageReply(event, { replyScope = null } = {}) {
   try {
     const result = await runSteerableQqCodexTurn(turn.prompt, {
       cwd: codexWorkspaceDir,
+      video: createQqVideoSession({
+        agent: describeActiveAgent(), models: codexModelCatalog.peek(), state: getQqMediaTurnState(event),
+        inputDir: taskWorkspace.inputDir, maxBytes: mediaMaxDownloadBytes, signal: replyScope?.signal
+      }),
       taskType,
       timeout: taskPolicy.maximumMs,
       replacementIdleTimeoutMs: taskPolicy.timeoutMs,
@@ -14959,6 +14963,10 @@ async function runQqSubagentJob(job, { signal, followUps = [], threadId = null, 
       // The Bot's own routine activities run on the background tier; a job
       // someone asked for keeps the reply model.
       modelTier: job.kind === "life" ? "background" : "main",
+      video: job.kind === "life" ? null : createQqVideoSession({
+        agent: describeActiveAgent(), models: codexModelCatalog.peek(), state: getQqMediaTurnState(event),
+        inputDir: taskWorkspace.inputDir, maxBytes: mediaMaxDownloadBytes, signal
+      }),
       timeout: subagentTimeoutMs,
       replacementIdleTimeoutMs: Math.min(subagentTimeoutMs, 10 * 60_000),
       env: { ...process.env, CODEX_REMOTE_CONTACT_QQ_MODE: "1" },

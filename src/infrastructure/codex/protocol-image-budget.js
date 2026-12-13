@@ -22,11 +22,15 @@ const generatedItemTypePattern = /^(imageGeneration|image_generation_call|image_
 const generatedMethodPattern = /image_generation/i;
 
 export function createProtocolImageBudget({
+  allowVideo = false,
   maxGeneratedImages = MAX_GENERATED_IMAGES,
   maxGeneratedImageBytes = MAX_GENERATED_IMAGE_BYTES
 } = {}) {
   const images = new Map();
   let remainingBytes = 0;
+  // The official video app returns its own MCP blocks, outside the QQ
+  // bridge. Cap their cumulative size including repeated snapshots.
+  let videoBytes = allowVideo ? 24 * 1024 * 1024 : 0;
   let generatedSlots = Math.max(0, Math.floor(Number(maxGeneratedImages) || 0));
   const generatedLimit = Math.max(MIN_GENERATED_IMAGE_BYTES, Math.floor(Number(maxGeneratedImageBytes) || 0));
   const allow = (value) => {
@@ -56,9 +60,9 @@ export function createProtocolImageBudget({
         if (payload) allow(payload);
       }
     },
-    remainingBytes: () => remainingBytes + (generatedSlots > 0 ? generatedLimit : 0),
+    remainingBytes: () => remainingBytes + Math.max(videoBytes, generatedSlots > 0 ? generatedLimit : 0),
     discount(message) {
-      if (!remainingBytes && generatedSlots < 1) return 0;
+      if (!remainingBytes && generatedSlots < 1 && !videoBytes) return 0;
       let bytes = 0;
       const rootGenerated = generatedMethodPattern.test(String(message?.method || ""));
       const pending = [[message, rootGenerated]];
@@ -74,6 +78,16 @@ export function createProtocolImageBudget({
           remainingBytes -= entry.bytes;
           bytes += entry.bytes;
         } else if (value && typeof value === "object") {
+          if (value.type === "mcpToolCall" && value.server === "codex_apps"
+            && value.tool === "video_understanding.video_view" && Array.isArray(value.result?.content)) {
+            for (const block of value.result.content) {
+              if (!["image", "audio"].includes(block?.type) || typeof block.data !== "string"
+                || !block.mimeType?.startsWith?.(block.type + "/") || block.data.length > videoBytes || images.has(block.data)
+                || !/^[A-Za-z0-9+/]+={0,2}$/.test(block.data)) continue;
+              bytes += block.data.length;
+              videoBytes -= block.data.length;
+            }
+          }
           const inside = generated || generatedItemTypePattern.test(String(value.type || ""));
           for (const child of Object.values(value)) pending.push([child, inside]);
         }

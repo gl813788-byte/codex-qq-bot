@@ -240,7 +240,7 @@ Hub 自己发起、没人在等的模型任务——自我人设与群聊总结�
 | `CODEX_REMOTE_CONTACT_CODEX_DRAWING` | `auto` | 没有原生生图的引擎（Claude Code）怎么画图：`auto` 在 PATH 上有 `codex` CLI（`CODEX_CLI_PATH`）时提供 `qq_draw.image` 工具，每张图用本机的 Codex 登录跑一轮 Codex 生图，一次一张，并经过主机余量闸门；`off` 关闭。Codex 引擎始终原生画图 |
 | `CODEX_REMOTE_CONTACT_CODEX_DRAWING_TIMEOUT_MS` | `240000` | 一轮 Codex 画图的时限，30000-600000 |
 | `CODEX_REMOTE_CONTACT_QQ_REPLY_DELIVERY` | `tool` | 主模型在 QQ 里怎么说话：`tool` 在本轮中通过 `qq_chat.send` 工具发出每条消息（想发几次都行），最终结构化输出只作私有记录；`final` 保留旧约定，由最终结构化输出承载唯一一份回复，原生 commentary 作为进度转发。没有 QQ 工具的轮次、非 OneBot 轮次以及主人/管理员的文件与图片任务始终使用 `final` |
-| `CODEX_REMOTE_CONTACT_AGENT_LEAN_CONTEXT` | `0` | 只聊天的部署可选开启：设为 `1` 时从 Codex QQ 轮次中去掉连接器、插件、浏览器/电脑操控、子 Agent、目标、技能目录和仓库 AGENTS.md（主人/管理员文件任务保留 AGENTS.md） |
+| `CODEX_REMOTE_CONTACT_AGENT_LEAN_CONTEXT` | `0` | 只聊天的部署可选开启：设为 `1` 时从 Codex QQ 轮次中去掉连接器、插件、浏览器/电脑操控、子 Agent、目标、技能目录和仓库 AGENTS.md（主人/管理员文件任务保留 AGENTS.md）。Codex 默认可用已授权的 Video Understanding 应用，选中的视频可能上传到 OpenAI。精简模式保留本地视频处理。 |
 | `CODEX_REMOTE_CONTACT_QQ_BASE_INSTRUCTIONS` | `engine` | `engine` 保留引擎自带系统提示词；`qq` 在 QQ 回复中换成精简的 QQ 基础提示 |
 
 QQ Bot 同时也是能真正干活的 Agent，所以默认保留 Codex 的全部原生功能和引擎自带系统提示词；上下文只通过延迟加载 3–5 千 token 的 QQ 工具目录、不把表情包库放进提示词来缩减。在 Codex 0.163 上实测，一次完整的 QQ 回复请求在默认配置下约 2.15 万输入 token，两个可选开关都打开时约 1.03 万，但会去掉原生能力。

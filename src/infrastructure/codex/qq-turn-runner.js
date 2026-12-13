@@ -172,7 +172,7 @@ export function createQqCodexTurnRunner({
       const tierSettings = selectAgentTierSettings(engineSettings, options.modelTier);
       // Keep the audio-capable model selected at intake if settings change
       // while this turn is waiting for a slot.
-      const model = options.nativeMedia?.model || agent.selectModel(tierSettings);
+      const model = options.nativeMedia?.model || (options.video?.automatic && options.video.model) || agent.selectModel(tierSettings);
       const reasoningEffort = agent.selectReasoningEffort(tierSettings);
       // A different Codex model may not offer the main model's service tier.
       const serviceTier = options.modelTier === "casual" && tierSettings.ai.model !== engineSettings.ai.model
@@ -208,6 +208,7 @@ export function createQqCodexTurnRunner({
           prompt: Object.hasOwn(attempt, "prompt") ? attempt.prompt : input,
           resumePrompt: Object.hasOwn(attempt, "resumePrompt") ? attempt.resumePrompt : options.resumePrompt,
           audioPaths: options.nativeMedia?.audioPaths || [],
+          video: options.video,
           imagePaths: Object.hasOwn(attempt, "imagePaths") ? attempt.imagePaths : options.imagePaths || [],
           threadId: requestedThreadId(Object.hasOwn(attempt, "threadId") ? attempt.threadId : options.threadId || null),
           ephemeral: Object.hasOwn(attempt, "ephemeral") ? attempt.ephemeral : options.ephemeral !== false,

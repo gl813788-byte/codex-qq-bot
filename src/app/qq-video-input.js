@@ -12,20 +12,46 @@ export function videoSampleWindows(duration) {
   return [0, Math.floor((duration - 30) / 2), duration - 30].map((from) => ({ from, to: from + 30 }));
 }
 
+// The App Server creates the reader after thread/start or thread/resume.
+// Only the active turn's media tools can use this reader.
+export function createQqVideoSession(options) {
+  const { agent, models, state, inputDir, maxBytes, direct, candidate } = options;
+  if (agent.engine !== "codex") return null;
+  const modalities = models?.find((item) => item.model === agent.model)?.inputModalities;
+  if (modalities?.length && !modalities.includes("image")) return null;
+  const automatic = direct && candidate?.source === "current" && candidate.kind === "qq_video";
+  return {
+    inputDir, maxBytes, automatic, model: agent.model,
+    async prepare(read) {
+      state.videoReader = read ? (path, args) => read(path, {
+        ...args, audio: args.audio && Boolean(modalities?.includes("audio"))
+      }) : null;
+      return automatic ? prepareQqVideoInput({ ...options, read }) : null;
+    },
+    close() { delete state.videoReader; }
+  };
+}
+
 export async function prepareQqVideoInput({
-  agent, models, direct, candidate, inputDir, runtime, fetchVideo, state, signal
+  agent, models, direct, candidate, inputDir, runtime, fetchVideo, state, signal, read
 }) {
   if (!agent.modelCatalog || !direct || candidate?.source !== "current" || candidate.kind !== "qq_video") return null;
   const modalities = models?.find((item) => item.model === agent.model)?.inputModalities;
-  if (!modalities?.includes("audio") || !modalities.includes("image")) return null;
+  const sound = modalities?.includes("audio") && modalities.includes("image");
+  if (!read && !sound) return null;
   try {
-    if (!(await runtime.status()).video) return null;
     const deadline = AbortSignal.timeout(90_000);
     const job = signal ? AbortSignal.any([deadline, signal]) : deadline;
     const root = await realpath(inputDir);
-    const path = await realpath(await fetchVideo(candidate, { outputDir: root, signal: job }));
+    const key = candidate.file || candidate.url;
+    const path = await realpath(state.files.get(key) || await fetchVideo(candidate, { outputDir: root, signal: job }));
     if (!isPathInside(path, root)) return null;
-    state.files.set(candidate.file || candidate.url, path);
+    if (key) state.files.set(key, path);
+    job.throwIfAborted();
+    const official = await read?.(path, { audio: Boolean(sound) });
+    if (official) return { official: true, prompt: `QQ 视频 ${candidate.selector}。${official.prompt}` };
+    if (!sound || !(await runtime.status()).video) return null;
+    job.throwIfAborted();
     const probe = await runtime.probe(path, { signal: job });
     const windows = videoSampleWindows(probe.durationSeconds);
     if (!probe.hasVideo || !windows.length) return null;
