@@ -257,7 +257,7 @@ const commands = [
     category: "group",
     menuLine: "/加好友",
     description: "让 Bot 向这段对话里出现过的人发好友申请",
-    usage: [["/加好友 QQ号 [验证消息] [答案=…]", "对方同意后才算加上"]],
+    usage: [["/加好友 QQ号 [验证消息] [答案=…]", "申请或加回好友，QQ 好友列表确认后才算加上"], ["/加好友 查询 QQ号", "只查询申请状态，不会发送"]],
     aliases: ["加好友"],
     defaultPublic: false,
     configurable: false

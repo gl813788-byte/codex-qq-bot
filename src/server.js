@@ -144,7 +144,7 @@ import {
   parseQqZonePublishCommand
 } from "./qq-social-command.js";
 import { createQqSocialBridgeClient } from "./qq-social-bridge-client.js";
-import { selectPendingQqFriendRequests } from "./qq-friend-requests.js";
+import { confirmFriendDecision, friendCommandKey, friendOutcome, parseFriendCommand, readFriendship, reconcileFriendRequests, selectPendingQqFriendRequests } from "./qq-friend-requests.js";
 import { createQqPlatformClient } from "./infrastructure/qq-platform/qq-platform-client.js";
 import { createQqStickerLabelStore, normalizeQqStickerTags } from "./qq-sticker-label-store.js";
 import { createQqStickerInventory } from "./qq-sticker-inventory.js";
@@ -350,6 +350,7 @@ import {
   selectQqFreshExpressions
 } from "./qq-bot-expression.js";
 import {
+  checkQqFriendClaim,
   findQqBracketActionClaims,
   findUnbackedQqActionClaims,
   formatQqUnbackedActionRefusal,
@@ -7218,6 +7219,11 @@ async function buildQqCommandAction(event, queuedRoute = null) {
     };
   }
 
+  if (hasQqPrivilegedAccess(event) && friendCommandKey(normalized)) {
+    const result = await executeQqBotSocialCommand(normalized, event);
+    return { reply: result.reply, skipMemory: true };
+  }
+
   if (isQqCommandAllowedForEvent("menu", event) && isQqMenuCommand(normalized, compact)) {
     return { reply: buildQqMenu(event) };
   }
@@ -7929,6 +7935,7 @@ function isProtectedQqAuthorityTarget(targetId) {
 }
 
 function isOwnerOnlyQqCommand(normalized, compact) {
+  if (friendCommandKey(normalized)) return true;
   if (parseQqManualAiTaskCommand(normalized)) return true;
   if (isQqCodexRuntimeSettingCommand(normalized)) return true;
   return /^(跨会话|会话列表|其他会话|cross-session|bot管理员|机器人管理员|助手管理员|agent管理员|菜单权限|权限菜单|公开指令|指令权限|允许指令|开放指令|启用指令|禁用指令|关闭指令|禁止指令|状态|status|查看状态|详细配置|配置|config|settings|详细状态|会话模式|长期会话|临时会话|自动会话|session|session-mode|兴趣|主动|兴趣配置|主动配置|主动响应配置|兴趣状态|主动状态|兴趣开关|主动开关|兴趣间隔|主动间隔|兴趣分钟|主动分钟|兴趣时间|主动时间|兴趣模型|主动模型|兴趣超时|主动超时|兴趣最近|主动最近|兴趣重置|主动重置|interest|proactive|申请|好友申请|群申请|主动加群|群管理|禁言|解禁言|解除禁言|踢人|移出群|全员禁言|群禁言列表|禁言列表|ban|unban|封禁|拉黑|解禁|解除封禁|取消拉黑|banlist|封禁列表|ban列表|白名单|群白名单|白名单列表|加群|添加群|加入群|群添加|群加入|白名单添加|添加白名单群|加入白名单群|删群|删除群|移除群|群删除|群移除|白名单删除|删除白名单群|移除白名单群|模型|qq模型|切模型|切换模型|智能等级|智能|思考强度|qq智能等级|qq智能|qq思考强度|推理摘要|思考摘要|reasoning-summary|人格|agent人格|personality|服务档位|服务等级|service-tier)/i.test(normalized)
@@ -9274,9 +9281,10 @@ function isQqBotSocialCommand(command) {
 async function executeQqBotSocialCommand(command, event) {
   const body = String(command || "").replace(/^\/+/, "").trim();
   if (/^点赞(?:\s|$)/i.test(body)) return executeQqLikeCommand(body, event);
-  if (/^(申请|好友申请|群申请)(?:\s|$)/i.test(body)) return executeQqRequestCommand(body, event);
+  const friendKey = friendCommandKey(body);
+  if (friendKey === "requests") return executeQqRequestCommand(body, event);
   if (/^主动加群(?:\s|$)/i.test(body)) return executeQqJoinGroupCommand(body, event);
-  if (/^加好友(?:\s|$)/i.test(body)) return executeQqAddFriendCommand(body, event);
+  if (friendKey === "activeFriendAdd") return executeQqAddFriendCommand(body, event);
   if (/^(动态|识别动态|发动态|评论动态)(?:\s|$)/i.test(body)) return executeQqZoneCommand(body, event);
   return { ok: false, command, reply: "未识别的 QQ 社交工具命令。" };
 }
@@ -9323,13 +9331,18 @@ async function executeQqRequestCommand(command, event) {
   }
   if (!body || /^(列表|待处理|查看|list)$/i.test(body) || /^列表\s*(待处理|全部)?$/i.test(body)) {
     const all = /全部/i.test(body);
+    const errors = [];
+    if (qqPlatform.supports("getFriendRequests")) {
+      await syncQqFriendRequests((payload) => qqRequestStore.record(payload), errors);
+    }
     const entries = qqRequestStore.list({ status: all ? "all" : "pending", limit: 30 });
     return {
-      ok: true,
+      ok: !errors.length,
       command,
-      reply: entries.length
-        ? `${all ? "最近申请" : "待处理申请"}：\n${entries.map(formatQqRequestEntry).join("\n")}`
-        : `${all ? "最近没有申请记录" : "当前没有待处理申请"}。`
+      reply: (entries.length
+        ? `${all ? "最近申请" : "待处理申请"}：\n${entries.map((entry) => formatQqRequestEntry(entry, { brief: Boolean(event.groupId) })).join("\n")}`
+        : errors.length ? "本地暂无申请记录。" : `${all ? "最近没有申请记录" : "当前没有待处理申请"}。`)
+        + (errors.length ? "\n" + errors.join("、") : "")
     };
   }
   const decision = parseQqRequestDecision(body);
@@ -9343,11 +9356,17 @@ async function executeQqRequestCommand(command, event) {
     handledBy: String(event.senderId || "owner"),
     autoHandled: false
   });
-  await notifyQqOwners(`Bot 已${approve ? "同意" : "拒绝"}申请：\n${formatQqRequestEntry(handled.entry)}${handled.ok ? "" : `\n失败：${handled.error}`}`);
-  return { ok: handled.ok, command, reply: handled.reply };
+  await notifyQqOwners(handled.ok ? handled.reply : `Bot 未能确认申请处理结果，#${entry.id}\n${handled.reply}`,
+    event.groupId ? "" : String(event.senderId || ""));
+  return { ok: handled.ok, command, reply: event.groupId && handled.ok
+    ? formatQqRequestEntry(handled.entry, { brief: true }) : handled.reply };
 }
 
 async function handleQqRequest(entry, { approve, note = "", handledBy = "bot", autoHandled = false }) {
+  if (entry.requestType === "friend" && entry.subType === "add_back" && !approve) {
+    const error = "免验证记录表示对方已经添加了我。无需加回时保持原状即可，不能把它当作普通申请拒绝。";
+    return { ok: false, entry, error, reply: error };
+  }
   if (entry.requestType === "friend" && entry.subType === "doubt" && !approve) {
     const error = "QQ 当前只提供同意可疑好友申请的动作，无法可靠拒绝；申请仍保持待处理。";
     const updated = await qqRequestStore.update(entry.id, { lastError: error, handledBy, autoHandled });
@@ -9364,7 +9383,7 @@ async function handleQqRequest(entry, { approve, note = "", handledBy = "bot", a
   }
   // The protocol backend picks the route (native action, NapCat's social
   // bridge, or the bridge with a native fallback when its route is missing).
-  const result = await callQqPlatform("handleRequest", {
+  const decision = await callQqPlatform("handleRequest", {
     request_type: entry.requestType,
     sub_type: entry.subType,
     flag: entry.flag,
@@ -9372,7 +9391,8 @@ async function handleQqRequest(entry, { approve, note = "", handledBy = "bot", a
     group_id: entry.groupId,
     approve,
     note
-  });
+  }).catch((error) => ({ ok: false, backend: qqPlatform.backendId, ambiguous: true, timedOut: error?.name === "TimeoutError" }));
+  const result = await confirmFriendDecision(callQqPlatform, entry, approve, decision);
   const endpoint = result.endpoint || null;
   const transport = result.backend || null;
   if (!result.ok) {
@@ -9427,7 +9447,9 @@ async function handleQqRequest(entry, { approve, note = "", handledBy = "bot", a
     ok: true,
     entry: updated || { ...entry, status },
     error: "",
-    reply: `${approve ? "已同意" : "已拒绝"}：${formatQqRequestEntry(updated || entry)}`
+    reply: result.actionUnclear
+      ? `QQ 好友列表已确认好友关系，未确认本次操作或备注是否生效。#${entry.id}`
+      : `${approve ? "已同意" : "已拒绝"}：${formatQqRequestEntry(updated || entry)}`
   };
 }
 
@@ -9442,31 +9464,23 @@ function formatQqRequestActionFailure(approve, result) {
   return formatOneBotActionFailure(approve ? "同意申请" : "拒绝申请", result);
 }
 
-// One outgoing friend request through the NapCat bridge. Ordinary turns may
-// only add someone who appeared in this conversation and stay within the
-// daily cap; a submitted request is reported as sent, never as a friendship.
+// Both inspection and submission use the conversation's access checks.
 async function executeQqAddFriendCommand(command, event) {
-  const match = String(command || "").match(/^加好友\s+([1-9][0-9]{4,12})(?:\s+([\s\S]*))?$/i);
-  if (!match) return { ok: false, command, reply: "用法：/加好友 QQ号 [验证消息] [答案=验证问题答案]。" };
-  const targetId = match[1];
-  const rest = String(match[2] || "").trim();
-  const answer = (rest.match(/(?:^|\s)答案[=＝](\S[^\n]*)$/)?.[1] || "").trim().slice(0, 120);
-  const message = rest.replace(/(?:^|\s)答案[=＝]\S[^\n]*$/, "").trim().slice(0, 120);
+  const parsed = parseFriendCommand(command);
+  if (!parsed) return { ok: false, command, reply: "用法：/加好友 QQ号 [验证消息] [答案=验证问题答案]，或 /加好友 查询 QQ号。" };
+  const { targetId, message, answer, inspect } = parsed;
   const privileged = hasQqPrivilegedAccess(event);
   if (targetId === String(event.selfId || state.maintenance.oneBot.selfId || "")) return { ok: false, command, reply: "不能加自己为好友。" };
   if (!privileged && !collectQqLookupUserIds(event).has(targetId)) {
     return { ok: false, command, reply: "只能加这段对话里出现过的人。" };
   }
   if (state.qq.bannedUserIds.includes(targetId)) return { ok: false, command, reply: "这个人在封禁名单里。" };
-  if (!qqPlatform.supports("addFriend")) {
-    return { ok: false, command, reply: `当前 QQ 协议端（${qqPlatform.backendLabel}）不支持主动发好友申请；不会伪报成功。` };
-  }
-  const friends = await callQqPlatform("getFriendList", {}).catch(() => null);
-  const friendList = Array.isArray(friends?.body?.data) ? friends.body.data : [];
-  if (friendList.some((friend) => String(friend?.user_id || "") === targetId)) {
-    return { ok: true, command, reply: `${targetId} 已经是好友了。` };
-  }
-  if (!privileged) {
+  const operation = inspect ? "inspectFriend" : "addFriend";
+  if (!qqPlatform.supports(operation)) return { ok: false, command, reply: "当前 QQ 协议端不支持这项好友操作。" };
+  const friend = await readFriendship(callQqPlatform, targetId);
+  if (friend === null) return { ok: false, command, reply: "暂时查不到好友列表，没有发送申请。" };
+  if (friend) return { ok: true, command, friendStatus: "friend", reply: `${targetId} 已经是好友了。` };
+  if (!inspect && !privileged) {
     const allowance = consumeQqLifeSocialAllowance(state.qq.botLife, "friend_request", {
       limits: { friend_request: socialFriendRequestsPerDay }
     });
@@ -9475,12 +9489,15 @@ async function executeQqAddFriendCommand(command, event) {
     await saveQqBotLife();
   }
   const startedAt = Date.now();
-  const bridgeResult = await callQqPlatform("addFriend", { target_id: targetId, message, answer })
+  const bridgeResult = await callQqPlatform(operation, {
+    target_id: targetId, group_id: event.groupId || undefined, message, answer, allow_add_back: privileged && !inspect
+  }, { timeoutMs: 25_000 })
     .catch((error) => ({ ok: false, ambiguous: true, timedOut: error?.name === "TimeoutError", status: null, body: {}, error: String(error?.message || error) }));
   const result = bridgeResult.body || {};
+  const outcome = friendOutcome(bridgeResult, parsed);
   const details = buildQqOperationLogDetails(event, {
-    operation: "friend.add",
-    outcome: bridgeResult.ok ? "success" : bridgeResult.timedOut ? "timeout" : "failed",
+    operation: inspect ? "friend.inspect" : "friend.add",
+    outcome: outcome.ok ? "success" : bridgeResult.timedOut ? "timeout" : "failed",
     targetType: "friend",
     kind: "friend",
     targetId,
@@ -9488,33 +9505,13 @@ async function executeQqAddFriendCommand(command, event) {
     durationMs: Math.max(0, Date.now() - startedAt),
     httpStatus: bridgeResult.status,
     status: result.status ?? null,
-    errorCode: bridgeResult.ok ? null : String(result.error || bridgeResult.error || "native_request_failed"),
+    errorCode: outcome.ok ? null : result.native_code != null ? String(result.native_code) : "friend_request_failed",
     verificationMode: result.verification_mode ?? null,
     privileged
   });
-  if (bridgeResult.ok) logger.success("QQ active social request completed", details, "qq", qqLogContext(event));
+  if (outcome.ok) logger.success("QQ active social request completed", details, "qq", qqLogContext(event));
   else logger.warn("QQ active social request failed", details, "qq", qqLogContext(event));
-  if (bridgeResult.ok) {
-    return {
-      ok: true,
-      command,
-      reply: result.status === "already_friend"
-        ? `${targetId} 已经是好友了。`
-        : `已向 ${targetId} 发出好友申请${result.verification_mode ? `（对方设置：${result.verification_mode}）` : ""}；对方同意后才算加上，现在不要说已经是好友。`
-    };
-  }
-  if (bridgeResult.unavailable) return { ok: false, command, reply: "当前 QQ 协议端或它的扩展桥不支持主动加好友（NapCat 扩展桥需要 v20 或更新）。" };
-  if (result.error === "verification_required") {
-    return { ok: false, command, reply: `对方需要回答验证问题${Array.isArray(result.questions) && result.questions.length ? `：${result.questions.join("；")}` : ""}。知道答案就用“答案=...”再试，不知道就别加了。` };
-  }
-  if (result.error === "friend_requests_disabled") return { ok: false, command, reply: "对方设置了不允许任何人加好友。" };
-  return {
-    ok: false,
-    command,
-    reply: bridgeResult.timedOut
-      ? "好友申请桥没有及时返回，结果不确定；不要重复发送，也不要说已经发出。"
-      : `好友申请没有发出：${result.error || bridgeResult.error || "未知原因"}。`
-  };
+  return { command, ...outcome };
 }
 
 async function executeQqJoinGroupCommand(command, event) {
@@ -9648,6 +9645,11 @@ async function syncPendingQqRequests() {
 
   // Plain OneBot 11 has no filtered-friend list; skip it there instead of
   // reporting a failure on every sync.
+  await syncQqFriendRequests(record, errors);
+  return { added, duplicates, errors };
+}
+
+async function syncQqFriendRequests(record, errors) {
   const doubtResult = qqPlatform.supports("getDoubtFriendRequests")
     ? await callQqPlatform("getDoubtFriendRequests", { count: 50 }).catch((error) => ({ ok: false, error: error.message }))
     : { ok: true, body: { data: [] } };
@@ -9674,14 +9676,18 @@ async function syncPendingQqRequests() {
   // Ordinary friend requests, where the protocol side can list them
   // (LuckyLilliaBot with modules/llbot-extensions). Only pending ones count.
   if (qqPlatform.supports("getFriendRequests")) {
-    const friendResult = await callQqPlatform("getFriendRequests", { count: 50 }).catch((error) => ({ ok: false, error: error.message }));
-    if (friendResult.ok) {
-      for (const item of selectPendingQqFriendRequests(friendResult.body?.data)) await record(item);
-    } else if (!friendResult.unsupported) {
+    const friendResult = await callQqPlatform("getFriendRequests", { count: 50, pending_only: true }).catch((error) => ({ ok: false, error: error.message }));
+    if (friendResult.ok && Array.isArray(friendResult.body?.data)) {
+      const pending = selectPendingQqFriendRequests(friendResult.body.data);
+      for (const item of pending) await record(item);
+      await reconcileFriendRequests(qqRequestStore, callQqPlatform);
+      if (pending.length < friendResult.body.data.filter((item) => item?.state === 1 || item?.can_add_back).length) {
+        errors.push("部分好友申请无法解析申请人，请在 QQ 客户端查看");
+      }
+    } else {
       errors.push(formatOneBotActionFailure("同步好友申请", friendResult));
     }
   }
-  return { added, duplicates, errors };
 }
 
 function normalizeQqRequestNote(value) {
@@ -9841,8 +9847,9 @@ async function prepareQqZonePublishImages(event) {
   return [...new Set(paths)].slice(0, 9);
 }
 
-async function notifyQqOwners(message) {
-  const owners = state.qq.ownerUserIds.filter(Boolean);
+async function notifyQqOwners(message, alreadyNotified = "") {
+  const owners = state.qq.ownerUserIds.filter((id) => id && id !== alreadyNotified);
+  if (!owners.length && alreadyNotified) return [];
   if (!owners.length) {
     logger.warn("QQ request notification skipped because no owner is configured", {}, "qq");
     return [];
@@ -10236,6 +10243,12 @@ async function applyQqBracketActionClaims(event, text, {
   image = false,
   allowRefusal = false
 } = {}) {
+  const friendWarning = checkQqFriendClaim(text, qqTurnActionEvidence.get(event), targetUserId || event.senderId);
+  if (friendWarning) {
+    return allowRefusal
+      ? { refused: true, reason: friendWarning + "请只描述 QQ 实际确认的状态，查询用 inspect_friend。", notes: [] }
+      : { text: friendWarning, notes: [] };
+  }
   const claims = findQqBracketActionClaims(text);
   if (!claims.length) return { text, notes: [] };
   const unbacked = findUnbackedQqActionClaims(claims, {
@@ -14803,7 +14816,13 @@ async function sendQqTaskProgressMessage(event, progress, { replyScope = null } 
 
 function logQqNativeToolEvent(toolEvent = {}) {
   const sourceEvent = toolEvent.sourceEvent || null;
-  if (toolEvent.ok) addQqTurnActionEvidence(sourceEvent, qqActionEvidenceKey(toolEvent));
+  if (toolEvent.ok && toolEvent.result?.friendStatus) {
+    const target = parseFriendCommand(toolEvent.result.command?.replace(/^\//, ""))?.targetId;
+    if (target) addQqTurnActionEvidence(sourceEvent, `friend:${toolEvent.result.friendStatus}:${target}`);
+  }
+  if (toolEvent.ok && (toolEvent.toolAction !== "add_friend" || ["requested", "friend"].includes(toolEvent.result?.friendStatus))) {
+    addQqTurnActionEvidence(sourceEvent, qqActionEvidenceKey(toolEvent));
+  }
   const targetEvent = toolEvent.targetEvent || sourceEvent;
   const targetScopeId = String(toolEvent.scopeId || getQqLogScopeId(targetEvent) || "") || null;
   const details = buildQqOperationLogDetails(sourceEvent, {

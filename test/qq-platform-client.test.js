@@ -284,7 +284,7 @@ test("a configured backend never probes the protocol side", async () => {
 test("LLBot friend requests come back in the social bridge's result shape", async () => {
   const { calls, postAction } = recorder({
     send_friend_request: (payload) => payload.user_id === "1001"
-      ? { ok: true, status: 200, body: { status: "ok", retcode: 0, data: { status: "pending_approval", verification_mode: "验证信息后审核" } } }
+      ? { ok: true, status: 200, body: { status: "ok", retcode: 0, data: { target_id: "1001", status: "outgoing_pending", verification_mode: "验证信息后审核" } } }
       : payload.user_id === "1002"
         ? { ok: false, status: 200, body: { status: "failed", retcode: 200, message: "verification_required", data: { questions: ["你是谁"] } }, error: "verification_required" }
         : { ok: false, status: 404, body: { status: "failed", retcode: 404, message: "send_friend_request API 不存在" }, error: "missing" }
@@ -293,7 +293,7 @@ test("LLBot friend requests come back in the social bridge's result shape", asyn
   assert.equal(client.supports("addFriend"), true);
   const sent = await client.call("addFriend", { target_id: "1001", message: "hi", answer: "" });
   assert.equal(sent.ok, true);
-  assert.equal(sent.body.status, "pending_approval");
+  assert.equal(sent.body.status, "outgoing_pending");
   assert.deepEqual(calls[0].payload, { user_id: "1001", message: "hi", answer: "" });
   const question = await client.call("addFriend", { target_id: "1002" });
   assert.equal(question.body.error, "verification_required");
@@ -310,4 +310,21 @@ test("LLBot join requests map the Hub payload and keep the bridge result shape",
   const result = await client.call("joinGroup", { target_id: "100200", message: "你好", answer: "你好" });
   assert.equal(result.body.status, "pending_approval");
   assert.deepEqual(calls[0], { action: "join_group_request", payload: { group_id: "100200", message: "你好", answer: "你好" }, options: {} });
+});
+
+test("friend operations preserve the group, inspect without writing and require a matching receipt", async () => {
+  const { calls, postAction } = recorder({
+    inspect_friend_request: { ok: true, body: { status: "ok", retcode: 0, data: { status: "ready", target_id: "123456" } } },
+    send_friend_request: ({ user_id }) => ({ ok: true, body: user_id === "123456" ? {} :
+      { status: "ok", retcode: 0, data: { target_id: "999999", status: "outgoing_pending" } } })
+  });
+  const client = createQqPlatformClient({ backend: "llbot", postAction });
+  const params = { target_id: "123456", group_id: "223456" };
+  assert.equal((await client.call("inspectFriend", params)).ok, true);
+  assert.equal((await client.call("addFriend", { ...params, allow_add_back: true })).ok, false);
+  assert.equal(calls[1].payload.allow_add_back, true);
+  assert.equal((await client.call("addFriend", { target_id: "123457" })).ambiguous, true);
+  assert.deepEqual(calls.map((item) => item.action), ["inspect_friend_request", "send_friend_request", "send_friend_request"]);
+  assert.equal(calls[0].payload.group_id, "223456");
+  assert.equal(calls[1].payload.group_id, "223456");
 });

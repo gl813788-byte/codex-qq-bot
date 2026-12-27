@@ -105,6 +105,21 @@ function bridgeShapedResponse(result) {
   return { ...result, body, unavailable: Boolean(result?.unsupported) };
 }
 
+function friendTarget(params) {
+  return { user_id: params.target_id ?? params.user_id, ...(params.group_id ? { group_id: params.group_id } : {}) };
+}
+
+// An HTTP 200 (possibly with a missing body) is insufficient for a write.
+function friendResponse(result, params, inspect = false) {
+  const response = bridgeShapedResponse(result);
+  if (!result.ok) return response;
+  const body = response.body;
+  if (result.body?.status === "ok" && result.body.retcode === 0 &&
+      String(body.target_id) === String(friendTarget(params).user_id) &&
+      (["already_friend", "incoming_pending", "outgoing_pending", "add_back_available"].includes(body.status) || (inspect && body.status === "ready"))) return response;
+  return { ...response, ok: false, ambiguous: true, body: { ok: false, error: "friend_request_unconfirmed" } };
+}
+
 function contactTarget(params = {}) {
   const groupId = String(params.group_id ?? "").trim();
   const userId = String(params.user_id ?? "").trim();
@@ -153,6 +168,7 @@ const napcat = Object.freeze({
       { resolve: requestDecisionWithDoubt }
     ],
     listPendingRequests: { bridge: "pending-requests" },
+    inspectFriend: { bridge: "inspect-friend" },
     addFriend: { bridge: "add-friend" },
     joinGroup: { bridge: "join-group" },
     fetchCustomFaces: [{ action: "fetch_custom_face_detail" }, { action: "fetch_custom_face" }],
@@ -187,11 +203,17 @@ const llbot = Object.freeze({
     getMiniAppArk: { action: "get_mini_app_ark" },
     addCustomFace: { action: "add_custom_face" },
     getFriendRequests: { action: "get_friend_requests" },
-    // Experimental: QQ's legacy add-friend request; QQ may refuse it.
+    inspectFriend: {
+      action: "inspect_friend_request", payload: friendTarget,
+      response: (result, params) => friendResponse(result, params, true)
+    },
     addFriend: {
       action: "send_friend_request",
-      payload: (params) => ({ user_id: params.target_id ?? params.user_id, message: params.message ?? "", answer: params.answer ?? "" }),
-      response: bridgeShapedResponse
+      payload: (params) => ({
+        ...friendTarget(params), message: params.message ?? "", answer: params.answer ?? "",
+        ...(params.allow_add_back === true ? { allow_add_back: true } : {})
+      }),
+      response: friendResponse
     },
     // Experimental: QQ's legacy join request (GroupMngReq).
     joinGroup: {

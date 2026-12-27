@@ -39,10 +39,13 @@ test("normalizeOneBotRequest normalizes friend and group requests", () => {
     user_id: 998877,
     comment: "问题：项目口令\n答案：OpenAI"
   });
+  const addBack = normalizeOneBotRequest({ post_type: "request", request_type: "friend", sub_type: "add_back", flag: "u_friend", user_id: 667788 });
+  assert.match(formatQqRequestEntry(addBack), /免验证加回/);
   assert.equal(doubt.subType, "doubt");
   assert.equal(doubt.verificationQuestion, "项目口令");
   assert.equal(doubt.verificationAnswer, "OpenAI");
   assert.match(formatQqRequestEntry(doubt), /可疑好友申请/);
+  assert.doesNotMatch(formatQqRequestEntry(doubt, { brief: true }), /OpenAI|口令|998877/);
 
   const bounded = normalizeOneBotRequest({
     post_type: "request",
@@ -130,4 +133,23 @@ test("an expired request leaves the pending list and says so", async () => {
   const reloaded = createQqRequestStore({ filePath: join(dir, "requests.json") });
   await reloaded.load();
   assert.equal(reloaded.list({ status: "all" })[0].status, "expired");
+});
+
+test("a fresh application with a reused UID survives old webhook replays and reloads", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "qq-reapply-"));
+  const filePath = join(dir, "requests.json");
+  const store = createQqRequestStore({ filePath });
+  const payload = { post_type: "request", request_type: "friend", user_id: 123456, flag: "u_friend", time: 1700000000 };
+  const first = await store.record(payload);
+  await store.update(first.entry.id, { status: "rejected", handledAt: new Date(1700000010000).toISOString() });
+  assert.equal((await store.record(payload)).isNew, false);
+  const second = await store.record({ ...payload, time: 1700000030, comment: "new" });
+  assert.equal(second.isNew, true);
+  assert.notEqual(first.entry.id, second.entry.id);
+  assert.equal((await store.record({ ...payload, comment: "old" })).isNew, false);
+  const reload = createQqRequestStore({ filePath });
+  await reload.load();
+  assert.equal(reload.list().length, 1);
+  assert.equal(reload.find(first.entry.id).status, "rejected");
+  assert.equal(reload.find(second.entry.id).comment, "new");
 });

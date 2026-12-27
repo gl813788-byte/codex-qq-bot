@@ -38,7 +38,7 @@ export function normalizeOneBotRequest(payload, { now = () => new Date() } = {})
   if (!requestType || !flag) return null;
   const subType = requestType === "group"
     ? (payload.sub_type === "invite" ? "invite" : "add")
-    : (payload.sub_type === "doubt" ? "doubt" : "add");
+    : (payload.sub_type === "doubt" ? "doubt" : payload.sub_type === "add_back" ? "add_back" : "add");
   const key = `${requestType}:${subType}:${flag}`;
   const receivedAt = now().toISOString();
   const comment = String(payload.comment || "").trim().slice(0, 500);
@@ -96,7 +96,20 @@ export function createQqRequestStore({ filePath, maxEntries = 200 }) {
     const normalized = normalizeOneBotRequest(payload);
     if (!normalized) return { entry: null, isNew: false };
     const index = entries.findIndex((entry) => entry.key === normalized.key);
-    if (index >= 0) {
+    const previous = entries[index];
+    // LLBot uses the peer UID as the flag for *every* request by that peer.
+    // Give a later application its own id, keeping the old decision intact.
+    const later = previous && normalized.requestType === "friend" && previous.status !== "pending"
+      && normalized.eventTime > 0 && normalized.eventTime > (previous.eventTime || 0)
+      && normalized.eventTime > Math.floor(Date.parse(previous.handledAt || previous.updatedAt) / 1000)
+      && (!previous.userId || previous.userId === normalized.userId);
+    if (later) {
+      normalized.id = createHash("sha256").update(normalized.key + ":" + normalized.eventTime).digest("hex").slice(0, 10);
+    } else if (previous) {
+      if (normalized.requestType === "friend" && (previous.status !== "pending" ||
+          (normalized.eventTime && normalized.eventTime < previous.eventTime))) {
+        return { entry: { ...previous }, isNew: false };
+      }
       entries[index] = {
         ...entries[index],
         userId: normalized.userId || entries[index].userId,
@@ -109,9 +122,10 @@ export function createQqRequestStore({ filePath, maxEntries = 200 }) {
         source: normalized.source || entries[index].source,
         updatedAt: normalized.updatedAt
       };
-      entries.unshift(entries.splice(index, 1)[0]);
+      const entry = entries[index];
+      if (normalized.requestType !== "friend") entries.unshift(entries.splice(index, 1)[0]);
       await save();
-      return { entry: { ...entries[0] }, isNew: false };
+      return { entry: { ...entry }, isNew: false };
     }
     entries.unshift(normalized);
     entries = entries.slice(0, maxEntries);
@@ -157,15 +171,16 @@ export function createQqRequestStore({ filePath, maxEntries = 200 }) {
   return { load, record, list, find, update };
 }
 
-export function formatQqRequestEntry(entry) {
+export function formatQqRequestEntry(entry, { brief = false } = {}) {
   if (!entry) return "未知申请";
   const kind = entry.requestType === "friend"
-    ? entry.subType === "doubt" ? "可疑好友申请" : "好友申请"
+    ? entry.subType === "doubt" ? "可疑好友申请" : entry.subType === "add_back" ? "免验证加回" : "好友申请"
     : entry.subType === "invite" ? "群邀请" : "入群申请";
   const target = entry.requestType === "friend"
     ? `${entry.requesterNickname ? `${entry.requesterNickname} ` : ""}QQ ${entry.userId || "未知"}`
     : `${entry.requesterNickname ? `${entry.requesterNickname} ` : ""}${entry.userId ? `QQ ${entry.userId}` : "未知用户"}${entry.groupId ? ` / ${entry.groupName ? `${entry.groupName} ` : ""}群 ${entry.groupId}` : ""}`;
   const status = { pending: "待处理", approved: "已同意", rejected: "已拒绝", expired: "已失效" }[entry.status] || entry.status;
+  if (brief) return `#${entry.id} ${kind}｜${status}`;
   const commentLabel = entry.requestType === "friend"
     ? entry.subType === "doubt" ? "可疑原因" : "验证信息"
     : entry.subType === "invite" ? "附言" : "回答/申请说明";
@@ -190,7 +205,7 @@ function normalizeStoredEntry(entry) {
   const requestType = entry?.requestType === "friend" || entry?.requestType === "group" ? entry.requestType : "";
   const subType = requestType === "group"
     ? entry?.subType === "invite" ? "invite" : "add"
-    : entry?.subType === "doubt" ? "doubt" : "add";
+    : entry?.subType === "doubt" ? "doubt" : entry?.subType === "add_back" ? "add_back" : "add";
   const flag = boundedString(entry?.flag, 512);
   if (!requestType || !flag) return null;
   return {

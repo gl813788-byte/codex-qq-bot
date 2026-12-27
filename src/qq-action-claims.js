@@ -179,3 +179,20 @@ export function formatQqUnbackedActionRefusal(claims = []) {
   });
   return `这条没有发出。${lines.join("；")}。不打算真的做，就把这个括号删掉再发。`;
 }
+
+// A conversation can mention requests without making one. Only guard
+// first-person completion claims, leaving questions and instructions alone.
+export function checkQqFriendClaim(text, evidence = new Set(), target = "") {
+  const clauses = String(text || "").split(/[，,。！!\n]/u).map((part) => part.trim())
+    .filter((part) => !/[?？]|(?:吗|没|没有|了没|了嘛)$/u.test(part));
+  const has = (kind) => evidence.has("friend:" + kind + ":" + target);
+  for (const clause of clauses) {
+    const confirmed = /^(?:我|咱俩|我们)?(?:已经|刚刚?|早就|都)?(?:加回你了|加上你(?:好友)?了|跟你是好友了|是好友了|通过了你的好友申请|同意了你的好友申请|加你为好友了|加好友成功)/u;
+    const sent = /^(?:我)?(?:已经|刚刚?|刚才|早就|都)?(?:给你|向你)?(?:加你(?:好友)?了|加了你(?:好友)?|发(?:了|过|出|送)(?:了)?(?:个|一条)?好友申请|好友申请(?:我)?(?:已经|刚刚?|已)?(?:发出|发过去|发送|发给你|发|提交)(?:了|啦|咯)|申请加你(?:好友)?了)/u;
+    if (confirmed.test(clause) && !has("friend")) return "还没从 QQ 好友列表确认加上了。";
+    if (sent.test(clause) && !has("requested") && !(has("friend") && !clause.includes("申请"))) {
+      return "还没确认好友申请发出，先别重复发。";
+    }
+  }
+  return "";
+}

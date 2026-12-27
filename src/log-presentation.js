@@ -973,7 +973,7 @@ const detailValuesZh = Object.freeze({
     "agent.turn": "Agent 回复轮次", "agent.tool": "QQ 工具调用", "agent.native_tool": "引擎工具调用", "agent.codex_drawing": "Codex 代画", "agent.capacity": "模型启动余量检查", "session.send": "跨会话发送",
     "history.search": "聊天记录搜索",
     "administrator.add": "添加 Bot 管理员", "administrator.remove": "移除 Bot 管理员",
-    "friend.add": "主动加好友", "group.join": "主动加群", "settings.update": "更新设置", "settings.persist": "配置持久化",
+    "friend.add": "主动加好友", "friend.inspect": "查询好友状态", "group.join": "主动加群", "settings.update": "更新设置", "settings.persist": "配置持久化",
     "interest.follow_up_batch": "连续对话兴趣合批", "learning.language_statistics": "语言与标点统计",
     "learning.snapshot": "自适应学习快照", "learning.style_review": "语言风格复盘",
     "learning.global_persona": "全局人设更新", "memory.scope_summary": "范围记忆总结",

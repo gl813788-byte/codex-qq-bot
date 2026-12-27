@@ -58,3 +58,18 @@ test("the refusal names the tool and stripping leaves no empty bubble", () => {
   assert.equal(stripQqBracketActionClaims("（戳回去）正犯困呢", all.filter((claim) => claim.kind === "sticker")), "（戳回去）正犯困呢", "only the given claims go");
   assert.equal(stripQqBracketActionClaims("a\n##\n（戳）\n##\nb", findQqBracketActionClaims("（戳）"), { bubbleSeparator: "##" }), "a\n##\nb");
 });
+
+import { checkQqFriendClaim } from "../src/qq-action-claims.js";
+
+test("friend request and friendship claims require separate evidence for the addressee", () => {
+  const evidence = new Set(["friend:requested:123456"]);
+  assert.ok(checkQqFriendClaim("我已经发了好友申请", evidence, "999999"));
+  assert.equal(checkQqFriendClaim("好友申请已发送了", evidence, "123456"), "");
+  assert.ok(checkQqFriendClaim("我加上你了", evidence, "123456"));
+  evidence.add("friend:friend:123456");
+  assert.equal(checkQqFriendClaim("我加上你了", evidence, "123456"), "");
+  assert.equal(checkQqFriendClaim("我加你了", new Set(["friend:friend:123456"]), "123456"), "");
+  for (const message of ["加你了吗", "好友申请发了吗？", "我没发好友申请", "如果加你了就告诉我"]) {
+    assert.equal(checkQqFriendClaim(message), "");
+  }
+});
