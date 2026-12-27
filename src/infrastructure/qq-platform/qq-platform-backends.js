@@ -127,6 +127,8 @@ const napcat = Object.freeze({
   description: "NapCatQQ OneBot 11 plus its extensions and the optional social bridge.",
   routes: Object.freeze({
     ...onebot11.routes,
+    setAccountProfile: { action: "set_qq_profile" },
+    setAccountAvatar: { action: "set_qq_avatar" },
     getCredentials: {
       action: "get_credentials",
       // NapCat names the bkn `token`; the contract uses OneBot's `csrf_token`.
@@ -165,6 +167,8 @@ const llbot = Object.freeze({
   description: "LuckyLilliaBot (LLBot, formerly LLOneBot) OneBot 11 plugin plus modules/llbot-extensions.",
   routes: Object.freeze({
     ...onebot11.routes,
+    setAccountProfile: { action: "set_qq_profile" },
+    setAccountAvatar: { action: "set_qq_avatar" },
     getGroupHistory: { action: "get_group_msg_history", payload: (params) => ({ ...params, reverseOrder: Boolean(params.reverse_order) }) },
     getFriendHistory: { action: "get_friend_msg_history", payload: (params) => ({ ...params, reverseOrder: Boolean(params.reverse_order) }) },
     poke: pokeRoutes(),

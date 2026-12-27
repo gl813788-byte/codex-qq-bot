@@ -42,6 +42,8 @@ npm run ncc -- setup
 
 已有 `data/settings.json` 时不要再次复制示例文件。
 
+人格数据保存在 `data/qq-bot-personality.json`。`opinions` 按会话隔离。`accountPolicy` 绑定当前 QQ 账号，默认关闭，仅在本机仪表盘单独保存。昵称和签名各可配置最多 20 条候选，分别限制 12 字和 48 字，留空关闭该项。公开资料还受自主调整开关和分项锁控制。
+
 ## `data/settings.json`
 
 最小可用配置：

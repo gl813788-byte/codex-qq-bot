@@ -29,6 +29,8 @@ function operation(group, action, description, { write = false } = {}) {
 
 export const QQ_PLATFORM_OPERATIONS = Object.freeze({
   // Account
+  setAccountProfile: operation("account", null, "Update our own nickname or personal_note.", { write: true }),
+  setAccountAvatar: operation("account", null, "Set our avatar from a verified local drawing.", { write: true }),
   getLoginInfo: operation("account", "get_login_info", "Logged-in account: data.user_id, data.nickname."),
   getVersionInfo: operation("account", "get_version_info", "Protocol side name and version: data.app_name, data.app_version."),
   getCredentials: operation("account", "get_credentials", "Cookies for a QQ web domain ({ domain }): data.cookies, data.bkn/csrf_token."),

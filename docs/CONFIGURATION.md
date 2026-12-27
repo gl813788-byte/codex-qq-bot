@@ -42,6 +42,8 @@ npm run ncc -- setup
 
 Do not copy the example over an existing settings file.
 
+The personality store `data/qq-bot-personality.json` keeps scoped `opinions` and a login-bound `accountPolicy`. Public updates default to off. Save them separately on the local dashboard. Supply up to 20 nickname and bio choices each, limited to 12 and 48 characters respectively. Empty lists disable that field. The self-adjustment switch and individual locks also apply.
+
 ## Persistent settings
 
 Minimal configuration:

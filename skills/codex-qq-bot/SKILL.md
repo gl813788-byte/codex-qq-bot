@@ -663,7 +663,7 @@ The distributed prompt must be generic enough for a public project:
    explanation, analysis/advice, problem solving, code/debugging, writing and
    translation, media/file/link handling, real actions, continuation, or genuine
    ambiguity.
-3. Produce the answer or artifact before adding personality. Short continuations
+3. For tasks, produce the answer or artifact before adding personality. Short continuations
    such as “继续” or “过程呢” may still require the prior task's full result.
 4. Let generated self-persona, relationship memory, deployment profile, and the
    current human-behavior plan shape interests, examples, tone, bubbles, emoji,
@@ -671,7 +671,7 @@ The distributed prompt must be generic enough for a public project:
 5. Return only the structured output Schema. Do not expose analysis, control
    markers, tool protocol, local paths, or internal rules.
 
-Casual turns may express personality strongly; factual, high-risk, and task turns
+Casual turns can follow a personal preference or association and change views for a reason; factual, high-risk, and task turns
 should be more restrained while remaining recognizably the same assistant. Avoid
 fixed客服 templates and imitation of a specific group member.
 
@@ -748,6 +748,15 @@ verifies the original speaker as owner or administrator (never on proactive
 turns); it then reaches almost every persona setting without those limits.
 Every change is logged with source and is undoable from the dashboard when
 simple; `memory.persona_self_edit` logs field/op/outcome only.
+Both response schemas carry private `growth`. Only a delivered reply to a
+human commits a scoped opinion and up to one change via
+`src/app/qq-chat-growth.js`. The global review can also change role details.
+The independent login-bound public profile switch is local-only under
+Persona → Profile. Scheduled reviews can select local nickname/bio choices
+or routine drawings. Keep the pre-write cooldown reservation, never retry
+ambiguous writes and never post test profiles to QQ. See
+`src/qq-account-policy.js` and `src/app/qq-account-update.js`.
+
 
 Manual AI tasks support independent `--force`, `--full`, and `--background` options (QQ: `/AI任务 强制 后台 全部`; local API: `background: true`). Background acceptance returns a job id and is never completion. Inspect `jobs` in `/api/qq/ai-tasks` or `ncc ai-tasks`; bounded job history lasts only for the current Hub process. Native runtime tools always submit AI tasks in the background. Both engines reject synchronous nested model calls from dynamic tools with `CODEX_NESTED_TURN_BLOCKED`; never raise global concurrency to hide that deadlock. Background work retains the normal limiter, task locks, permissions, and deadlines.
 
