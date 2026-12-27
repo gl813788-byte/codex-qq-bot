@@ -10,7 +10,7 @@ import {
 
 test("QQ agent output schema is strict and covers reply addressing and attachments", () => {
   assert.equal(qqAgentOutputSchema.additionalProperties, false);
-  assert.deepEqual(qqAgentOutputSchema.required, ["innerThought", "status", "text", "bubbles", "reply", "attachments", "sticker", "affinity", "mood"]);
+  assert.deepEqual(qqAgentOutputSchema.required, ["innerThought", "status", "text", "bubbles", "reply", "attachments", "sticker", "affinity", "growth", "mood"]);
   assert.deepEqual(qqAgentOutputSchema.properties.affinity.properties.delta.enum, [-3, -2, -1, 0, 1, 2, 3]);
   // The private inner monologue is generated before anything visible.
   assert.equal(Object.keys(qqAgentOutputSchema.properties)[0], "innerThought");
@@ -99,7 +99,7 @@ test("a structured sticker becomes its own final bubble and inner state is never
 
 test("when the model speaks through qq_chat.send its final output carries nothing visible", () => {
   assert.equal(qqAgentToolModeOutputSchema.additionalProperties, false);
-  assert.deepEqual(qqAgentToolModeOutputSchema.required, ["innerThought", "status", "affinity", "mood"]);
+  assert.deepEqual(qqAgentToolModeOutputSchema.required, ["innerThought", "status", "affinity", "growth", "mood"]);
   for (const visible of ["text", "bubbles", "reply", "attachments", "sticker"]) {
     assert.equal(Object.hasOwn(qqAgentToolModeOutputSchema.properties, visible), false, visible);
   }

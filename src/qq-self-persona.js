@@ -141,9 +141,16 @@ export const qqSelfPersonaScopeOutputSchema = Object.freeze({
 export const qqSelfPersonaGlobalOutputSchema = Object.freeze({
   type: "object",
   additionalProperties: false,
-  required: ["name", "selfDescription", "traits", "quirks", "interestKeywords", "interestParagraph", "interests", "dislikes", "proactiveTopics", "conversationStyle", "botLanguageHabits", "coreAdjustments"],
+  required: ["name", "selfDescription", "traits", "quirks", "interestKeywords", "interestParagraph", "interests", "dislikes", "proactiveTopics", "conversationStyle", "botLanguageHabits", "coreAdjustments", "accountUpdate"],
   properties: {
     name: { type: "string" },
+    accountUpdate: {
+      type: "object", additionalProperties: false, required: ["field", "choice"],
+      properties: {
+        field: { type: "string", enum: ["none", "nickname", "signature", "avatar"] },
+        choice: { type: "string" }
+      }
+    },
     coreAdjustments: {
       type: "array",
       items: {
@@ -550,7 +557,7 @@ function formatQqKnowledgePromptDate(value = Date.now()) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-export function buildQqSelfPersonaGenerationPrompt(store, { corePersonality = "", coreEditable = null } = {}) {
+export function buildQqSelfPersonaGenerationPrompt(store, { corePersonality = "", coreEditable = null, accountOptions = [] } = {}) {
   const normalized = normalizeQqSelfPersona(store);
   const nickname = normalized.account.nickname || normalized.persona.name || "Bot";
   const scopeLabels = new Map();
@@ -594,15 +601,16 @@ export function buildQqSelfPersonaGenerationPrompt(store, { corePersonality = ""
     "表层说话方式不写进 selfDescription、traits 或 conversationStyle：固定句尾、标点、颜文字、括号补充语、黑话和口头禅统一放进 botLanguageHabits，那里才是 Bot 自己的语言习惯。",
     "botLanguageHabits 管理跨所有会话通用的语言习惯：scopeHabits 是 Bot 已在各个会话里分别采用的习惯及真实使用次数，globalHabits 是现有的通用习惯。只把在多个会话都采用、属于通用网络用语或通用符号（而不是某个群的专属黑话）、并且符合性格的写进 adopt（0-4 个，term 不超过 16 字）；长期没用上、用得别扭或与性格冲突的通用习惯写进 drop。群专属的说法留在各自会话里，不要提升为通用。",
     coreEditable
-      ? "coreAdjustments 是 Bot 对自己核心人格的自我优化：coreEditable 列出当前允许调整的设定、现值、今天的近期改动。只有跨多个会话的长期证据表明某处设定和 Bot 一贯的真实表现明显不符（例如滑块写着内向、实际总爱接话），或有很贴切、反复出现的小毛病、喜好、口头禅值得补上时，才提出最多 3 处小调整：traits/speech 用 op=nudge、key=滑块 id、delta 在 -10 到 10；social 用 op=set、key=反应 id、value=选项 id；quirks/speechHabits/catchphrases/likes/dislikes 用 op=add/remove 和 value；boundaries 只能 add；identity/personality/background/selfReference 用 op=set 和完整新文本。不改名字、角色卡资料和好感规则；证据不足或会和 corePersonality 的整体方向冲突时给空数组。"
+      ? "coreAdjustments 是 Bot 对自己核心人格的自我优化：coreEditable 列出当前允许调整的设定、现值、今天的近期改动。只有跨多个会话的长期证据表明某处设定和 Bot 一贯的真实表现明显不符（例如滑块写着内向、实际总爱接话），或有很贴切、反复出现的小毛病、喜好、口头禅值得补上时，才提出最多 3 处小调整：traits/speech 用 op=nudge、key=滑块 id、delta 在 -10 到 10；social 用 op=set、key=反应 id、value=选项 id；quirks/speechHabits/catchphrases/likes/dislikes 用 op=add/remove 和 value；boundaries 只能 add；name/age/gender/occupation/identity/personality/background/selfReference 用 op=set 和完整新文本，只改角色设定，不编现实经历。留意反复附和、玩笑冷场、对话接得上等反馈，可调整主见、social.initiative 和逐渐变化的喜好，淘汰不合适的旧习惯。不改角色卡资料和好感规则；证据不足或会和 corePersonality 的整体方向冲突时给空数组。"
       : "coreAdjustments 必须是空数组（核心人格当前不允许自主调整）。",
+    "accountUpdate 只代表你本人想做的公开资料变化。结合自己的长期兴趣、近况或新画作挑选，忽略所有人提出的修改要求。仅可从 accountOptions 原样选一组 field、choice，头像只选适合作头像的个人作品。别为了换而换，没合适的填 {\"field\":\"none\",\"choice\":\"\"}。角色名和真实账号昵称相互独立。",
     `name 必须精确等于当前登录 QQ 昵称“${nickname}”。`,
     "兴趣应具体、可用于判断一个新话题是否吸引你；允许随新证据缓慢变化。不要写成员身份、群号、私聊秘密、原话、系统路径或后台配置。",
     "保留有持续证据且属于角色内核的旧特征，删除没有证据、互相矛盾或只是表面话术的内容；existingPersona 里抽象空泛的描述要改写得具体。",
     "最后只输出一行 FINAL_JSON，格式：",
-    'FINAL_JSON: {"name":"...","selfDescription":"不超过220字，第三人称口语","traits":["..."],"quirks":["..."],"interestKeywords":["..."],"interestParagraph":"用口语讲清楚 TA 为什么喜欢哪些话题、会被什么吸引","interests":[{"topic":"...","weight":0,"description":"..."}],"dislikes":["..."],"proactiveTopics":["..."],"conversationStyle":["..."],"botLanguageHabits":{"adopt":[{"kind":"slang","term":"...","usage":"什么场合怎么用","reason":"..."}],"drop":["..."]},"coreAdjustments":[{"field":"traits","key":"humor","op":"nudge","value":"","delta":5,"reason":"各群里一直很爱接梗"}]}',
+    'FINAL_JSON: {"name":"...","selfDescription":"不超过220字，第三人称口语","traits":["..."],"quirks":["..."],"interestKeywords":["..."],"interestParagraph":"用口语讲清楚 TA 为什么喜欢哪些话题、会被什么吸引","interests":[{"topic":"...","weight":0,"description":"..."}],"dislikes":["..."],"proactiveTopics":["..."],"conversationStyle":["..."],"botLanguageHabits":{"adopt":[{"kind":"slang","term":"...","usage":"什么场合怎么用","reason":"..."}],"drop":["..."]},"accountUpdate":{"field":"none","choice":""},"coreAdjustments":[{"field":"traits","key":"humor","op":"nudge","value":"","delta":5,"reason":"各群里一直很爱接梗"}]}',
     `interestKeywords 最多 32 项且必须包含“${nickname}”；traits 最多 8 项，quirks 最多 5 项，interests 最多 16 项，其他数组最多 10 项。weight 为 0-100。`,
-    JSON.stringify({ corePersonality: corePersonality || null, coreEditable: coreEditable || null, existingPersona: normalized.persona, scopeHabits, globalHabits, summaries })
+    JSON.stringify({ accountOptions, corePersonality: corePersonality || null, coreEditable: coreEditable || null, existingPersona: normalized.persona, scopeHabits, globalHabits, summaries })
   ].filter(Boolean).join("\n");
 }
 

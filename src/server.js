@@ -81,6 +81,9 @@ import {
   resolveInterestModelRuntimeConfig
 } from "./interest-model-provider.js";
 import { createSubscriptionModelTaskRunner } from "./infrastructure/agent/subscription-model-task.js";
+import { accountReviewOptions, configureAccountPolicy, defaultAccountChoices, normalizeAccountPolicy } from "./qq-account-policy.js";
+import { applyQqAccountUpdate } from "./app/qq-account-update.js";
+import { applyQqChatGrowth, formatQqGrowthContext } from "./app/qq-chat-growth.js";
 import { isQqAffinityCommand, parseQqAffinityCommand } from "./qq-affinity-command.js";
 import {
   applyQqModelAffinityChange,
@@ -2957,6 +2960,23 @@ async function saveQqPersonality() {
   return qqPersonalityWriter.schedule();
 }
 
+async function saveAccountPolicy(accountPolicy) {
+  if (!qqPersonalityLoadedSafely) throw new Error("Personality storage is unavailable");
+  const previous = state.qq.personality.accountPolicy;
+  state.qq.personality = { ...state.qq.personality, accountPolicy };
+  try {
+    await saveQqPersonality();
+  } catch (error) {
+    if (state.qq.personality.accountPolicy === accountPolicy) state.qq.personality = { ...state.qq.personality, accountPolicy: previous };
+    throw error;
+  }
+}
+
+function canLearnQqHabits() {
+  const profile = state.qq.personality.profile;
+  return profile.enabled && profile.selfEdit.enabled && !profile.selfEdit.locked.includes("habits");
+}
+
 function maybeScheduleQqSelfPersonaRefresh() {
   if (qqSelfPersonaRefreshPromise || shuttingDown) return qqSelfPersonaRefreshPromise;
   const failedAt = Date.parse(state.qq.selfPersona.generation?.lastAttemptAt || "");
@@ -3070,6 +3090,7 @@ async function runQqSelfPersonaScopeSummary(scope, {
   const output = await runQqSelfPersonaModelPrompt(prompt, `scope-${currentScope.kind}`);
   const summary = parseQqSelfPersonaJson(output);
   if (!summary) throw new Error("scope summarizer did not return valid FINAL_JSON");
+  if (!canLearnQqHabits()) delete summary.botLanguageHabits;
   state.qq.selfPersona = applyQqSelfPersonaScopeSummary(state.qq.selfPersona, scopeId, summary, {
     allowedUserIds: entries
       .filter((entry) => !(entry?.isAssistant || entry?.senderId === "assistant"))
@@ -3174,8 +3195,13 @@ async function runQqGlobalSelfPersonaGeneration({ force = false, source = "perio
     return { ok: false, skipped: true, reason: "至少需要一个已完成的范围总结，才能刷新全局人设。", generationPlan };
   }
   try {
+    const accountOptions = source === "periodic" && !force && qqPersonalityLoadedSafely
+      ? accountReviewOptions(state.qq.personality, state.qq.botLife.drawings, state.maintenance.oneBot)
+        .filter(({ field }) => qqPlatform.supports(field === "avatar" ? "setAccountAvatar" : "setAccountProfile"))
+      : [];
     const output = await runQqSelfPersonaModelPrompt(
       buildQqSelfPersonaGenerationPrompt(state.qq.selfPersona, {
+        accountOptions,
         corePersonality: formatQqPersonalityCoreContext(state.qq.personality, {
           assistantName: state.qq.selfPersona.account?.nickname || assistantName
         }).slice(0, 4000),
@@ -3185,6 +3211,7 @@ async function runQqGlobalSelfPersonaGeneration({ force = false, source = "perio
     );
     const persona = parseQqSelfPersonaJson(output);
     if (!persona) throw new Error("global persona generator did not return valid FINAL_JSON");
+    if (!canLearnQqHabits()) delete persona.botLanguageHabits;
     state.qq.selfPersona = applyGeneratedQqSelfPersona(state.qq.selfPersona, persona);
     const coreReview = applyQqPersonaReviewAdjustments(persona.coreAdjustments);
     await Promise.all([
@@ -3197,6 +3224,16 @@ async function runQqGlobalSelfPersonaGeneration({ force = false, source = "perio
       name: state.qq.selfPersona.persona.name,
       summarizedScopes: generationPlan.summarizedScopes
     };
+    if (accountOptions.length && !shuttingDown) {
+      const outcome = await applyQqAccountUpdate(persona.accountUpdate, {
+        offered: accountOptions, getPersonality: () => state.qq.personality, getDrawings: () => state.qq.botLife.drawings,
+        getLogin: () => shuttingDown ? null : state.maintenance.oneBot,
+        savePolicy: saveAccountPolicy, callQqPlatform, directory: qqBotDrawingsDir
+      }).catch(() => "failed");
+      if (outcome !== "skipped") logger.info("QQ account update reviewed", {
+        operation: "learning.account_update", outcome
+      }, "learning");
+    }
     logger.info("QQ global self persona updated", {
       operation: "learning.global_persona",
       outcome: "completed",
@@ -3518,7 +3555,8 @@ function buildPublicState() {
           signals,
           {
             judgeEveryMessages: state.qq.proactive.judgeEveryMessages,
-            judgeEveryMinutes: state.qq.proactive.judgeEveryMinutes
+            judgeEveryMinutes: state.qq.proactive.judgeEveryMinutes,
+            initiative: state.qq.personality.profile.enabled ? state.qq.personality.profile.social.initiative : ""
           }
         )
       }];
@@ -3957,11 +3995,19 @@ function buildDashboardPersonalityStatus() {
   const now = Date.now();
   const summary = summarizeQqPersonality(state.qq.personality, { now, ownerIds: state.qq.ownerUserIds });
   const life = state.qq.botLife;
+  const policy = normalizeAccountPolicy(state.qq.personality.accountPolicy);
   const topPerson = summary.people.find((person) => !person.isOwner) || summary.people[0] || null;
   const thoughtsByScope = {};
   for (const thought of life.thoughts || []) thoughtsByScope[thought.scopeId] = (thoughtsByScope[thought.scopeId] || 0) + 1;
   return {
     ...summary,
+    opinions: state.qq.personality.opinions || [],
+    accountPolicy: {
+      ...policy,
+      ...(!policy.userId ? defaultAccountChoices(state.maintenance.oneBot.nickname || assistantName) : {}),
+      bound: Boolean(state.maintenance.oneBot.ok && policy.userId && policy.userId === state.maintenance.oneBot.selfId),
+      supported: qqPlatform.supports("setAccountProfile") && qqPlatform.supports("setAccountAvatar")
+    },
     assistantName: state.qq.selfPersona.account?.nickname || assistantName,
     preview: {
       core: formatQqPersonalityCoreContext(state.qq.personality, {
@@ -5909,7 +5955,8 @@ async function runQqTimedAdaptiveStyleReviews({
           buildQqAdaptiveLearningSignals(group, null),
           {
             judgeEveryMessages: state.qq.proactive.judgeEveryMessages,
-            judgeEveryMinutes: state.qq.proactive.judgeEveryMinutes
+            judgeEveryMinutes: state.qq.proactive.judgeEveryMinutes,
+            initiative: state.qq.personality.profile.enabled ? state.qq.personality.profile.social.initiative : ""
           }
         )
       }, "learning");
@@ -11761,14 +11808,14 @@ async function buildModelReply(event, { replyScope = null } = {}) {
         ? "你正在继续同一个 QQ 长期会话。沿用线程中已经建立的身份、关系、稳定规则和前文，不要要求重新介绍背景。"
         : "下面是本轮由 Hub 归一化并按权限裁剪后的 QQ 上下文：先是变化很慢的设定，再是对话记录，最后是这一轮的安排和收到的消息。",
       "",
-      !persistentResume ? personalityCoreContext : null,
-      !persistentResume && personalityCoreContext ? "" : null,
+      personalityCoreContext || null,
+      personalityCoreContext ? "" : null,
       !persistentResume ? selfPersonaContext : null,
       !persistentResume && selfPersonaContext ? "" : null,
       !persistentResume ? scopeTopicContext : null,
       !persistentResume && scopeTopicContext ? "" : null,
-      !persistentResume ? languageHabitsContext : null,
-      !persistentResume && languageHabitsContext ? "" : null,
+      languageHabitsContext || null,
+      languageHabitsContext ? "" : null,
       robotProfilesContext || null,
       robotProfilesContext ? "" : null,
       persistentResume ? formatQqPersistentFusionNote({ replyDelivery }) : null,
@@ -11779,6 +11826,7 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       botLifeContext ? "" : null,
       relationshipContext || null,
       relationshipContext ? "" : null,
+      formatQqGrowthContext(state.qq.personality, { event, scopeId, text, habitsEnabled: state.qq.enhancer.enabled }),
       !persistentResume ? publicMemoryContext : null,
       !persistentResume && publicMemoryContext ? "" : null,
       includeSemanticMemory ? semanticMemoryContext : null,
@@ -13689,6 +13737,26 @@ async function processQqReplyEvent(event, options = {}) {
       }
       if (memoryReply && !commandAction?.skipMemory) {
         await rememberQqExchange(event, memoryReply);
+        if (source === "onebot" && deliveredReply && !commandAction && !error && record.send?.ok && !record.send.skipped) {
+          const growth = applyQqChatGrowth({
+            personality: state.qq.personality, habits: state.qq.selfPersona.languageHabits,
+            event, scopeId: getQqMemoryScopeId(event), delivered: deliveredReply, habitsEnabled: state.qq.enhancer.enabled
+          });
+          const writes = [];
+          if (growth.personality !== state.qq.personality) {
+            state.qq.personality = growth.personality;
+            writes.push(saveQqPersonality());
+          }
+          if (growth.habits !== state.qq.selfPersona.languageHabits) {
+            state.qq.selfPersona = { ...state.qq.selfPersona, languageHabits: growth.habits };
+            writes.push(saveQqSelfPersona());
+          }
+          if (writes.length) {
+            await Promise.all(writes).then(() => logger.info("QQ chat growth recorded", {
+              operation: "learning.chat_growth", outcome: "recorded", fields: growth.effects
+            }, "learning", qqLogContext(event))).catch(() => logger.warn("QQ chat growth save failed", {}, "learning"));
+          }
+        }
         if (deliveredReply) recordQqLanguageHabitUsageForReply(event, deliveredReply);
         if (record.send?.ok !== false && !event.qqColdProactive) {
           state.qq.conversationMemory = updateQqConversationMemoryFromExchange(
@@ -14229,7 +14297,8 @@ function getQqAdaptiveRuntimeForEvent(event) {
   const signals = getQqAdaptiveSignalsForEvent(event) || buildQqAdaptiveLearningSignals(null, null);
   const baseIntervals = getQqAdaptiveProactiveIntervals(signals, {
     judgeEveryMessages: state.qq.proactive.judgeEveryMessages,
-    judgeEveryMinutes: state.qq.proactive.judgeEveryMinutes
+    judgeEveryMinutes: state.qq.proactive.judgeEveryMinutes,
+    initiative: state.qq.personality.profile.enabled ? state.qq.personality.profile.social.initiative : ""
   });
   const relationshipInterest = getQqRelationshipInterestPlan(entries, {
     senderId: event?.senderId,
@@ -15579,6 +15648,10 @@ async function executeQqLanguageHabitTool(args, event) {
   if (ownerRequest && !(hasQqPrivilegedAccess(event) && !event.qqColdProactive && !event.qqPrivateProactive)) {
     return { ok: false, error: "只有已验证的主人或 Bot 管理员直接要求时才能代为修改语言习惯。" };
   }
+  const profile = state.qq.personality.profile;
+  if (!ownerRequest && (!profile.enabled || !profile.selfEdit.enabled || profile.selfEdit.locked.includes("habits"))) {
+    return { ok: false, error: "语言习惯自主调整已关闭或已锁定。" };
+  }
   const result = ownerRequest
     ? applyQqOwnerLanguageHabitChange(state.qq.selfPersona.languageHabits, {
       action,
@@ -15617,6 +15690,7 @@ async function executeQqLanguageHabitTool(args, event) {
     return { ok: false, error: reasons[result.reason] || "没有改动。" };
   }
   state.qq.selfPersona = { ...state.qq.selfPersona, languageHabits: result.habits };
+  event.qqSelfEdited = true;
   await saveQqSelfPersona();
   return { ok: true, reply: action === "adopt" ? `已经把“${result.habit?.term}”收为自己的习惯。` : `以后不再刻意用“${result.habit?.term}”。` };
 }
@@ -15685,7 +15759,7 @@ async function executeQqPersonaSelfEditTool(args, event) {
       disabled: "核心人格现在不允许自主调整。",
       locked: "主人锁定了这部分设定。",
       "daily-cap": "今天已经调整过 3 处了，明天再说。",
-      "invalid-field": "这个设定不能自己改（名字、角色卡资料和好感规则只由主人设置）。",
+      "invalid-field": "聊天时不能自主改这一项，角色名等身份信息只在后台复盘时自主更新。",
       "invalid-key": "key 不对，先用 view 看可用的滑块或反应 id。",
       "invalid-value": "value 无效。",
       "not-allowed": "底线只能加，不能删。",
@@ -15703,6 +15777,7 @@ async function executeQqPersonaSelfEditTool(args, event) {
     state.qq.personality = previous;
     throw error;
   }
+  event.qqSelfEdited = true;
   return {
     ok: true,
     reply: ownerRequest
@@ -17217,10 +17292,29 @@ async function handleApi(req, res) {
     return sendJson(res, 200, buildDashboardPersonalityStatus());
   }
 
+  if (req.method === "POST" && requestUrl.pathname === "/api/qq/personality/account") {
+    if (!trustedLoopbackRequest) return sendJson(res, 403, { error: "QQ account automation is local only" });
+    const body = await readBody(req, { requireJson: true });
+    const login = body.enabled === true ? await checkOneBotHealth({ force: true }) : null;
+    let policy;
+    try {
+      policy = configureAccountPolicy(state.qq.personality.accountPolicy, body, login);
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+    await saveAccountPolicy(policy);
+    return sendJson(res, 200, buildDashboardPersonalityStatus());
+  }
+
   if (req.method === "POST" && requestUrl.pathname === "/api/qq/personality") {
     const body = await readBody(req, { requireJson: true });
     const previous = state.qq.personality;
     try {
+      if (body.forgetOpinion?.at && body.forgetOpinion.scopeId) {
+        const opinions = (state.qq.personality.opinions || []).filter((item) =>
+          item.at !== body.forgetOpinion.at || item.scopeId !== body.forgetOpinion.scopeId);
+        state.qq.personality = { ...state.qq.personality, opinions };
+      }
       if (typeof body.revertSelfEdit === "string" && body.revertSelfEdit) {
         state.qq.personality = revertQqPersonaSelfEdit(state.qq.personality, body.revertSelfEdit).state;
       }

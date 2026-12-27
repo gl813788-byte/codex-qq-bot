@@ -330,6 +330,23 @@
                   <pre id="personaPreview" class="prompt-preview"></pre>
                 </details>
               </form>
+              <details class="card collapsible-card">
+                <summary><span><strong data-i18n="growthOpinions">我的看法</strong><small data-i18n="growthScope">每段聊天单独记忆，最多保留 12 条。</small></span></summary>
+                <div id="growthOpinions" class="persona-subfields"></div>
+              </details>
+              <details class="card collapsible-card">
+                <summary><span><strong data-i18n="accountAutomation">QQ 公开资料</strong><small id="accountAutomationStatus"></small></span></summary>
+                <form id="accountAutomationForm" class="persona-form">
+                  <label class="switch-label"><span class="switch"><input id="accountAutomationEnabled" type="checkbox" /><span aria-hidden="true"></span></span><em data-i18n="accountAutomationAllow">允许后台复盘更新本机登录账号的资料</em></label>
+                  <p class="muted" data-i18n="accountAutomationLimits">每 24 小时最多一次。昵称和头像各隔 7 天，头像只用作息画作。每行一个候选，留空禁用该项。</p>
+                  <div class="form-grid">
+                    <label class="field"><span data-i18n="accountNicknames">昵称候选（最多 12 字）</span><textarea id="accountNicknames" rows="4"></textarea></label>
+                    <label class="field"><span data-i18n="accountSignatures">签名候选（最多 48 字）</span><textarea id="accountSignatures" rows="4"></textarea></label>
+                  </div>
+                  <div class="form-actions"><button type="submit" class="button small primary" data-i18n="saveAccountAutomation">保存资料设置</button></div>
+                  <div id="accountAutomationHistory" class="muted"></div>
+                </form>
+              </details>
             </div>
 
             <div id="personaPanelState" class="persona-panel" hidden>

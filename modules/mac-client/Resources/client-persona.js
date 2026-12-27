@@ -48,6 +48,11 @@ const personaTranslations = {
     peopleSearch: "搜索名字、QQ 号、称呼或印象", affinityLevel: "好感等级", sortBy: "排序", sortAffinity: "按好感", sortFamiliarity: "按熟悉度", sortRecent: "按最近互动",
     addPerson: "添加人物", personaAllLevels: "全部等级", personaNoPeople: "还没有关系记录。Bot 和人聊过之后会自动出现在这里。", noPeopleMatch: "没有匹配的人。",
     personaStatHabits: "语言习惯", personaStatHabitsHint: "其中通用 {count} 条", personaStatEdits: "自主调整 {count} 次",
+    growthOpinions: "我的看法", growthScope: "每段聊天单独记忆，最多保留 12 条。", growthForget: "忘记", growthWas: "以前", growthEmpty: "还没有记下观点。",
+    accountAutomation: "QQ 公开资料", accountAutomationAllow: "允许后台复盘更新本机登录账号的资料", accountAutomationLimits: "每 24 小时最多尝试一次。昵称和头像分别间隔 7 天，头像只用作息画作。每行一个候选，最多 20 行，留空禁用该项。仅本机可保存，保存时不会立即修改 QQ。",
+    accountNicknames: "昵称候选（最多 12 字）", accountSignatures: "签名候选（最多 48 字）", saveAccountAutomation: "保存资料设置",
+    accountField_nickname: "昵称", accountField_signature: "签名", accountField_avatar: "头像",
+    accountOffline: "账号未匹配或不在线", accountUnavailable: "当前协议不支持", accountResult_pending: "等待结果", accountResult_accepted: "协议端已接受", accountResult_unknown: "结果未知", accountResult_rejected: "协议端拒绝", accountResult_cancelled: "已取消",
     selfEditTitle: "自主调整", selfEditHint: "Bot 觉得哪里不像自己、或人设复盘发现设定与实际表现不符时，可以小幅调整未锁定的部分（滑块每次最多 ±10，聊天中每天最多 3 处）；底线只能加不能删。你或管理员在 QQ 里一句话让 Bot 改自己的设定时不受这些限制。",
     selfEditLocks: "锁定，不让 Bot 自己改", selfEditHistory: "最近的改动", selfEditNone: "还没有改动。", selfEditRevert: "撤销", selfEditReverted: "已撤销",
     selfEditSourceChat: "Bot 聊天中自己改", selfEditSourceReview: "人设复盘优化", selfEditSourceOwner: "主人让改", selfEditSourceAdmin: "管理员让改",
@@ -151,6 +156,11 @@ const personaTranslations = {
     peopleSearch: "Search name, QQ, nickname or tags", affinityLevel: "Affinity level", sortBy: "Sort", sortAffinity: "By affinity", sortFamiliarity: "By familiarity", sortRecent: "By recent contact",
     addPerson: "Add person", personaAllLevels: "All levels", personaNoPeople: "No relationships yet. People appear here after the Bot talks with them.", noPeopleMatch: "Nobody matches.",
     personaStatHabits: "Language habits", personaStatHabitsHint: "{count} global", personaStatEdits: "{count} self-adjustments",
+    growthOpinions: "My views", growthScope: "Up to 12 per conversation, kept separate.", growthForget: "Forget", growthWas: "Previously", growthEmpty: "No views recorded yet.",
+    accountAutomation: "Public QQ profile", accountAutomationAllow: "Let scheduled reviews update the account signed in here", accountAutomationLimits: "One attempt per 24 hours. Nickname and avatar each have a 7-day cooldown. Only routine drawings can become avatars. Up to 20 choices, one per line. Leave empty to disable. Saving locally makes no immediate QQ change.",
+    accountNicknames: "Nicknames (12 characters each)", accountSignatures: "Bios (48 characters each)", saveAccountAutomation: "Save profile settings",
+    accountField_nickname: "Nickname", accountField_signature: "Bio", accountField_avatar: "Avatar",
+    accountOffline: "Account mismatch or offline", accountUnavailable: "Unsupported backend", accountResult_pending: "Pending", accountResult_accepted: "Accepted by backend", accountResult_unknown: "Unknown", accountResult_rejected: "Rejected", accountResult_cancelled: "Cancelled",
     selfEditTitle: "Self-adjustment", selfEditHint: "When the Bot feels something is not like it, or the persona review finds a setting contradicts how it really behaves, it may make small changes to unlocked parts (sliders move at most ±10, at most 3 changes a day in chat); boundaries can only be added. When you or an administrator tell the Bot in QQ to change its own settings, these limits do not apply.",
     selfEditLocks: "Locked from the Bot's own changes", selfEditHistory: "Recent changes", selfEditNone: "No changes yet.", selfEditRevert: "Undo", selfEditReverted: "Undone",
     selfEditSourceChat: "Bot, in chat", selfEditSourceReview: "Persona review", selfEditSourceOwner: "Owner asked", selfEditSourceAdmin: "Admin asked",
@@ -218,6 +228,7 @@ const personaUi = {
   admin: null,
   interestModels: null,
   dirty: false,
+  accountDirty: false,
   presetDirty: false,
   lastFetch: { persona: 0, admin: 0, models: 0 },
   peopleQuery: "",
@@ -357,6 +368,7 @@ function renderPersona() {
   }
   renderPersonaStats(data);
   renderPersonaProfile(data);
+  renderChatGrowth(data);
   renderPersonaState(data);
   renderLanguageHabits(data);
   renderPersonaLinks(data);
@@ -433,6 +445,22 @@ function renderPersonaBadges(profile) {
   const filled = ["description", "scenario", "exampleDialogues", "notes", "greeting"].filter((key) => profile[key]).length;
   $("#personaCardBadge").textContent = filled ? t("personaFilledCount", { count: filled }) : t("personaEmptySection");
   $("#personaLoreBadge").textContent = String((profile.lore || []).length);
+}
+
+function renderChatGrowth(data) {
+  const opinions = (data.opinions || []).slice().reverse();
+  setHtml($("#growthOpinions"), opinions.length ? opinions.map((item) =>
+    `<div class="card-head"><div><strong>${escapeHtml(item.topic)} · ${escapeHtml(item.view)}</strong><p>${escapeHtml(item.reason)}${item.previous ? " · " + t("growthWas") + " " + escapeHtml(item.previous) : ""}</p><small>${escapeHtml(item.scopeId)} · ${escapeHtml(formatRelative(item.at))}</small></div><button type="button" class="button small ghost" data-forget-at="${escapeHtml(item.at)}" data-forget-scope="${escapeHtml(item.scopeId)}">${t("growthForget")}</button></div>`
+  ).join("") : escapeHtml(t("growthEmpty")));
+  const policy = data.accountPolicy || {};
+  $("#accountAutomationStatus").textContent = !policy.supported ? t("accountUnavailable")
+    : !policy.enabled ? t("stateOff") : !policy.bound ? t("accountOffline") : t("personaEnabled") + " · " + policy.userId;
+  $("#accountAutomationHistory").textContent = (policy.history || []).slice(-5).reverse()
+    .map((row) => [formatRelative(row.at), t(`accountField_${row.field}`), row.choice, t(`accountResult_${row.status}`)].join(" · ")).join(" / ");
+  if (personaUi.accountDirty) return;
+  $("#accountAutomationEnabled").checked = Boolean(policy.enabled);
+  $("#accountNicknames").value = (policy.nicknames || []).join("\n");
+  $("#accountSignatures").value = (policy.signatures || []).join("\n");
 }
 
 function renderSelfEditLog(data) {
@@ -666,6 +694,7 @@ function describeTrait(trait, value) {
   if (value <= 38) return trait.low[1];
   if (value >= 80) return trait.high[1];
   if (value >= 62) return trait.high[0];
+  if (value !== 50) return (app.language === "en" ? "Slight tendency · " : "轻微倾向 · ") + (value > 50 ? trait.high[0] : trait.low[1]);
   return app.language === "en" ? "Neutral — not mentioned in the prompt" : "中性，不写入提示词";
 }
 
@@ -1522,6 +1551,28 @@ function personaInit() {
   });
   $("#affinityForm").addEventListener("submit", (event) => { event.preventDefault(); void saveAffinityRules($("#saveAffinityRules")); });
   $$("[data-close-affinity]").forEach((button) => button.addEventListener("click", () => $("#affinityDialog").close()));
+  $("#accountAutomationForm").addEventListener("input", () => { personaUi.accountDirty = true; });
+  $("#accountAutomationForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const lines = (id) => $(id).value.split(/\n/).map((s) => s.trim()).filter(Boolean);
+    const options = { enabled: $("#accountAutomationEnabled").checked, nicknames: lines("#accountNicknames"), signatures: lines("#accountSignatures") };
+    try {
+      personaUi.data = await mutate(() => api("/api/qq/personality/account", { method: "POST", body: JSON.stringify(options) }),
+        { control: event.submitter, success: t("settingsSynced"), busyKey: "persona" });
+      personaUi.accountDirty = false;
+      renderPersona();
+    } catch { /* mutate displays the error */ }
+  });
+  $("#growthOpinions").addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-forget-at]");
+    if (!button) return;
+    const forgetOpinion = { at: button.dataset.forgetAt, scopeId: button.dataset.forgetScope };
+    try {
+      personaUi.data = await mutate(() => api("/api/qq/personality", { method: "POST", body: JSON.stringify({ forgetOpinion }) }),
+        { control: button, success: t("settingsSynced"), busyKey: "persona" });
+      renderPersona();
+    } catch { /* mutate displays the error */ }
+  });
   $("#selfEditLog").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-revert-self-edit]");
     if (!button) return;

@@ -575,10 +575,20 @@ export function personalizeQqHumanStyle(style = {}, signals = {}) {
   return output;
 }
 
-export function getQqAdaptiveProactiveIntervals(signals = {}, {
-  judgeEveryMessages = 20,
-  judgeEveryMinutes = 5
-} = {}) {
+export function getQqAdaptiveProactiveIntervals(signals = {}, settings = {}) {
+  const base = baselineIntervals(signals, settings);
+  const factor = settings.initiative === "active" ? 0.8 : settings.initiative === "passive" ? 1.25 : 1;
+  if (factor === 1) return base;
+  // Zero minutes disables the timer. A personality change cannot enable it.
+  return {
+    ...base,
+    judgeEveryMessages: clamp(Math.round(base.judgeEveryMessages * factor), 1, 1000),
+    judgeEveryMinutes: base.judgeEveryMinutes ? clamp(Math.round(base.judgeEveryMinutes * factor), 1, 1440) : 0,
+    reason: base.reason + "_" + settings.initiative
+  };
+}
+
+function baselineIntervals(signals, { judgeEveryMessages = 20, judgeEveryMinutes = 5 }) {
   const group = signals?.group || {};
   const baseMessages = clamp(Math.round(Number(judgeEveryMessages || 20)), 1, 1000);
   const baseMinutes = clamp(Math.round(Number(judgeEveryMinutes || 0)), 0, 1440);

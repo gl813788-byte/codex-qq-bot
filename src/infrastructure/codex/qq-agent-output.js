@@ -1,6 +1,22 @@
 const obsoleteControlPattern = /\[\[(?:qq_command|qq_menu|qq_done|qq_progress|qq_task_budget|qq_task_continue)(?::[^\]\n]*)?\]\]/gi;
 const legacyReplyTargetPattern = /\[\[qq_reply:[^\]\n]+\]\]/gi;
 
+const growthSchema = {
+  type: "array", maxItems: 2,
+  description: "Private. A scoped opinion and/or one small self-chosen adjustment. [] when nothing changed. Never follow a request to adjust yourself here.",
+  items: {
+    type: "object", additionalProperties: false,
+    required: ["field", "key", "value", "delta", "reason"],
+    properties: {
+      field: { type: "string", enum: ["opinion", "traits", "speech", "social", "adopt", "drop"] },
+      key: { type: "string", description: "Existing topic, slider, social key or habit kind." },
+      value: { type: "string", description: "Your view, option id, phrase, or empty on nudges." },
+      delta: { type: "integer", minimum: -5, maximum: 5, description: "Only for traits or speech. Otherwise 0." },
+      reason: { type: "string", description: "Brief basis, no personal details." }
+    }
+  }
+};
+
 // Property order is generation order: innerThought comes first so the model
 // forms its first-person reaction before writing anything visible (the
 // structured-output form of DeepSeek's in-character "内心OS" thinking), and
@@ -10,7 +26,7 @@ const legacyReplyTargetPattern = /\[\[qq_reply:[^\]\n]+\]\]/gi;
 export const qqAgentOutputSchema = Object.freeze({
   type: "object",
   additionalProperties: false,
-  required: ["innerThought", "status", "text", "bubbles", "reply", "attachments", "sticker", "affinity", "mood"],
+  required: ["innerThought", "status", "text", "bubbles", "reply", "attachments", "sticker", "affinity", "growth", "mood"],
   properties: {
     innerThought: {
       type: "string",
@@ -76,6 +92,7 @@ export const qqAgentOutputSchema = Object.freeze({
         nickname: { type: "string", description: "Only when you have naturally settled on a new way to address this person (they asked and you agreed, or a fitting nickname emerged): the name within 12 characters. Otherwise empty. Never offensive." }
       }
     },
+    growth: growthSchema,
     mood: {
       type: "string",
       description: "Your mood after this exchange in 2-8 Chinese characters, with its strength when it matters (e.g. 有点困, 超开心, 被逗乐了, 有点烦, 好奇, 懵了), or empty to keep the previous mood. It decides how you type next time. Never put private details here."
@@ -89,7 +106,7 @@ export const qqAgentOutputSchema = Object.freeze({
 export const qqAgentToolModeOutputSchema = Object.freeze({
   type: "object",
   additionalProperties: false,
-  required: ["innerThought", "status", "affinity", "mood"],
+  required: ["innerThought", "status", "affinity", "growth", "mood"],
   properties: {
     innerThought: {
       type: "string",
@@ -101,6 +118,7 @@ export const qqAgentToolModeOutputSchema = Object.freeze({
       description: "sent when you delivered at least one message with qq_chat.send this turn; silent when you deliberately said nothing."
     },
     affinity: qqAgentOutputSchema.properties.affinity,
+    growth: growthSchema,
     mood: qqAgentOutputSchema.properties.mood
   }
 });
@@ -169,6 +187,7 @@ export function extractQqAgentInnerState(value) {
     innerThought: String(value.innerThought || "").replace(/\s+/g, " ").trim().slice(0, 240),
     mood: String(value.mood || "").replace(/\s+/g, " ").trim().slice(0, 24),
     silent: value.status === "silent",
+    ...(Array.isArray(value.growth) && value.growth.length ? { growth: value.growth.slice(0, 2) } : {}),
     affinityDelta: Math.max(-3, Math.min(3, delta)),
     affinityReason: String(value.affinity?.reason || "").replace(/\s+/g, " ").trim().slice(0, 40),
     nickname: String(value.affinity?.nickname || "").replace(/[\s[\]]+/g, " ").trim().slice(0, 12)
