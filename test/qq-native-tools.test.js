@@ -197,6 +197,7 @@ test("native tool arguments map to existing validated Hub commands", () => {
   assert.equal(mapQqNativeToolToCommand("qq_social", "act", { action: "requests", value: "同步" }), "/申请 同步");
   assert.equal(mapQqNativeToolToCommand("qq_social", "act", { action: "add_friend", target: "123456", value: "群里聊过" }), "/加好友 123456 群里聊过");
   assert.equal(mapQqNativeToolToCommand("qq_social", "act", { action: "add_friend", target: "发送者", value: "" }), "");
+  assert.equal(mapQqNativeToolToCommand("qq_social", "act", { action: "inspect_friend", target: "123456", value: "ignored" }), "/加好友 查询 123456");
 });
 
 test("native dispatcher binds the original event and deduplicates writes by call id", async () => {

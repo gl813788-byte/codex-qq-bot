@@ -167,7 +167,7 @@ LuckyLilliaBot facts on this machine:
   machine keeps the loopback link without a token.
 - This project's LLBot plugin `modules/llbot-extensions/` (package
   `luckylillia-plugin-codex-remote-contact`) adds `get_mini_app_ark`,
-  `add_custom_face`, `get_friend_requests` and experimental
+  `add_custom_face`, `get_friend_requests`, `inspect_friend_request` and experimental
   `send_friend_request` / `join_group_request` (legacy JCE
   `friendlist.addFriend` and `ProfileService.GroupMngReq`; QQ may refuse
   them). `ncc llbot` copies it into
@@ -975,18 +975,31 @@ which folds its six processes into two (main + NodeService) and saves about
 (no live X server) is cleared instead of exhausting displays `:90`-`:120`. Verify that QQ, Xvfb, and any turn-scoped Codex or Claude children are
 gone after a diagnostic stop.
 
-Proactive friend-add uses social bridge v20 routes `/inspect-friend` and
-`/add-friend` (`/加好友`, `qq_social.act add_friend`). Ordinary turns may only
-add someone who appeared in the conversation, within
-`CODEX_REMOTE_CONTACT_SOCIAL_FRIEND_REQUESTS_PER_DAY`; the friend list is
-checked first, one native request is submitted, and the reply says a request
-was sent, never that a friendship exists. Deploying the bridge needs a NapCat
+Use `/加好友 查询 QQ` or `qq_social.act inspect_friend` for a read-only check.
+Ordinary turns can only add someone seen in the current conversation and are
+limited by `CODEX_REMOTE_CONTACT_SOCIAL_FRIEND_REQUESTS_PER_DAY`. On LLBot the
+extension checks group membership before using a group source, skips existing
+requests and reads friends and the last 50 requests after a single submission.
+Pending does not prove receipt. Only a friend list entry proves friendship.
+Never retry an uncertain write automatically. Verification questions need the
+QQ client. `/申请 列表` refreshes incoming requests and reapplications get new
+IDs. Confirm approval from friends and rejection from that peer's state.
+A direct JCE submission may return code 1 even for a target that needs no
+verification. Do not retry. The peer can add the Bot from its contact card.
+For a non-initiator MeAgreeAnyone (9) record absent from a fresh friend list,
+`/申请 列表` offers 免验证加回. The owner or a Bot administrator can run
+`/申请 同意 #ID` or `/加好友 QQ` to approve that UID once. State 9 persists after
+success, so always verify using `getFriendList`. Ordinary turns and read-only
+lookups never approve records. Group request lists omit personal details.
+
+On NapCat, proactive friend-add uses social bridge v20 routes
+`/inspect-friend` and `/add-friend`. Deploying the bridge needs a NapCat
 restart (possibly a QR login): ask the owner first. Bridge routes are
 unauthenticated loopback endpoints that also refuse forwarded requests; never
 expose port 6099 through a tunnel or proxy (a remote WebUI login must forward
 only WebUI paths and close right after).
-Incoming friend requests, group invitations, and group membership requests use
-social bridge v19 or newer. `/health` must report the four
+On NapCat, incoming friend requests, group invitations and membership requests
+use social bridge v19 or newer. `/health` must report the four
 `incoming-*-request-*` capabilities. `/申请 同步` reads the bridge's pending
 request list because NapCat has no public ordinary-friend-request list action.
 For a decision, call the matching native operation exactly once and wait for it;

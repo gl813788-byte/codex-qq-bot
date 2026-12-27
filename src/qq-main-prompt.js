@@ -289,7 +289,7 @@ export function formatQqMainToolIndex({
     "- qq_knowledge：qq_knowledge.manage 长期知识；image 知识配图",
     "- qq_sticker：按情绪/场合/梗搜索、查看、标注、收藏表情包",
     "- qq_message：给消息贴表情回应、撤回自己刚发的消息；发卡片（音乐、B站视频、聊天记录、骰子、猜拳、名片）——分享歌和视频用卡片，不要在正文贴 Markdown 链接",
-    "- qq_social：拍一拍、点赞、好友/群申请、加群、QQ 空间、群管理",
+    "- qq_social：拍一拍、点赞、加好友和查询申请、好友/群申请、加群、QQ 空间、群管理",
     `- qq_search：中文网页${canSearchImages ? "、网络图片与表情包" : ""}（最新资料优先用原生 Web Search）`,
     drawsWithTool ? "- qq_draw.image：画图、改图（你不能直接生图，由 Codex 代画，一张要一两分钟）" : null,
     "- qq_media：analyze 看视频、听语音、听歌、分析音频/视频文件（可自己选 using：info 是什么、frames 画面、speech 说的话、voice 声音特点、music 音乐、subtitle 字幕、audio_file 把声音存成文件；不选就按类型自动），music 搜歌，bilibili 逛 B站（热门/搜索/视频信息和评论）；刚才几分钟内的视频/语音、QQ 文件（file-N）和本轮工作区里的文件（path）也能交给 analyze",
@@ -333,7 +333,7 @@ export function formatQqMainToolGuide({
   // false when the static index already sits in the developer instructions
   includeIndex = true
 } = {}) {
-  const actionRelevant = /(?:拍一拍|点赞|好友申请|加群|入群|群邀请|申请|QQ\s*空间|空间|动态|评论|ban|封禁|拉黑|禁言|踢人)/i.test(String(messageText || "")) || pokeEvent;
+  const actionRelevant = /(?:拍一拍|点赞|加(?:我|你)?好友|好友申请|加群|入群|群邀请|申请|QQ\s*空间|空间|动态|评论|ban|封禁|拉黑|禁言|踢人)/i.test(String(messageText || "")) || pokeEvent;
   const candidates = Array.isArray(replyStickerCandidates) ? replyStickerCandidates : [];
   const detectedPeople = (Array.isArray(memoryPeople) ? memoryPeople : [])
     .filter((person) => person?.userId && (person.summary || person.hasDetail || person.promoted))

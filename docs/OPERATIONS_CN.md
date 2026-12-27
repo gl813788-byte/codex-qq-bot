@@ -144,7 +144,9 @@ npm run ncc -- media uninstall  # 只删除本项目创建的媒体组件目录
 
 每次启动 Agent CLI（QQ 回复、后台模型任务、子代理和订阅兴趣判定）还要经过同一道本机余量闸门。Android 12+ 在 Termux 拥有超过 32 个子进程时会直接杀掉整个应用，所以在 Android 上闸门会统计存活进程数（与 memguard 显示的口径相同）加上 15 秒内刚启动回合预留的进程数，并检查可用内存。如果启动后剩余进程少于 `CODEX_REMOTE_CONTACT_AGENT_PROCESS_RESERVE`，回合会排队等待：QQ 回复最多等 `CODEX_REMOTE_CONTACT_AGENT_CAPACITY_WAIT_MS`，后台任务等其三分之一，子代理至少等 5 分钟；兴趣判定不等待，直接不批准。等不到余量的回合以 `CODEX_HOST_BUSY` 失败，而不是让 QQ、Hub 和所有 Agent 一起被杀。等待会记录为 `agent.capacity` 日志；`/api/maintenance` 的 `agent.capacity` 显示闸门状态。用 adb 关闭 Android 限制后，可设置 `CODEX_REMOTE_CONTACT_AGENT_PROCESS_LIMIT=0`。
 
-主动加好友需要 NapCat 社交桥 v20（`/health` 的 capabilities 里有 `outgoing-friend-request-submit`）。更新 `modules/napcat-social-bridge/` 后需要按 NapCat 插件流程重新部署并重启 NapCat；重启可能要求重新扫码登录，应在空闲时由主人确认后进行。桥版本过旧时 `/加好友` 会明确回答“不支持”，不会伪报成功。社交桥接口只接受本机直连，带 `X-Forwarded-For`、`CF-Connecting-IP` 等转发头的请求一律拒绝；需要远程扫码时不要把 6099 端口整体用隧道暴露出去，应只转发 WebUI 路径并在登录后立即关闭。
+LuckyLilliaBot 使用 `modules/llbot-extensions/`。更新扩展后在空闲时重启协议端。先用 `/加好友 查询 QQ号` 只读检查。扩展会核对当前群成员，用相同来源读取验证设置和提交，遇到已有待处理申请时停止。提交后只回查好友列表和最近 50 条申请。未确认时请勿重发，先到 QQ 客户端核对。错误码 1 表示 QQ 拒绝了此次提交。可让对方从 Bot 的 QQ 名片发起申请。QQ 可能将这类记录标为状态 9（免验证添加），成功加回后仍保留该值。扩展核对发起方向和最新好友列表，只有尚未加回时才显示“免验证加回”。主人或 Bot 管理员使用 `/加好友 QQ号` 时会直接同意该记录一次，随后回查好友列表，不再另发申请。可用 `/申请 列表` 补取收到的申请，或 `/申请 同步` 一并刷新群申请。
+
+使用 NapCat 时，主动加好友需要社交桥 v20（`/health` 的 capabilities 里有 `outgoing-friend-request-submit`）。更新 `modules/napcat-social-bridge/` 后需要按 NapCat 插件流程重新部署并重启 NapCat；重启可能要求重新扫码登录，应在空闲时由主人确认后进行。桥版本过旧时 `/加好友` 会明确回答“不支持”，不会伪报成功。社交桥接口只接受本机直连，带 `X-Forwarded-For`、`CF-Connecting-IP` 等转发头的请求一律拒绝；需要远程扫码时不要把 6099 端口整体用隧道暴露出去，应只转发 WebUI 路径并在登录后立即关闭。
 
 ## AI 手动任务中心
 

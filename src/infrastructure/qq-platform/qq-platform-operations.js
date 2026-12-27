@@ -81,10 +81,11 @@ export const QQ_PLATFORM_OPERATIONS = Object.freeze({
   // Friend and group requests
   getGroupSystemMessages: operation("request", "get_group_system_msg", "Pending group invitations/join requests: data.invited_requests, data.join_requests."),
   getDoubtFriendRequests: operation("request", null, "Filtered (suspicious) friend requests { count }: data[]."),
-  getFriendRequests: operation("request", null, "Ordinary friend requests { count }: data[] with flag, user_id, comment, source, state (1 = pending), time."),
+  getFriendRequests: operation("request", null, "Ordinary friend requests { count }: data[] with flag, user_id, comment, source, state (1 = pending, 9 plus can_add_back = add back), time."),
   handleRequest: operation("request", null, "Decide a request { request_type, sub_type, flag, user_id, group_id, approve, note }.", { write: true }),
   listPendingRequests: operation("request", null, "Every pending friend/group request { count }: body.requests, body.source_errors."),
-  addFriend: operation("request", null, "Send a friend request { target_id, message, answer }: body.status.", { write: true }),
+  inspectFriend: operation("request", null, "Read friend status and verification settings { target_id, group_id? }."),
+  addFriend: operation("request", null, "Send one friend request { target_id, group_id?, message, answer, allow_add_back? }: body.status.", { write: true }),
   joinGroup: operation("request", null, "Ask to join a group { group_id, message, answer }: body.status.", { write: true }),
 
   // The account's own sticker collection

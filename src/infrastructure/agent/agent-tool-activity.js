@@ -95,7 +95,7 @@ const ACTION_LABELS = Object.freeze({
   favorite: "收藏", current: "当前会话", clear: "清除", send: "发送", member: "群成员资料", group: "群资料",
   notices: "群公告", essence: "精华消息", react: "贴表情", recallable: "可撤回列表", recall: "撤回", music: "音乐卡片",
   bilibili: "B站卡片", forward: "聊天记录卡片", dice: "骰子", rps: "猜拳", contact: "名片", poke: "拍一拍", like: "点赞",
-  requests: "申请列表", join_group: "加群", add_friend: "加好友", qzone_recent: "看空间动态", qzone_publish: "发说说",
+  requests: "申请列表", join_group: "加群", add_friend: "加好友", inspect_friend: "查询好友状态", qzone_recent: "看空间动态", qzone_publish: "发说说",
   qzone_comment: "评论说说", ban: "禁言", unban: "解除禁言", group_admin: "群管理"
 });
 
