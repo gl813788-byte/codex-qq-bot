@@ -105,9 +105,39 @@ export function buildImpressionSemanticItems(profiles = []) {
   })).filter((item) => item.summary || item.detail);
 }
 
+// "Same as last time" contains no topic words. Anchor the last few
+// personal notes in the authoritative stores, even with a cold search index.
+// Never infer the speaker from a quote, a mention, a nickname or another chat.
+export function selectQqSpeakerNotes(event, { knowledge, shortTermNotes } = {}) {
+  const sender = normalizeId(event.senderId);
+  const group = normalizeId(event.groupId);
+  if (!sender || sender === String(event.selfId) || (event.groupId && !group)
+    || event.qqColdProactive || event.qqPrivateProactive || event.qqSubagentReport) return [];
+  const scopeId = group || "private:" + sender;
+  const variants = [];
+  for (const entry of knowledge?.entries || []) {
+    if (entry.kind !== "note") continue;
+    for (const variant of entry.variants || []) {
+      const scope = variant.scope;
+      if (scope?.userId !== sender) continue;
+      if (group ? scope.type !== "group-member" || scope.groupId !== group : scope.type !== "member") continue;
+      variants.push({ ...entry, variants: [variant], updatedAt: variant.updatedAt || entry.updatedAt });
+    }
+  }
+  variants.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const notes = (shortTermNotes?.[scopeId] || [])
+    .filter((item) => item.status !== "archived" && String(item.createdBy) === sender)
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  return [
+    ...buildKnowledgeSemanticItems({ entries: variants.slice(0, 3) }),
+    ...buildShortTermSemanticItems({ [scopeId]: notes.slice(0, 2) })
+  ];
+}
+
 export function formatSemanticMemoryPrompt(items = [], {
   title = "相关记忆摘要（语义检索）",
-  detailCommand = "/统一记忆 印象详细",
+  detailCommand = "qq_memory.person_detail（限本轮识别的人物）",
+  toolsEnabled = true,
   currentScopeId = ""
 } = {}) {
   const seen = new Set();
@@ -115,27 +145,35 @@ export function formatSemanticMemoryPrompt(items = [], {
   const lines = [];
   for (const item of Array.isArray(items) ? items : []) {
     const key = String(item.id || `${item.layer}:${item.scopeType}:${item.scopeId}:${item.summary}`);
-    const summaryKey = `${item.userId || ""}:${String(item.summary || "").normalize("NFKC").toLowerCase().replace(/\s+/g, "")}`;
+    const summaryKey = `${item.layer}:${item.scopeId || ""}:${item.userId || ""}:${String(item.summary || "").normalize("NFKC").toLowerCase().replace(/\s+/g, "")}`;
     if (seen.has(key) || seenSummaries.has(summaryKey) || !item.summary) continue;
     seen.add(key);
     seenSummaries.add(summaryKey);
     const label = formatSemanticItemLabel(item, currentScopeId);
-    lines.push(`- [${label}] ${item.title ? `${item.title}：` : ""}${item.summary}`);
+    const ref = item.layer === "short-term" && item.metadata?.entryId ? "#" + item.metadata.entryId + " " : "";
+    const who = item.userId && ["knowledge", "impression"].includes(item.layer) ? "QQ " + item.userId + " · " : "";
+    lines.push(`- [${label}] ${who}${ref}${item.title ? `${item.title}：` : ""}${item.summary}`);
   }
   if (!lines.length) return "";
   return [
     `${title}：`,
     "Hub 已按当前群、私聊和本轮明确识别的人物过滤，并对同一记忆去重；已提升人物可带来其他会话的相关摘要。这里只提供简短描述，旧内容不得覆盖当前消息。",
     ...lines,
-    items.some((item) => item.layer === "impression")
-      ? `需要印象完整描述时再调用 ${detailCommand}，不要凭摘要补写细节。`
+    toolsEnabled && items.some((item) => item.layer === "short-term") ? "短期详情用 qq_memory.short_term detail，value 填 #编号。改约定用 overwrite，extra 填新内容。" : null,
+    toolsEnabled && items.some((item) => item.layer === "impression")
+      ? `需要人物印象详细内容时再调用 ${detailCommand}，不要凭摘要补写细节。`
       : null
   ].filter(Boolean).join("\n");
 }
 
 function formatSemanticItemLabel(item, currentScopeId) {
   if (item.layer === "short-term") return "短期";
-  if (item.layer === "knowledge") return "长期知识";
+  if (item.layer === "knowledge") {
+    if (item.kind === "meme") return "梗知识";
+    if (item.scopeType === "group-member") return "本群个人约定";
+    if (item.scopeType === "member") return "个人知识";
+    return "长期知识";
+  }
   if (item.layer === "impression") return "人物简述";
   if (item.kind === "personProfile") return "统一人物";
   if (item.kind === "personSession") {

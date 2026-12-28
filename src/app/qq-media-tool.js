@@ -108,17 +108,46 @@ export async function executeQqMediaAnalyzeTool(args = {}, deps = {}) {
     && source.value.file === deps.nativeVoiceFile) {
     return { ok: true, reply: "这条语音已附在本轮原生音频输入里，直接听即可。需要单独转写时指定 using=speech。" };
   }
-  const infoOnly = requested.modes.length > 0 && requested.modes.every((mode) => mode === "info");
+  const target = source.value;
+  const modes = requested.modes.length ? requested.modes : chooseQqMediaAutoModes(target.mediaKind);
+  // A validated, immutable turn source may arrive again via another selector
+  // or call id. Don't cache a mutable workspace path, exports or image data.
+  const reusable = !isFileSource(target) && !modes.includes("audio_file");
+  const key = reusable && JSON.stringify([
+    target.mediaKind, target.candidate?.file || target.file || target.url || target.selector,
+    target.site, target.id, [...modes].sort(), Number(args.from) || 0, Number(args.to) || 0, Number(args.maxSheets) || 2
+  ]);
+  state.reads ||= new Map();
+  if (key && state.reads.has(key)) {
+    const prior = await state.reads.get(key);
+    assertActive();
+    return prior;
+  }
+  const infoOnly = modes.length === 1 && modes[0] === "info";
   if (infoOnly && state.parses >= MAX_PARSES_PER_TURN) return { ok: false, error: `本轮已经解析了 ${MAX_PARSES_PER_TURN} 次，先根据已有结果回应。` };
   if (!infoOnly && state.analyses >= MAX_ANALYSES_PER_TURN) return { ok: false, error: `本轮已经看/听了 ${MAX_ANALYSES_PER_TURN} 次，先根据已经看到听到的回应。` };
   if (infoOnly) state.parses += 1;
   else state.analyses += 1;
-  try {
-    return await analyzeSource(source.value, requested.modes, args, deps);
-  } catch (error) {
+  const work = analyzeSource(target, requested.modes, args, deps).catch((error) => {
     assertActive();
-    return { ok: false, error: describeMediaFailure(error, modeVerb(requested.modes[0] || (source.value.mediaKind === "video" ? "frames" : source.value.mediaKind === "song" ? "music" : "speech"))) };
+    return { ok: false, error: describeMediaFailure(error, modeVerb(modes[0])) };
+  });
+  if (key) {
+    const receipt = work.then((result) => {
+      if (!result.ok) {
+        if (!isMediaAccessFailure(result.error)) state.reads.delete(key);
+        return result;
+      }
+      return { ok: true, reply: "本轮已用同样方式处理过这段媒体，请沿用上次返回的内容和画面。需要新信息时换时间段或分析方式。\n" + result.reply.slice(0, 1200) };
+    });
+    state.reads.set(key, receipt);
+    receipt.catch(() => state.reads.delete(key));
   }
+  return work;
+}
+
+function isMediaAccessFailure(message) {
+  return /HTTP(?: Error)?\s*(?:403|412|429)\b|Unable to download webpage|需要登录才能|视频不可用|平台暂时无法访问该媒体/i.test(String(message));
 }
 
 function modeVerb(mode) {
@@ -1089,8 +1118,15 @@ async function ensureVideoFile(source, workDir, deps) {
   if (source.kind === "qq_video") {
     path = await deps.fetchQqVideo(source.candidate || source, { outputDir: workDir, signal: deps.signal });
   } else {
-    const result = await deps.runtime.downloadLink(source.url, { outputDir: join(workDir, "download"), signal: deps.signal });
-    path = result.path;
+    state.blockedDownloads ||= new Set();
+    if (state.blockedDownloads.has(key)) throw new Error("本轮该链接已被平台拒绝，换分析方式也无法下载。");
+    try {
+      const result = await deps.runtime.downloadLink(source.url, { outputDir: join(workDir, "download"), signal: deps.signal });
+      path = result.path;
+    } catch (error) {
+      if (key && isMediaAccessFailure(error?.message)) state.blockedDownloads.add(key);
+      throw error;
+    }
   }
   if (key) state.files.set(key, path);
   return path;
@@ -1189,6 +1225,9 @@ function describeMediaFailure(error, verb) {
   if (code === "MEDIA_UNAVAILABLE") return String(error.message);
   if (code === "MUSIC_TIMEOUT") return `音乐平台接口超时，这次没能${verb}；可以晚点再试。`;
   if (code === "MEDIA_PARSE_FAILED") return `${String(error.message).slice(0, 200)}。可能需要登录 cookie、链接已失效，或这条不是视频；如实说没解析出来。`;
+  if (isMediaAccessFailure(error?.message) || String(error?.message).includes("本轮该链接已被平台拒绝")) {
+    return "平台暂时无法访问该媒体，本轮不要重复下载。可用已有简介或字幕，明确区分资料和亲眼所见、亲耳所听。";
+  }
   const message = String(error?.message || error || "").replace(/\/[^\s'"]+/g, "[path]").slice(0, 200);
   return `没能${verb}：${message || "未知错误"}。如实告诉对方，不要假装${verb === "看视频" ? "看过" : "听到"}。`;
 }

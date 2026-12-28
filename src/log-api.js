@@ -93,7 +93,7 @@ function compactEntry(entry) {
     "source", "action", "operation", "scopeType", "scopeId", "sourceScopeId", "targetScopeId", "targetType",
     "actorRole", "actorUserId", "toolNamespace", "toolName", "toolAction", "toolCallId", "toolRound", "errorCode",
     "entryId", "variantId", "title", "titles", "matchedTerms",
-    "appliedCount", "rejectedCount", "removedCount", "entryCount", "scopeCount", "titleCount", "slangCount", "variantCount",
+    "appliedCount", "rejectedCount", "removedCount", "entryCount", "scopeCount", "titleCount", "slangCount", "memeCount", "variantCount",
     "matchedTitleCount", "recordedHitCount", "contextExtendedCount", "hitCount", "totalHits", "recentHits", "retainedOccurrenceCount",
     "deleted", "modelDecision", "modelDurationMs", "modelTemperature", "modelOutput", "outputChars", "outputTruncated",
     "reviewPipeline", "reviewStage", "interestRecommendation", "interestComplexity", "interestEvidenceConcerns", "interestModelOutput",

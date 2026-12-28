@@ -10,6 +10,7 @@ export function buildQqKnowledgeStoreLogDetails(store, details = {}) {
     migrated: Boolean(details.migrated),
     writable: details.writable !== false,
     titleCount: normalized.entries.length,
+    memeCount: normalized.entries.filter((entry) => entry.kind === "meme").length,
     slangCount: normalized.entries.filter((entry) => entry.kind === "slang").length,
     variantCount: normalized.entries.reduce((total, entry) => total + entry.variants.length, 0),
     groupCount: Object.keys(normalized.groups).length,

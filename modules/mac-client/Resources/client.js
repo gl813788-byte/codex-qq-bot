@@ -63,7 +63,7 @@ const translations = {
     memoryPeople: "人物", peopleTotal: "人物", peopleWithAvatar: "已获取头像", peopleDescribed: "头像已描述", peoplePending: "待描述头像", noPeople: "还没有人物印象或头像记录。", showMorePeople: "显示更多（还有 {count} 位）",
     avatarFeatures: "头像特征", avatarStatusDescribed: "特征已记录", avatarStatusStale: "已换头像，待更新", avatarStatusPending: "待描述", avatarStatusUnavailable: "头像未获取", avatarPreviousFeatures: "曾用头像", avatarFetchedAt: "头像获取于 {time}", avatarAlt: "{name} 的头像", avatarDescribedMeta: "{source} · {time}", avatarSourceAgent: "主模型记录", avatarSourceBackground: "后台任务记录", avatarSourceDashboard: "网页记录", personImpression: "人物印象", personImpressionDetail: "完整印象", robotTag: "机器人", personMessages: "{count} 条消息",
     knowledgeTitles: "知识标题", knowledgeVariants: "范围解释", knowledgeSlang: "黑话", knowledgeReviews: "审查记录",
-    knowledgeSearch: "搜索标题、含义、群或成员", knowledgeKind: "知识类型", knowledgeAllKinds: "全部类型", knowledgeKindSlang: "黑话", knowledgeKindNote: "知识", knowledgeScope: "适用范围", knowledgeAllScopes: "全部范围", knowledgeGlobal: "全局", knowledgeGroup: "群", knowledgeMember: "成员", knowledgeGroupMember: "群内成员", knowledgeSortLabel: "排序方式", knowledgeSortUpdated: "最近更新", knowledgeSortFrequency: "出现频率", knowledgeSortTitle: "标题", newKnowledge: "新建知识",
+    knowledgeSearch: "搜索标题、含义、群或成员", knowledgeKind: "知识类型", knowledgeAllKinds: "全部类型", knowledgeKindSlang: "黑话", knowledgeKindMeme: "梗知识", knowledgeKindNote: "知识", knowledgeScope: "适用范围", knowledgeAllScopes: "全部范围", knowledgeGlobal: "全局", knowledgeGroup: "群", knowledgeMember: "成员", knowledgeGroupMember: "群内成员", knowledgeSortLabel: "排序方式", knowledgeSortUpdated: "最近更新", knowledgeSortFrequency: "出现频率", knowledgeSortTitle: "标题", newKnowledge: "新建知识",
     knowledgeAll: "全部知识", knowledgeNotes: "普通知识", knowledgePendingReview: "待审查", knowledgeResults: "{count} 个标题", knowledgeNoEntries: "没有符合条件的知识。", knowledgeEmptyHint: "知识会随总结自动写入，也可以在这里手动添加。", knowledgeCreateFirst: "添加第一条知识", knowledgeNoSelection: "从列表中选择一条知识，查看含义、范围与出现记录。",
     knowledgeDefinition: "含义与内容", knowledgeStatistics: "出现统计", knowledgeHitCount: "累计出现", knowledgeLastSeen: "最近出现", knowledgeAliases: "别名", knowledgeEvidence: "最近语境", knowledgeReviewState: "模型审查", knowledgeReviewHealthy: "当前无需删除审查", knowledgeNeverSeen: "还没有在聊天中出现过",
     editKnowledge: "编辑", deleteKnowledge: "删除", deleteKnowledgeTitle: "删除这条知识", deleteKnowledgeMessage: "确定删除“{value}”在当前范围内的解释吗？其他群或成员的解释不受影响。", knowledgeDeleted: "知识已删除", knowledgeSaved: "知识已保存",
@@ -139,7 +139,7 @@ const translations = {
     memoryPeople: "People", peopleTotal: "People", peopleWithAvatar: "Avatars fetched", peopleDescribed: "Avatars described", peoplePending: "Awaiting description", noPeople: "No person impressions or avatars yet.", showMorePeople: "Show more ({count} left)",
     avatarFeatures: "Avatar features", avatarStatusDescribed: "Features recorded", avatarStatusStale: "Avatar changed, update pending", avatarStatusPending: "Awaiting description", avatarStatusUnavailable: "Avatar not fetched", avatarPreviousFeatures: "Previous avatars", avatarFetchedAt: "Avatar fetched {time}", avatarAlt: "Avatar of {name}", avatarDescribedMeta: "{source} · {time}", avatarSourceAgent: "Recorded by main model", avatarSourceBackground: "Recorded by background task", avatarSourceDashboard: "Recorded on dashboard", personImpression: "Impression", personImpressionDetail: "Full impression", robotTag: "Robot", personMessages: "{count} messages",
     knowledgeTitles: "Titles", knowledgeVariants: "Scoped meanings", knowledgeSlang: "Slang", knowledgeReviews: "Reviews",
-    knowledgeSearch: "Search titles, meanings, groups or members", knowledgeKind: "Type", knowledgeAllKinds: "All types", knowledgeKindSlang: "Slang", knowledgeKindNote: "Note", knowledgeScope: "Scope", knowledgeAllScopes: "All scopes", knowledgeGlobal: "Global", knowledgeGroup: "Group", knowledgeMember: "Member", knowledgeGroupMember: "Member in group", knowledgeSortLabel: "Sort", knowledgeSortUpdated: "Recently updated", knowledgeSortFrequency: "Frequency", knowledgeSortTitle: "Title", newKnowledge: "New knowledge",
+    knowledgeSearch: "Search titles, meanings, groups or members", knowledgeKind: "Type", knowledgeAllKinds: "All types", knowledgeKindSlang: "Slang", knowledgeKindMeme: "Memes", knowledgeKindNote: "Note", knowledgeScope: "Scope", knowledgeAllScopes: "All scopes", knowledgeGlobal: "Global", knowledgeGroup: "Group", knowledgeMember: "Member", knowledgeGroupMember: "Member in group", knowledgeSortLabel: "Sort", knowledgeSortUpdated: "Recently updated", knowledgeSortFrequency: "Frequency", knowledgeSortTitle: "Title", newKnowledge: "New knowledge",
     knowledgeAll: "All knowledge", knowledgeNotes: "Notes", knowledgePendingReview: "Pending review", knowledgeResults: "{count} titles", knowledgeNoEntries: "No knowledge matches these filters.", knowledgeEmptyHint: "Knowledge is written with summaries, or you can add it here.", knowledgeCreateFirst: "Add the first item", knowledgeNoSelection: "Select an item to see its meaning, scope and occurrences.",
     knowledgeDefinition: "Meaning", knowledgeStatistics: "Occurrences", knowledgeHitCount: "Total hits", knowledgeLastSeen: "Last seen", knowledgeAliases: "Aliases", knowledgeEvidence: "Recent context", knowledgeReviewState: "Model review", knowledgeReviewHealthy: "No deletion review needed", knowledgeNeverSeen: "Not seen in chat yet",
     editKnowledge: "Edit", deleteKnowledge: "Delete", deleteKnowledgeTitle: "Delete this knowledge", deleteKnowledgeMessage: "Delete the meaning of “{value}” in this scope? Other groups and members keep theirs.", knowledgeDeleted: "Knowledge deleted", knowledgeSaved: "Knowledge saved",
@@ -185,7 +185,7 @@ const app = (() => {
     peopleLimit: 60,
     memoryQuery: restoredUiState.memoryQuery || "",
     knowledgeQuery: restoredUiState.knowledgeQuery || "",
-    knowledgeKind: ["all", "slang", "note"].includes(restoredUiState.knowledgeKind) ? restoredUiState.knowledgeKind : "all",
+    knowledgeKind: ["all", "slang", "meme", "note"].includes(restoredUiState.knowledgeKind) ? restoredUiState.knowledgeKind : "all",
     knowledgeScope: ["all", "global", "group", "member", "group-member"].includes(restoredUiState.knowledgeScope) ? restoredUiState.knowledgeScope : "all",
     knowledgeSort: ["updated", "frequency", "title"].includes(restoredUiState.knowledgeSort) ? restoredUiState.knowledgeSort : "updated",
     selectedKnowledgeEntryId: restoredUiState.selectedKnowledgeEntryId || "",
@@ -266,7 +266,7 @@ function loadDashboardUiState() {
       activeMemoryTab: ["qq", "people"].includes(parsed.activeMemoryTab) ? parsed.activeMemoryTab : "unified",
       memoryQuery: boundedUiText(parsed.memoryQuery, 200),
       knowledgeQuery: boundedUiText(parsed.knowledgeQuery, 240),
-      knowledgeKind: ["all", "slang", "note"].includes(parsed.knowledgeKind) ? parsed.knowledgeKind : "all",
+      knowledgeKind: ["all", "slang", "meme", "note"].includes(parsed.knowledgeKind) ? parsed.knowledgeKind : "all",
       knowledgeScope: ["all", "global", "group", "member", "group-member"].includes(parsed.knowledgeScope) ? parsed.knowledgeScope : "all",
       knowledgeSort: ["updated", "frequency", "title"].includes(parsed.knowledgeSort) ? parsed.knowledgeSort : "updated",
       selectedKnowledgeEntryId: boundedUiText(parsed.selectedKnowledgeEntryId, 120),
@@ -1822,6 +1822,7 @@ function renderKnowledge() {
     { label: t("knowledgeTitles"), value: formatNumber(allEntries.length), icon: icons.knowledge },
     { label: t("knowledgeVariants"), value: formatNumber(variants.length), icon: icons.trace },
     { label: t("knowledgeSlang"), value: formatNumber(allEntries.filter((entry) => entry.kind === "slang").length), icon: icons.channels },
+    { label: t("knowledgeKindMeme"), value: formatNumber(allEntries.filter((entry) => entry.kind === "meme").length), icon: icons.knowledge },
     { label: t("knowledgeReviews"), value: formatNumber(reviews.length), icon: icons.shieldCheck }
   ].map(statCard).join(""));
   const entries = visibleKnowledgeEntries();
@@ -1833,13 +1834,14 @@ function renderKnowledge() {
 }
 
 function renderKnowledgeIndex(entries, variants) {
-  const kindCounts = { all: entries.length, slang: entries.filter((entry) => entry.kind === "slang").length, note: entries.filter((entry) => entry.kind === "note").length };
+  const kindCounts = { all: entries.length, meme: entries.filter((entry) => entry.kind === "meme").length, slang: entries.filter((entry) => entry.kind === "slang").length, note: entries.filter((entry) => entry.kind === "note").length };
   const scopeCounts = Object.fromEntries(["global", "group", "member", "group-member"].map((type) => [type, variants.filter((variant) => variant.scope?.type === type).length]));
   const item = (value, label, count, selected, attribute) => `<button class="index-item ${selected ? "active" : ""}" type="button" ${attribute}="${escapeHtml(value)}"><span>${escapeHtml(label)}</span><em>${escapeHtml(formatNumber(count))}</em></button>`;
   setHtml($("#knowledgeIndex"), `
     <div class="index-group"><span class="index-label">${escapeHtml(t("knowledgeKind"))}</span>
       ${item("all", t("knowledgeAll"), kindCounts.all, app.knowledgeKind === "all", "data-knowledge-kind")}
       ${item("slang", t("knowledgeKindSlang"), kindCounts.slang, app.knowledgeKind === "slang", "data-knowledge-kind")}
+      ${item("meme", t("knowledgeKindMeme"), kindCounts.meme, app.knowledgeKind === "meme", "data-knowledge-kind")}
       ${item("note", t("knowledgeNotes"), kindCounts.note, app.knowledgeKind === "note", "data-knowledge-kind")}
     </div>
     <div class="index-group"><span class="index-label">${escapeHtml(t("knowledgeScope"))}</span>
@@ -1859,7 +1861,7 @@ function renderKnowledgeList(entries, selected) {
     const variants = entry.visibleVariants;
     const scopes = [...new Set(variants.map((variant) => knowledgeScopeName(variant.scope?.type)))];
     return `<button class="knowledge-card ${entry.id === selected.entry?.id ? "active" : ""}" type="button" data-knowledge-entry="${escapeHtml(entry.id)}" data-knowledge-variant="${escapeHtml(variants[0]?.id || "")}">
-      <span class="knowledge-card-top"><span class="kind-tag ${escapeHtml(entry.kind)}">${escapeHtml(entry.kind === "slang" ? t("knowledgeKindSlang") : t("knowledgeKindNote"))}</span>${runExtensionHook("knowledgeBadge", entry).join("")}<time>${escapeHtml(formatRelative(entry.updatedAt))}</time></span>
+      <span class="knowledge-card-top"><span class="kind-tag ${escapeHtml(entry.kind)}">${escapeHtml(entry.kind === "meme" ? t("knowledgeKindMeme") : entry.kind === "slang" ? t("knowledgeKindSlang") : t("knowledgeKindNote"))}</span>${runExtensionHook("knowledgeBadge", entry).join("")}<time>${escapeHtml(formatRelative(entry.updatedAt))}</time></span>
       <strong>${escapeHtml(entry.title)}</strong>
       <p>${escapeHtml(variants[0]?.content || "")}</p>
       <span class="knowledge-card-foot"><span>${scopes.map((scope) => `<span class="kind-tag">${escapeHtml(scope)}</span>`).join("")}</span><span>${knowledgeEntryImageCount(entry) ? `${escapeHtml(t("knowledgeImageCount", { count: knowledgeEntryImageCount(entry) }))} · ` : ""}${escapeHtml(t("knowledgeHitValue", { count: knowledgeEntryHits(entry) }))}</span></span>
@@ -1878,7 +1880,7 @@ function renderKnowledgeInspector(entry, variant, reviewHistory) {
   const review = reviewHistory.filter((item) => item.entryId === entry.id && item.variantId === variant.id).at(-1);
   setHtml(root, `<article class="inspector">
     <header class="inspector-head">
-      <div><span class="kind-tag ${escapeHtml(entry.kind)}">${escapeHtml(entry.kind === "slang" ? t("knowledgeKindSlang") : t("knowledgeKindNote"))}</span><h3>${escapeHtml(entry.title)}</h3></div>
+      <div><span class="kind-tag ${escapeHtml(entry.kind)}">${escapeHtml(entry.kind === "meme" ? t("knowledgeKindMeme") : entry.kind === "slang" ? t("knowledgeKindSlang") : t("knowledgeKindNote"))}</span><h3>${escapeHtml(entry.title)}</h3></div>
       <div class="inspector-actions"><button class="button small ghost" type="button" data-edit-knowledge="${escapeHtml(entry.id)}" data-knowledge-variant="${escapeHtml(variant.id)}">${escapeHtml(t("editKnowledge"))}</button><button class="button small ghost text-danger" type="button" data-delete-knowledge="${escapeHtml(entry.id)}" data-knowledge-variant="${escapeHtml(variant.id)}">${escapeHtml(t("deleteKnowledge"))}</button></div>
     </header>
     ${(entry.variants || []).length > 1 ? `<div class="variant-tabs" aria-label="${escapeHtml(t("knowledgeVariants"))}">${entry.variants.map((item) => `<button class="${item.id === variant.id ? "active" : ""}" type="button" data-knowledge-entry="${escapeHtml(entry.id)}" data-knowledge-variant="${escapeHtml(item.id)}">${escapeHtml(knowledgeScopeName(item.scope?.type))}</button>`).join("")}</div>` : ""}
@@ -2354,7 +2356,7 @@ function openKnowledgeEditor(entryId = "", variantId = "") {
   $("#knowledgeGroupName").value = found?.variant.scope?.groupName || "";
   $("#knowledgeUserId").value = found?.variant.scope?.userId || "";
   $("#knowledgeUserName").value = found?.variant.scope?.userName || "";
-  $("#knowledgeKind").disabled = Boolean(found);
+  $("#knowledgeKind").disabled = (found?.entry.variants.length || 0) > 1;
   $("#knowledgeScopeType").disabled = Boolean(found);
   $("#knowledgeGroupId").readOnly = Boolean(found);
   $("#knowledgeUserId").readOnly = Boolean(found);

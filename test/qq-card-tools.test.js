@@ -149,3 +149,15 @@ test("contact cards send whatever segment the protocol side's shareContact retur
   assert.match(refused.reply || refused.error || "", /不支持发名片/);
   assert.equal(unsupported.sent.length, 0);
 });
+
+test("different call ids cannot replay a card, while two games are still two plays", async () => {
+  const { deps, sent } = makeDeps();
+  const music = { action: "music", songId: "45678", platform: "netease" };
+  const both = await Promise.all([executeQqCardAction(music, deps), executeQqCardAction(music, deps)]);
+  assert.equal(both.filter((result) => result.reused).length, 1);
+  assert.equal(sent.length, 1);
+  assert.equal(deps.event.qqCardCount, 1);
+  const game = makeDeps();
+  for (let n = 0; n < 2; n++) await executeQqCardAction({ action: "dice" }, game.deps);
+  assert.equal(game.sent.length, 2);
+});

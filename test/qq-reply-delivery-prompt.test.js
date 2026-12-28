@@ -16,15 +16,18 @@ test("unknown delivery modes read as a final reply", () => {
 });
 
 test("final-reply turns keep the single structured reply wording", () => {
-  assert.equal(
-    formatQqReplyCompletionInstruction({ privateChat: true }),
-    "请按输出 Schema 提交要发送到 QQ 私聊里的最终回复。不要追加服务式追问或“我还能继续帮你”的结尾。"
-  );
-  assert.equal(
-    formatQqReplyCompletionInstruction({}),
-    "请按输出 Schema 提交要发送到 QQ 群里的最终回复。不要追加服务式追问或“我还能继续帮你”的结尾。"
-  );
-  assert.match(formatQqReplyCompletionInstruction({ privateProactive: true }), /^现在只输出一句/);
+  assert.match(formatQqReplyCompletionInstruction({ privateChat: true }), /输出 Schema.*私聊里的最终回复/);
+  assert.match(formatQqReplyCompletionInstruction({}), /输出 Schema.*群里的最终回复/);
+  for (const replyDelivery of ["tool", "final"]) {
+    const optional = formatQqReplyCompletionInstruction({ replyDelivery, proactive: true });
+    assert.match(optional, /收尾.*旧梗.*silent/);
+    assert.doesNotMatch(formatQqReplyCompletionInstruction({ replyDelivery }), /可选的群聊接话/);
+  }
+  for (const replyDelivery of ["tool", "final"]) {
+    const open = formatQqReplyCompletionInstruction({ privateProactive: true, replyDelivery });
+    assert.match(open, /说完整，可以分气泡/);
+    assert.doesNotMatch(open, /只输出一句|发一句/);
+  }
   assert.match(formatQqReplyCompletionInstruction({ coldProactive: true }), /就输出；/);
   assert.match(formatQqSteeredBatchInstruction(), /统一回复/);
   assert.match(formatQqPersistentFusionNote(), /最终只输出一份统一回复/);

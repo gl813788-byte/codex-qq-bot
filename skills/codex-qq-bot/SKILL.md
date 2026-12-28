@@ -529,11 +529,24 @@ refactor with a behavior change.
   per day in `data/qq-bot-life.json`; owner/administrator requests are not.
   `/发动态 … | 图片=输出` attaches only pictures from this turn's output
   directory (including this thread's newly generated images), revalidated.
-- Routine variety: kinds are surf/video/music/read/browse/learn/qzone/post/
+- Routine variety uses recent activity counts and skips duplicate plans.
+  Kinds are surf/meme/video/music/read/browse/learn/qzone/post/
   draw/chat; the planner gets a random day flavor, suggested kinds, yesterday's
   kinds and recent experiences, and each segment says `online`. Spontaneous
   cold-group/private outreach is skipped (`routine_offline`) while the current
   segment is offline; replies are unaffected.
+- Surfing can follow Bilibili discovery into `qq_media.analyze` with a
+  `bili-N` selector. Metadata alone does not establish a viewing experience.
+  The isolated `meme` segment uses the activity budget once per routine day,
+  up to four distinct web queries, and at least two matching result URLs.
+  `src/app/qq-meme-study.js` permits at most one new public entry, never
+  replacement or eviction. Never put chat context in this task.
+- `src/qq-proactive-topics.js` varies openings with recent actual outreach.
+  Prompt the main model to avoid invented skits and unsupported memes.
+  Keep source checks in knowledge ingestion. Neither delivery path needs a
+  second model pass. Cancel stale outreach when activity resumes. The first
+  speaker after an explicit group topic can enter normal follow-up judgment
+  without a reply target.
 - Planned chats: `kind=chat` names one `contact` (`private:QQ`/`group:ID`)
   from the candidates offered to the planner (names, relationship labels,
   timing, never message text); the parser drops others and caps them at
@@ -556,6 +569,26 @@ refactor with a behavior change.
   favorite) follows measured human rates from `data/qq-human-actions.json`
   (anonymous, per scope, the Bot's own actions excluded) or defaults; it is a
   suggestion, and actions still count only after tool success.
+- Keep the compact interaction guide in `src/qq-turn-actions.js` aligned with
+  the authorized specs on new and resumed turns. Only successful gesture
+  types enter the five-minute conversation history (last four). Identical
+  reactions, pokes and cards share per-event receipts via
+  `src/app/qq-turn-effects.js`. Preserve separate plays of dice and rps.
+  A visible gesture can finish a turn without a text announcement.
+- The speaker fallback in `src/unified-memory/qq-memory-items.js` supplements
+  semantic hits with three recent personal notes and two active short-term
+  notes. Keep group-member, private and current-speaker checks. Search the
+  full permitted knowledge range before limiting results. Preserve short-term
+  ids for detail and overwrite, including on fused follow-ups.
+- `qq_self.memory` uses `src/qq-self-memory.js` and the existing Bot life writer.
+  Only the active original reply scope can search, remember or forget.
+  Keep notes local to that scope (32 per scope, 512 total, up to three in
+  the prompt), separate from persona changes, task execution and transient
+  thoughts. Never log note contents. Test concurrent writes and rollback.
+- Incoming sticker labels remain drafts until an explicit favorite. Match
+  inspected and saved bytes before applying tags. Repeated immutable media
+  analyses reuse a text receipt only after source authorization. Keep file
+  revalidation and permit different windows, modes and exports.
 - `qq_sticker.manage` searches the merged sticker catalog on demand (the
   prompt carries only its size) and returns stable `#ref`s derived from the
   label store's identity; `inspect` returns real visual input in the same tool
@@ -645,8 +678,9 @@ refactor with a behavior change.
   and rate limits are not blindly retried.
 - Punctuation and functional-phrase counters produce only group/member
   candidates and assign no meaning. Summary/style main-model tasks merge every
-  stable term, phrase, or punctuation meaning into the existing scoped `slang`
-  knowledge variants. Language profiles retain only structural usage,
+  stable term, phrase, or punctuation meaning into scoped `slang` variants.
+  Keep memes in `meme`. Automatic writes require actual group member text
+  or web search results. Never use the Bot's own outputs as evidence. Language profiles retain only structural usage,
   confidence/evidence, boundaries, and knowledge-title references;
   deterministic fallback must not manufacture slang meaning.
 - Keep these paths observable through structured operations:
@@ -735,15 +769,23 @@ single-reply turns) (`social.bracket_action`). `src/qq-bot-expression.js` turns 
 this turn's typing ideas (more short bubbles, “！！！” bursts, a “？”-only
 bubble, a bracketed action, fewer words), lists words/openers/endings the Bot
 wore out in the scope (words humans there also keep using are topic, not tic)
-and a rotating set of fresh expressions. Chat turns only, suggestions only: the
-Hub never rewrites model text. Developer instructions carry no speaker, QQ
+and suggests up to two alternatives when it finds repetition. Watch for
+brackets and punctuation bursts that the Bot uses far more often than people
+in that conversation. Typing cues are optional and only apply to chat. Developer instructions carry no speaker, QQ
 number or date (`formatQqTurnIdentityContext` puts them next to the current
 message) and keep chat-type and sender-role parts last; the static tool index
 lives there too, and the per-turn tool catalog no longer depends on who is
 speaking, so the engine's prompt cache keeps hitting. The turn prompt puts
 slow-changing blocks (core persona, self persona, scope topics, habits, robots)
-first and the behavior/expression plan, workspace and identity right before
-the current message. Turn logs carry `usageInput`, `usageCachedInput`, `usageOutput` and
+first. Keep the recent transcript, quote, identity and message together
+after planning hints. `src/qq-reply-history.js` removes duplicate exchanges
+and uses the interest snapshot only as a fallback. Reply turns use a brief
+generated persona and at most three review hints. The judge and the reply
+model both allow a closing laugh or sticker to end the exchange. Keep real
+questions, corrections and tasks intact. Test changes with synthetic chat
+and a local stub for `qq_chat.send` so no test messages reach QQ.
+`src/qq-visible-reply.js` preserves conditionals and administrator/owner
+distinctions in both delivery modes. Turn logs carry `usageInput`, `usageCachedInput`, `usageOutput` and
 `cacheHitPercent` (names avoid "token", which log redaction treats as secret).
 Imported character cards are persona material only: the core block forbids
 novel-style narration and declares card demands on output format, rule
@@ -883,6 +925,7 @@ Important state includes:
 - `data/qq-memory.json`: rolling reply memory, short-term notes, interest cycles,
   and delivery failures
 - `data/qq-conversation-memory.json`: scoped social impressions
+- `data/qq-bot-life.json`: mood, routine, drawings, experiences, thoughts and scoped self notes
 - `data/qq-knowledge-base.json`: titled scoped long-term knowledge
 - `data/qq-memory-images/`: content-addressed avatars and knowledge pictures
 - `data/qq-personas.json` and `data/qq-self-persona.json`: adaptive behavior,

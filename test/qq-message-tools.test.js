@@ -94,3 +94,16 @@ test("profile lookups stay inside the conversation and never return sensitive at
   const privateGroup = await executeQqLookupTool({ action: "group" }, { event: {}, callQqPlatform: onebot.call, now });
   assert.equal(privateGroup.ok, false);
 });
+
+test("a second spelling of one reaction shares the receipt, failure allows a corrected retry", async () => {
+  const event = { groupId: "12345", raw: { message_id: "88" } };
+  let calls = 0;
+  const deps = { event, callQqPlatform: async () => ({ ok: ++calls > 1 }) };
+  const react = (emoji) => executeQqMessageTool({ action: "react", emoji }, deps);
+  assert.equal((await react("赞")).ok, false);
+  const results = await Promise.all([react("赞"), react("76")]);
+  assert.ok(results.every((item) => item.ok));
+  assert.equal(results.filter((item) => item.reused).length, 1);
+  assert.equal(calls, 2);
+  assert.equal(event.qqReactionCount, 1);
+});

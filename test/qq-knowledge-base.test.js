@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
+  searchQqKnowledgeEntries,
   applyQqKnowledgeDeletionReview,
   applyQqKnowledgePatches,
   createEmptyQqKnowledgeBase,
@@ -331,4 +332,18 @@ test("only terms with two or more letters, digits or CJK characters count as dis
   assert.equal(hasDistinctiveQqKnowledgeMatch([{ title: "开香槟", matchedTerm: "开香槟" }]), true);
   assert.equal(hasDistinctiveQqKnowledgeMatch([{ title: "开香槟" }]), true);
   assert.equal(hasDistinctiveQqKnowledgeMatch(null), false);
+});
+
+test("search ranks exact and body hits beyond the first page and excludes unrelated scopes", () => {
+  const range = { type: "group-member", groupId: "10001", userId: "20001" };
+  const entries = Array.from({ length: 100 }, (_, i) => ({
+    id: "item-" + i, title: "标题" + i,
+    variants: [{ content: "内容" + i, scope: range }]
+  }));
+  entries[98].variants[0].content = "喝茶时点茉莉奶绿";
+  entries[99].title = "茉莉奶绿";
+  entries[1].variants = [{ content: "茉莉奶绿", scope: { ...range, userId: "20002" } }];
+  const hits = [1, 24, 10].map((n) => ({ metadata: { entryId: "item-" + n } }));
+  const result = searchQqKnowledgeEntries({ entries }, { query: "茉莉奶绿", range, hits });
+  assert.deepEqual(result.map((entry) => entry.id), ["item-99", "item-98", "item-24", "item-10"]);
 });

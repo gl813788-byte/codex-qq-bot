@@ -38,6 +38,8 @@
 | `src/app/qq-voice-transcription.js` | 语音消息自动转写 | 路由前听语音的数量与时限、`[语音]` 标记替换 |
 | `src/qq-human-action-stats.js` | 群友互动频率统计 | 贴表情、拍一拍、撤回、分享等计数、半衰期与汇总；动作规划在 `src/qq-human-behavior.js` |
 | `src/qq-subagents.js` + `src/app/qq-subagent-turn.js` + `src/app/qq-subagent-tool.js` | 后台子代理 | 槽位与排队、中途消息与续做、取消、可见范围、子代理工具子集、提示词与汇报提示、`qq_agent.manage` |
+| `src/qq-meme-evidence.js` + `src/app/qq-meme-study.js` | 梗知识的来源和学习 | 收录时核对真人群消息与联网结果，限定后台搜索和新增范围 |
+| `src/qq-proactive-topics.js` | 主动话题 | 按本会话实际发出的开场选择不同角度，保留静默和轻量水群 |
 | `src/qq-bot-life-activities.js` | 按作息做事 | 作息活动到期选择、每日次数、计划聊天与社交上限、活动任务提示词、真实经历记录与上下文 |
 | `src/qq-bot-planned-chat.js` | 按作息主动聊天 | 给作息规划的联系人候选（名字、关系、时间，绝不含消息内容）、联系人校验、硬性阻止条件、兴趣模型与主模型提示，以及聊天时段在各会话里的隐私呈现 |
 | `src/qq-bot-drawings.js` + `src/app/qq-drawings-tool.js` | Bot 的画作库 | 画作索引与会话可见范围、按内容哈希存储与清理、`qq_context.images` 中画作部分的查看与取出（图片工具本身在 `src/app/qq-image-memory-tool.js`） |
@@ -55,10 +57,12 @@
 | `src/app/qq-knowledge-image-tool.js` | 知识配图工具 | `qq_knowledge.image` 的读写范围、图片目录 selector 导入、添加/替换/改说明/移除/查看；纯数据变更在 `src/qq-knowledge-base.js`，网页上传校验在 `src/dashboard-knowledge-base.js` |
 | `src/qq-enhancer/interest-vision.js` | 兴趣模型看图 | 看图模式（auto/on/off）、按厂商/模型记住是否支持图片、图片拒绝识别、被判断消息的有界选图与多模态消息内容 |
 | `src/app/qq-web-image-tool.js` | 联网搜图工具 | `qq_search.images` 的本轮 selector、下载到任务 output、签名校验与预览；Tavily 图片请求在 `src/web-search.js` |
+| `src/qq-turn-actions.js` + `src/app/qq-turn-effects.js` | 群聊动作选择和重复保护 | 从本轮工具构建提示，按会话记录近期成功动作，按事件共用相同动作回执 |
+| `src/qq-self-memory.js` | Bot 自记 | 在原会话中按题名查找、更新和忘记，沿用生活状态写入器 |
 | `src/qq-main-prompt.js` | 主模型提示词边界 | 角色、执行顺序、活人感规则与各种情绪打出来的样子、主动任务、每个命名空间一行的工具索引、每轮的身份块，以及只聊天部署可选的精简 QQ 基础提示；开发者指令不含说话人、QQ 号和日期，群聊/私聊和发送者权限部分放在最后，保证内容逐字不变以命中引擎的提示词缓存 |
 | `src/qq-proactive-pipeline.js` | 主动聊天双模型契约 | 普通接话、冷群话题/水群和主动私聊的兴趣批准凭据与主模型必经校验 |
 | `src/qq-proactive-cycle-state.js` | 普通兴趣内存周期状态 | pending 消息计数、Bot 确认送达后的重置，以及作废送达前执行中 judge 且保留后续消息 |
-| `src/qq-conversation-follow-up.js` | Bot 回复后的续聊批次状态机 | 同一发送者、自适应 3–12 分钟与 2–6 条边界、满条不提前判定的 5 秒静默合并、judge 前冻结入口及兴趣模型语义复核元数据 |
+| `src/qq-conversation-follow-up.js` | Bot 回复后的续聊批次状态机 | 同一发送者或主动群话题首位接话者、自适应 3–12 分钟与 2–6 条边界、满条不提前判定的 5 秒静默合并、judge 前冻结入口及兴趣模型语义复核元数据 |
 | `src/qq-language-style.js` | QQ 语言统计候选 | 群/成员标点与功能性短语计数及高频候选，不分配任何含义；打字习惯占比（空格断句、句末标点、括号补充语与括号动作、纯标点消息与标点连打、颜文字、波浪号、笑声写法、短反应）及至少两人（私聊为一人）用过的具体写法 |
 | `src/qq-message-run-compaction.js` | 模型上下文连续复读压缩 | 相邻同文消息的语义签名、计数合并和中文条数标注 |
 | `src/codex-app-server-turn.js` | Codex app-server 单轮客户端 | `thread/start`/`thread/resume`、`turn/start`、运行中控制、直接截断续开、inactive turn 竞态恢复、超时和中断 |
@@ -74,6 +78,8 @@
 | `src/infrastructure/claude/claude-child-env.js` | Claude 子进程环境 | 白名单变量、连接 profile 和固定的静默开关 |
 | `src/infrastructure/codex/qq-native-tools.js` | QQ 工具目录与分发 | 带 MCP 注解的工具 Schema、每轮调用上限（发言工具单独计数）与 callId 去重、发言/视觉/消息/资料查询/自身状态工具固定绑定原会话，以及映射到已有鉴权 Hub 操作 |
 | `src/app/qq-chat-send-tool.js` | 用 `qq_chat.send` 说话 | 哪些轮次用工具说话（`resolveQqReplyDelivery`）；每轮一个发送会话：把参数规整成最终输出的可见字段、串行发送、每轮次数上限、拒绝已送达内容的重复和回合结束后的迟到调用、给模型的回执，`finalize()` 把所有回执合成一组只算一次的 reply/send 交给生命周期记录，以及说过话后又失败时补发一次“没弄完”提示；实际投递由组合根注入 |
+| `src/qq-reply-history.js` | 本轮对话记录 | 旧摘录去重，按较早片段、最近连续对话的顺序排列。只在缺少近期记录时补充兴趣判断的快照 |
+| `src/qq-visible-reply.js` | 发送前清理 | 两种投递方式共用，去除内部标记，展开链接，保留条件句与角色名称 |
 | `src/qq-reply-delivery-prompt.js` | 两种说话方式的措辞 | `tool` 与 `final` 两种方式下不同的回复提示句：引导进来的追加消息、长期会话续接说明、结尾指令（普通、私聊主动、冷群）、融合追问提示和中断提示 |
 | `src/infrastructure/agent/agent-token-usage.js` | 每轮 token 用量 | 从 Codex 的线程累计或 Claude 的结果用量算出每轮输入、提示词缓存命中和输出，写进本轮日志 |
 | `src/infrastructure/agent/agent-tool-activity.js` | 可读的工具记录 | 把每次工具调用（QQ 工具和两种引擎的原生工具）连同结果写成一行中文，并汇总每轮的工具步骤；本机命令内容、聊天搜索词、口癖词和人设取值不进日志 |
@@ -109,7 +115,7 @@
 | `src/qq-delivery-receipt.js` | QQ 投递事实边界 | 成功/失败气泡回执和下一轮可见的有界失败上下文 |
 | `src/qq-codex-session.js` | QQ Codex 会话策略 | 临时/长期/自动模式、频率判断、线程映射归一化和淘汰 |
 | `src/qq-outgoing-mentions.js` | QQ 出站艾特解析 | 准确昵称/QQ号解析、重名拒绝、群成员缓存和真实 `at` 消息段构造 |
-| `src/qq-knowledge-base.js` | QQ 长期知识库领域模块 | 标题/范围、黑话匹配、频率证据、删除复核状态与 repository |
+| `src/qq-knowledge-base.js` | QQ 长期知识库领域模块 | 标题/范围、黑话和梗知识匹配、频率证据、删除复核状态与 repository |
 | `src/dashboard-knowledge-base.js` | 网页知识管理领域边界 | 校验并精确增删改单个标题范围解释，处理并发冲突且保留频率证据 |
 | `src/qq-knowledge-review.js` | 知识复杂审核提示词边界 | 兴趣模型有界初筛、主模型完整证据终审与严格结果解析 |
 | `src/qq-history-retrieval.js` | QQ 复盘历史边界 | 经平台 API 的服务器历史分页、消息归一化、本地合并和去重 |

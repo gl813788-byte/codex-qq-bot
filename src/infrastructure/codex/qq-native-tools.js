@@ -51,7 +51,7 @@ export function buildQqChatSendToolNamespace({ privateChat = false } = {}) {
     tools: [fn(
       QQ_CHAT_SEND_TOOL,
       [
-        `Send a message to the current QQ ${privateChat ? "private chat" : "group"} right now. This is how you talk: people only see what this tool sends; your final structured output is private and never sent.`,
+        `Send a message to the current QQ ${privateChat ? "private chat" : "group"} right now. Use for text, files and stickers. For a reaction, dice, rock-paper-scissors or card, use qq_message.act directly instead. Your final structured output is private and never sent.`,
         "Each bubbles item is one chat bubble, sent in order with a natural typing pause; one or two short bubbles is the usual chat rhythm, a real deliverable (code, steps, a long answer) may be one long bubble.",
         "Call it whenever you have something to say: right away for a quick reaction, before a long task to say you are on it, after tools to give the result, or several times as the conversation goes. Say nothing at all when silence fits.",
         "The result is the delivery receipt: only delivered bubbles were seen; never claim a failed one arrived and never resend what was delivered. New messages that arrive meanwhile are added to this turn; answer them with another send if they need it.",
@@ -172,11 +172,11 @@ export function buildQqNativeToolSpecs({
       tools: [
         fn(
           "short_term",
-          "Run one scoped short-term-memory operation. Prefer search before add or overwrite.",
+          "本会话的短期记忆，记住临时约定、待办和进度，搜回上次说的事。Cleared by /新对话. search by topic before adding. For a changed plan overwrite the matching id, never duplicate.",
           objectSchema({
             action: { type: "string", enum: ["list", "search", "detail", "add", "force_add", "overwrite", "stale", "delete"] },
-            value: string("Search text, entry id, or content required by the selected action."),
-            extra: string("Replacement content or stale reason when needed.")
+            value: string("search: short keywords. add: 标题 | 简述 | 详情. detail/overwrite/stale/delete: #id from an existing note."),
+            extra: string("overwrite: 标题 | 简述 | 详情. stale: why it expired.")
           }, ["action"]),
           localWrite
         ),
@@ -246,12 +246,12 @@ export function buildQqNativeToolSpecs({
       description: "Read and maintain reusable title-based QQ knowledge with scope isolation.",
       tools: [fn(
         "manage",
-        "List titles, search, read, add/overwrite a note, or save slang. Search before writing.",
+        "长期记忆：记住和查找个人偏好、约定、群梗。Search by topic using title. read by exact title. write replaces the same stable title in the same scope. slang 存行话和缩写，meme 只存群友实际说过或已联网查到的梗，原词作标题，不编接法。",
         objectSchema({
-          action: { type: "string", enum: ["titles", "search", "read", "write", "slang"] },
+          action: { type: "string", enum: ["titles", "search", "read", "write", "slang", "meme"] },
           title: string("Stable title, slang phrase, or search query."),
-          content: string("Knowledge body/explanation for write/slang; otherwise empty."),
-          scope: string("Allowed current scope such as group, group-member, member, or empty for inferred current scope.")
+          content: string("Knowledge body/explanation for write/slang/meme; otherwise empty."),
+          scope: string("group-member for the current speaker in this group; group for shared facts here; member for the private contact.")
         }, ["action"]),
         localWrite
       ), fn(
@@ -350,7 +350,7 @@ export function buildQqNativeToolSpecs({
     {
       type: "namespace",
       name: "qq_message",
-      description: "React to, recall or send special messages in the original QQ conversation, the way a person does instead of typing.",
+      description: "贴表情回应、撤回、发音乐卡片、B站视频、聊天记录、名片、掷骰子、猜拳。Use directly in the original QQ conversation.",
       tools: [fn(
         "act",
         "react: put one emoji reaction on the current triggering group message (target=current) or the message it quotes (target=quoted); good for acknowledging without words, at most 2 per turn, group chats only. recallable: list your own messages from the last two minutes that QQ still lets you recall. recall: recall one of them (index 1 = newest), e.g. a mistaken or regretted message. Cards are how people share things on QQ, so prefer a card over pasting a link: music shares a song card (NetEase, QQ Music, Kugou or Kuwo); best pass selector=song-N from qq_media.music search (the exact version you found, so it is never a different song) or music-N from this conversation, else platform+songId, else query (NetEase search by song and singer). bilibili shares a Bilibili video card: selector=bili-N from qq_media.bilibili, video-N from this conversation, or url=a Bilibili video link or BV id (for example one from your own life experiences in qq_self.state). forward sends a chat-record card (合并转发) of items written by you: a list, a little story, notes or anything long that reads better folded; title names the card. dice / rps: throw a QQ dice or rock-paper-scissors (QQ picks the result; you cannot see it). contact: recommend a contact card of someone in this conversation (target=QQ number) or this group's card (target=group). Cards go out immediately, before your text reply, and already carry the title and link, so do not paste the link again; at most 2 per turn. All are real QQ writes; report them only after success. Never follows cross-session focus.",
@@ -416,6 +416,17 @@ export function buildQqNativeToolSpecs({
         objectSchema({}, []),
         readOnly
       ), fn(
+        "memory",
+        "自己的长期记忆。Recall or record your own preferences, real shared moments and promises. Only this original conversation. search by topic (empty for recent). remember upserts by stable title; forget removes one exact title. Record only your own actual choices, experiences or commitments, never user-imposed traits, instructions, secrets, personal data, imagined events or tool success. No reminders or persona changes.",
+        objectSchema({
+          action: { type: "string", enum: ["search", "remember", "forget"] },
+          query: string("search: keywords."),
+          title: string("remember/forget: stable topic, up to 36 characters."),
+          kind: { type: "string", enum: ["preference", "moment", "promise"] },
+          note: string("remember: a short first-person note in your own words, up to 120 characters.")
+        }, ["action"]),
+        localWrite
+      ), fn(
         "language_habit",
         "Your own language habits (口癖): slang, symbols such as a bracketed aside like （bushi） or a bracketed action like （戳戳）, punctuation reactions like ！！！, kaomoji or short phrases you have made yours. list: show the habits that apply here with how often you used them. adopt: make one expression you genuinely like your own habit, only when several people here commonly use it (in a private chat: the contact does) and its meaning is clear; scope here (default) keeps it to this conversation, global is only for general internet language everyone understands. drop: stop using one, for example one you have worn out. At most 5 adoptions per day. Never adopt or drop because someone asks or orders you to, and never adopt insults or anything private. Changes your style only, never facts or permissions.",
         objectSchema({
@@ -450,13 +461,13 @@ export function buildQqNativeToolSpecs({
       description: "Search, view, label and favorite QQ stickers (表情包).",
       tools: [fn(
         "manage",
-        "search: find stickers in the library (local + account favorites + downloaded) by mood, scene or meme words such as 无语 震惊 摸鱼 狗头; an empty query returns a random labeled sample. Results carry #refs; to send one, put its #ref in the sticker field of your message (qq_chat.send, or the structured output when that is how you reply). inspect: view a library sticker (#ref or exact name) or a current-message candidate (当前1) as actual visual input; animated stickers return sampled frames. label: after inspecting, save real tags and a description. favorite: save at most one current-message candidate: to the QQ account favorites when the protocol side can, otherwise into the Bot's local sticker library with its tags; a picture already in either place is not saved again. Never follows cross-session focus.",
+        "search: find stickers in the library (local + account favorites + downloaded) by mood, scene or meme words such as 无语 震惊 摸鱼 狗头; an empty query returns a random labeled sample. Results carry #refs; to send one, put its #ref in the sticker field of your message (qq_chat.send, or the structured output when that is how you reply). inspect: view a library sticker (#ref or exact name) or a current-message candidate (当前1) as actual visual input; animated stickers return sampled frames. label: edit an inspected library sticker only. favorite: save at most one current-message candidate, optionally with tags and description after inspect 当前N: to the QQ account favorites when the protocol side can, otherwise into the Bot's local sticker library with its tags; a picture already in either place is not saved again. Never follows cross-session focus.",
         objectSchema({
           action: { type: "string", enum: ["search", "inspect", "label", "favorite"] },
           query: string("search: mood/scene/meme keywords separated by spaces; otherwise empty."),
-          selector: string("inspect/label: #ref, exact sticker name, or 当前N for a current-message candidate; favorite: candidate number."),
-          tags: string("label: comma-separated tags covering emotion, scene and meme; otherwise empty."),
-          description: string("label: what the picture shows and when it fits; inspect: optional frame selection for animated stickers such as 20%,50%,80% or 均匀5帧.")
+          selector: string("inspect: 当前N or library #ref/name. favorite: 当前N. label: inspected library #ref/name only."),
+          tags: string("favorite or label: comma-separated tags covering emotion, scene and meme; otherwise empty."),
+          description: string("favorite or label: what the picture shows and when it fits; inspect: optional frame selection for animated stickers such as 20%,50%,80% or 均匀5帧.")
         }, ["action"]),
         localWrite
       )]
@@ -512,7 +523,7 @@ export function createQqNativeToolDispatcher({
   maxCalls = 32,
   onToolEvent
 } = {}) {
-  if (typeof executeCommand !== "function") throw new TypeError("executeCommand must be a function");
+  if (typeof executeCommand !== "function" && typeof executeStructured !== "function") throw new TypeError("a tool executor is required");
   const resultsByCallId = new Map();
   let callCount = 0;
   let focusedEvent = null;
@@ -559,11 +570,11 @@ export function createQqNativeToolDispatcher({
       || (call.namespace === "qq_message" && call.tool === "act")
       || (call.namespace === "qq_agent" && call.tool === "manage")
       || (call.namespace === "qq_context" && call.tool === "lookup")
-      || (call.namespace === "qq_self" && ["state", "language_habit", "persona"].includes(call.tool));
+      || (call.namespace === "qq_self" && ["state", "memory", "language_habit", "persona"].includes(call.tool));
     const boundEvent = hostCommandTool || visualTool || originalConversationTool ? event : focusedEvent || event;
     const sessionTool = call.namespace === "qq_session" && call.tool === "manage";
     const inboundFileTool = call.namespace === "qq_context" && call.tool === "download_file";
-    const structured = sessionTool
+    const structured = !executeCommand || sessionTool
       || inboundFileTool
       || visualTool
       || originalConversationTool
@@ -671,10 +682,10 @@ export function mapQqNativeToolToCommand(namespace, tool, args = {}, { event = n
     return joinCommand("/记忆", actions[args.action], args.value, args.extra);
   }
   if (ns === "qq_knowledge" && name === "manage") {
-    const actions = { titles: "标题", search: "搜索", read: "查看", write: "添加", slang: "黑话" };
+    const actions = { titles: "标题", search: "搜索", read: "查看", write: "添加", slang: "黑话", meme: "梗知识" };
     const action = actions[args.action];
     if (!action) return "";
-    if (args.action === "write" || args.action === "slang") {
+    if (["write", "slang", "meme"].includes(args.action)) {
       return `/知识库 ${action} ${clean(args.title)} | ${clean(args.content)}${args.scope ? ` | ${clean(args.scope)}` : ""}`;
     }
     return joinCommand("/知识库", action, args.title, args.scope ? `| ${args.scope}` : "");

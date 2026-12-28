@@ -450,3 +450,12 @@ test("exposes detailed safe group-level learning parameters for the dashboard", 
   assert.ok(Object.hasOwn(summary, "interruptionRate"));
   assert.ok(Object.hasOwn(summary, "styleHumanSampleSize"));
 });
+
+test("reply hints keep reviewed guidance without a second list of statistics or scripts", () => {
+  const group = { sampleSize: 400, styleGuidance: ["听清对方的问题", "别总反问", "少解说", "第四条"], styleReviewSummary: "旧例子" };
+  const context = formatQqAdaptiveLearningContext({ group }, { reply: true });
+  assert.match(context, /听清对方的问题/);
+  assert.doesNotMatch(context, /400|旧例子|第四条/);
+  assert.equal(formatQqAdaptiveLearningContext({ group: { sampleSize: 400 } }, { reply: true }), "");
+  assert.match(formatQqAdaptiveLearningContext({ group: { ...group, styleGuidance: [] } }, { reply: true }), /旧例子/);
+});

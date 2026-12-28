@@ -211,3 +211,38 @@ test("audio export is one bounded ffmpeg job writing AAC into the requested file
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("one turn reuses the same clip without retaining images or spending another analysis", async (t) => {
+  const taskWorkspace = await workspace();
+  t.after(() => rm(taskWorkspace.root, { recursive: true, force: true }));
+  const calls = [];
+  const state = getQqMediaTurnState({});
+  const deps = { taskWorkspace, state, runtime: soundRuntime(calls), isUrlInConversation: () => true };
+  const args = { url: "https://b23.tv/fmHFGKR", using: ["speech"], from: 3, to: 10 };
+  const first = await executeQqMediaAnalyzeTool(args, deps);
+  const second = await executeQqMediaAnalyzeTool({ ...args, using: "speech" }, deps);
+  assert.ok(first.ok);
+  assert.match(second.reply, /沿用上次/);
+  assert.equal(state.analyses, 1);
+  await executeQqMediaAnalyzeTool({ ...args, from: 11, to: 20 }, deps);
+  assert.equal(state.analyses, 2);
+  assert.equal(calls.filter(([key]) => key === "transcribe").length, 2);
+  const rejected = await executeQqMediaAnalyzeTool(args, { ...deps, isUrlInConversation: () => false });
+  assert.equal(rejected.ok, false);
+});
+
+test("a platform refusal stops repeated downloads of the same media across different modes", async (t) => {
+  const taskWorkspace = await workspace();
+  t.after(() => rm(taskWorkspace.root, { recursive: true, force: true }));
+  const state = getQqMediaTurnState({});
+  const runtime = soundRuntime([]);
+  let tries = 0;
+  runtime.downloadLink = async () => { tries++; throw new Error("HTTP 412"); };
+  const deps = { taskWorkspace, state, runtime, isUrlInConversation: () => true };
+  for (const mode of ["speech", "speech", "music"]) {
+    const result = await executeQqMediaAnalyzeTool({ url: "https://b23.tv/fmHFGKR", using: [mode] }, deps);
+    assert.equal(result.ok, false);
+    assert.match(result.error, /不要重复下载/);
+  }
+  assert.equal(tries, 1);
+});

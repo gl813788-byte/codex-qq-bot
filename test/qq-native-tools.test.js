@@ -314,7 +314,8 @@ test("sticker, message, lookup and self-state tools stay structured and bound to
   await dispatch({ callId: "t2", namespace: "qq_message", tool: "act", arguments: { action: "react", emoji: "赞" } });
   await dispatch({ callId: "t3", namespace: "qq_context", tool: "lookup", arguments: { action: "member" } });
   await dispatch({ callId: "t4", namespace: "qq_self", tool: "state", arguments: {} });
-  assert.deepEqual(bound.map((entry) => entry.tool), ["qq_sticker.manage", "qq_message.act", "qq_context.lookup", "qq_self.state"]);
+  await dispatch({ callId: "t5", namespace: "qq_self", tool: "memory", arguments: { action: "search" } });
+  assert.deepEqual(bound.map((entry) => entry.tool), ["qq_sticker.manage", "qq_message.act", "qq_context.lookup", "qq_self.state", "qq_self.memory"]);
   assert.ok(bound.every((entry) => entry.boundEvent === event));
   // Sticker inspection returns real visual input like the other visual tools.
   assert.equal(normalizeDynamicToolResult(inspected).contentItems.some((item) => item.type === "inputImage"), true);
@@ -360,7 +361,8 @@ test("qq_chat.send is offered only to turns that speak through it and always rea
   assert.equal(send.name, "send");
   assert.equal(send.alwaysLoad, true);
   assert.deepEqual(send.inputSchema.required, ["bubbles"]);
-  assert.match(send.description, /people only see what this tool sends/);
+  assert.match(send.description, /use qq_message\.act directly/);
+  assert.match(send.description, /final structured output is private/);
   assert.match(send.description, /private chat/);
   assert.match(send.description, /reply\.mode is ignored in private chats/);
   assert.match(buildQqNativeToolSpecs({ canSendMessages: true })[0].tools[0].description, /quote\/mention with targetUserId/);

@@ -1,3 +1,4 @@
+import { performQqGestureOnce } from "./qq-turn-effects.js";
 import { getQqMediaTurnState } from "./qq-media-tool.js";
 import { findQqMediaCandidate } from "../qq-media/media-candidates.js";
 import { isBilibiliShortLink, parseBilibiliVideoId } from "../qq-media/bilibili.js";
@@ -60,9 +61,12 @@ export async function executeQqCardAction(args = {}, {
     return { ok: false, error: "未知卡片类型。" };
   }
   if (!built?.ok && built?.error) return { ok: false, error: built.error };
-  const result = await sendSegments(built.segments, { label: built.label, extra: built.extra });
+  const send = () => sendSegments(built.segments, { label: built.label, extra: built.extra });
+  const result = action === "dice" || action === "rps" ? await send()
+    : await performQqGestureOnce(event, built.key || JSON.stringify([action, built.segments]), send);
   assertActive();
   if (!result?.ok) return { ok: false, error: `发送失败：${result?.error || `HTTP ${result?.status || "未知"}`}。不要声称已经发出。` };
+  if (result.reused) return { ok: true, reused: true, reply: "这张卡片刚才已经发出，未重复发送。" };
   event.qqCardCount += 1;
   const note = action === "dice" || action === "rps"
     ? "结果由 QQ 随机决定，你看不到点数，别编具体结果。"
@@ -124,7 +128,7 @@ async function buildMusicCard(args, { event, searchMusic, describeSong, mediaCan
   const label = song.title
     ? `[音乐分享]《${clip(song.title, 40)}》${song.artist ? `- ${clip(song.artist, 30)}` : ""}`
     : `[音乐分享] ${platformName(song.site)} ${song.id}`;
-  return { ok: true, segments: [{ type: "music", data }], label };
+  return { ok: true, key: "music:" + song.site + ":" + song.id, segments: [{ type: "music", data }], label };
 }
 
 async function buildBilibiliCard(args, { event, bilibili, mediaCandidates, callQqPlatform, assertActive }) {
@@ -168,7 +172,7 @@ async function buildBilibiliCard(args, { event, bilibili, mediaCandidates, callQ
   if (!json) {
     return { error: ark?.unsupported ? "当前 QQ 协议端不支持 B站小程序卡片，可以直接发链接。" : "QQ 没有生成 B站卡片，可以直接发链接。" };
   }
-  return { ok: true, segments: [{ type: "json", data: { data: json } }], label: `[B站视频]《${clip(info.title, 40)}》` };
+  return { ok: true, key: "bilibili:" + jumpUrl, segments: [{ type: "json", data: { data: json } }], label: `[B站视频]《${clip(info.title, 40)}》` };
 }
 
 // A merged chat-record card whose every node is written by the Bot itself

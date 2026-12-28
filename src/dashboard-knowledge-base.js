@@ -1,11 +1,11 @@
 import {
   applyQqKnowledgeImageChange,
   applyQqKnowledgePatches,
-  normalizeQqKnowledgeBase
+  normalizeQqKnowledgeBase,
+  qqKnowledgeKinds
 } from "./qq-knowledge-base.js";
 import { detectQqImageMimeType } from "./qq-memory-image-store.js";
 
-const validKinds = new Set(["note", "slang"]);
 const validScopeTypes = new Set(["global", "group", "member", "group-member"]);
 const imageActions = { "attach-image": "attach", "replace-image": "replace", "caption-image": "caption", "remove-image": "remove" };
 export const dashboardKnowledgeImageMaxBytes = 4 * 1024 * 1024;
@@ -32,9 +32,9 @@ export function applyDashboardKnowledgeMutation(store, body, { at = Date.now() }
   if (action === "delete") return removeExactVariant(current, original, at);
 
   const kind = cleanText(body.kind ?? original?.entry.kind ?? "", 20).toLowerCase();
-  if (!validKinds.has(kind)) throw new TypeError("knowledge kind must be note or slang");
-  if (original && kind !== original.entry.kind) {
-    throw new TypeError("an existing knowledge entry cannot change kind; create a new entry instead");
+  if (!qqKnowledgeKinds.includes(kind)) throw new TypeError("knowledge kind must be note, slang or meme");
+  if (original && kind !== original.entry.kind && original.entry.variants.length > 1) {
+    throw new TypeError("cannot reclassify multiple scopes from a single variant");
   }
 
   const title = cleanText(body.title ?? original?.entry.title, 80);
@@ -47,6 +47,7 @@ export function applyDashboardKnowledgeMutation(store, body, { at = Date.now() }
     throw new TypeError("an existing knowledge variant cannot change scope; create a new variant instead");
   }
   assertRenameIsSafe(current, original, kind, title);
+  if (original) original.entry.kind = kind;
 
   const patch = {
     kind,
@@ -221,7 +222,7 @@ function buildMutationContext(scope) {
 }
 
 function assertRenameIsSafe(store, original, kind, title) {
-  if (!original || normalizeTitleKey(title) === original.entry.normalizedTitle) return;
+  if (!original || (kind === original.entry.kind && normalizeTitleKey(title) === original.entry.normalizedTitle)) return;
   const key = normalizeTitleKey(title);
   const conflict = store.entries.find((entry) => entry.id !== original.entry.id
     && entry.kind === kind

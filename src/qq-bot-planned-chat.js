@@ -138,7 +138,7 @@ export function formatQqPlannedChatPrompt({ segment = {}, type = "private", grou
   return [
     `【本轮任务：你今天计划好的主动${type === "private" ? "私聊" : "群聊"}】`,
     `按你自己的作息，现在（${segment.start || "?"}-${segment.end || "?"}）你打算「${compact(segment.activity, 40)}」，具体想法：${intention || "随便聊聊"}。兴趣模型也确认了现在可以开口；当前没有人刚给你发消息。`,
-    "计划只是你早上的打算，不是台词：先读真实的最近记录和对方近况，再决定此刻怎么开口最自然，也可以换个更合适的由头。分享东西时直接把东西给出来：歌发音乐卡片、B站视频发视频卡片（qq_message），自己的经历和链接在 qq_self.state 里。",
+    "计划只是你早上的打算，不是台词：先读真实的最近记录和对方近况，再决定此刻怎么开口最自然，也可以换个更合适的由头。聊想法时说清自己为什么在意、纠结在哪。分享东西时带上自己真正在意的细节，直接把东西给出来：歌发音乐卡片、B站视频发视频卡片（qq_message），自己的经历和链接在 qq_self.state 里。",
     type === "private"
       ? "不问“在吗”，不催回复，不提“我计划了要找你”。对方这一轮没有说话，affinity.delta 填 0、nickname 留空。"
       : groupActive

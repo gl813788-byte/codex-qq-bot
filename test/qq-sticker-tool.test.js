@@ -75,3 +75,36 @@ test("label and favorite delegate to the Hub and surface their failures", async 
   assert.match(favorite.error, /最多收藏一个/);
   assert.equal((await executeQqStickerTool({ action: "send" }, {})).ok, false);
 });
+
+test("inspected incoming stickers carry their labels into favorites only when the saved bytes match", async (t) => {
+  const { fingerprintQqSticker } = await import("../src/qq-sticker-favorites.js");
+  const { createQqStickerLabelStore } = await import("../src/qq-sticker-label-store.js");
+  const root = mkdtempSync(join(tmpdir(), "sticker-linked-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const sourcePath = join(root, "a.png");
+  writeFileSync(sourcePath, png);
+  const labels = createQqStickerLabelStore({ filePath: join(root, "labels.json") });
+  let fingerprint = fingerprintQqSticker(png);
+  let saves = 0;
+  const deps = {
+    labels, taskWorkspace: { root },
+    inspect: async () => ({ ok: true, reply: "好", paths: [sourcePath], sourcePath }),
+    favorite: async () => { saves++; return { ok: true, reply: "已收藏", fingerprint }; },
+    loadCatalog: async () => [{ identity: "local:pic", name: "测试", md5: fingerprint.md5 }]
+  };
+  const run = (action, extra) => executeQqStickerTool({ action, selector: "当前1", ...extra }, deps);
+  const info = { tags: "无语,白眼", description: "猫翻白眼" };
+  assert.equal((await run("label", info)).ok, false);
+  await run("inspect");
+  assert.match((await run("label", info)).reply, /仅本轮暂存/);
+  assert.equal(saves, 0);
+  assert.equal((await run("favorite", { selector: "#ab1234" })).ok, false);
+  const saved = await run("favorite");
+  assert.match(saved.reply, /库内编号 #[0-9a-f]{6}.*同时保存标注/);
+  assert.equal(saves, 1);
+  assert.deepEqual((await labels.enrich(await deps.loadCatalog()))[0].tags, ["无语", "白眼"]);
+  fingerprint = fingerprintQqSticker(Buffer.from("different"));
+  const changed = await run("favorite", { tags: "不相同" });
+  assert.match(changed.reply, /先 inspect/);
+  assert.deepEqual((await labels.enrich(await deps.loadCatalog()))[0].tags, ["无语", "白眼"]);
+});

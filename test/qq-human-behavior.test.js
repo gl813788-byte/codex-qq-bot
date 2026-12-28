@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { analyzeQqConversationIntent } from "../src/qq-message-content.js";
 import {
   analyzeQqBotChatStyle,
   analyzeQqHumanChatStyle,
@@ -344,4 +345,31 @@ test("a private chat follows the contact's own bracketed actions", () => {
   assert.deepEqual(style.symbolHabits.bracketActions.map((item) => item.form), ["（蹭蹭）"]);
   const group = analyzeQqHumanChatStyle(entries);
   assert.deepEqual(group.symbolHabits.bracketActions, [], "in a group one person's action is never named");
+});
+
+test("read a bare question mark in context and keep media, vents and requests distinct", () => {
+  for (const [event, mode] of [
+    [{ text: "？" }, "context_answer"],
+    [{ text: "写作业写到现在 好累" }, "social_emotion"],
+    [{ text: "帮我写作业里的证明，给出完整过程" }, "task"],
+    [{ text: "", images: [{}] }, "visual_reaction"],
+    [{ text: "" }, "ping"]
+  ]) {
+    const plan = buildQqHumanBehaviorPlan(event, analyzeQqConversationIntent(event));
+    assert.equal(plan.mode, mode, event.text);
+    if (mode === "context_answer") assert.match(plan.goal, /质疑你.*改正/);
+    if (mode === "task") assert.equal(plan.maxChars, null);
+  }
+  const text = formatQqHumanBehaviorContext({}, { preferMultiBubble: true, maxChars: 20 });
+  assert.match(text, /一句就够时别拆/);
+  assert.doesNotMatch(text, /补一句后劲|先给具体反应/);
+});
+
+test("short task follow-ups and structured content never get split like casual chat", () => {
+  const event = { text: "过程呢？" };
+  const plan = buildQqHumanBehaviorPlan(event, analyzeQqConversationIntent(event));
+  assert.equal(plan.completionDriven, true);
+  for (const text of ["要是下雨，就明天再去", "看 https://example.test/?id=1,2", "打印 `f(a,b)`", "还差 1,200 个", "书名\n第一章"]) {
+    assert.equal(applyQqHumanReplyGuard(text, { compact: true, preferMultiBubble: true }), text);
+  }
 });

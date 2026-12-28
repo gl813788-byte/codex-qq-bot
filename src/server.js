@@ -148,7 +148,7 @@ import { confirmFriendDecision, friendCommandKey, friendOutcome, parseFriendComm
 import { createQqPlatformClient } from "./infrastructure/qq-platform/qq-platform-client.js";
 import { createQqStickerLabelStore, normalizeQqStickerTags } from "./qq-sticker-label-store.js";
 import { createQqStickerInventory } from "./qq-sticker-inventory.js";
-import { createQqStickerFavorites } from "./qq-sticker-favorites.js";
+import { createQqStickerFavorites, fingerprintQqSticker } from "./qq-sticker-favorites.js";
 import { buildQqStickerReply } from "./qq-sticker-delivery.js";
 import { inspectAnimatedSticker, probeAnimation } from "./qq-animated-sticker.js";
 import {
@@ -203,6 +203,7 @@ import { executeQqKnowledgeImageTool } from "./app/qq-knowledge-image-tool.js";
 import { executeQqWebImageTool } from "./app/qq-web-image-tool.js";
 import { executeQqMessageTool } from "./app/qq-message-tools.js";
 import { executeQqLookupTool } from "./app/qq-lookup-tool.js";
+import { performQqGestureOnce } from "./app/qq-turn-effects.js";
 import { executeQqStickerTool } from "./app/qq-sticker-tool.js";
 import {
   createEmptyQqBotLifeState,
@@ -242,6 +243,7 @@ import { createQqSentMessageLedger, extractOneBotSentMessageId } from "./qq-sent
 import { normalizeQqOfficialRobotMarker, normalizeQqRobotCommands } from "./qq-robot-profile.js";
 import {
   archiveQqShortTermEntry,
+  searchQqShortTermNotes,
   normalizeQqShortTermNoteScopes,
   overwriteQqShortTermEntry,
   parseQqShortTermContent
@@ -260,14 +262,14 @@ import {
   getDueQqKnowledgeDeletionReviews,
   getQqKnowledgeGroupName,
   listQqKnowledgeEntries,
+  searchQqKnowledgeEntries,
   listQqKnowledgeImageIds,
   normalizeQqKnowledgeBase,
   parseQqKnowledgeRange,
   recordQqKnowledgeIdentity,
   recordQqKnowledgeUsage,
   markQqKnowledgeFrequencyReviewSweep,
-  removeQqKnowledgeByTitle,
-  stripQqKnowledgeMarkers
+  removeQqKnowledgeByTitle
 } from "./qq-knowledge-base.js";
 import {
   applyDashboardKnowledgeImageMutation,
@@ -290,6 +292,7 @@ import {
   parseQqKnowledgeMainDeletionReview,
   qqKnowledgeDeletionReviewOutputSchema
 } from "./qq-knowledge-review.js";
+import { formatQqProactiveTopicGuide } from "./qq-proactive-topics.js";
 import { formatQqColdProactivePrompt } from "./qq-cold-proactive-prompt.js";
 import {
   createQqTwoModelProactiveApproval,
@@ -341,6 +344,8 @@ import {
   isQqSilentReply,
   isQqStickerStyleMessage
 } from "./qq-human-behavior.js";
+import { createQqRecentActions, formatQqTurnActions } from "./qq-turn-actions.js";
+import { createQqSelfMemoryHandler, formatQqSelfMemoryContext } from "./qq-self-memory.js";
 import {
   applyQqBotExpressionToBehaviorPlan,
   buildQqBotExpressionPlan,
@@ -505,6 +510,7 @@ import {
   parseQqContextSummaryOutput,
   qqContextSummaryOutputSchema
 } from "./infrastructure/codex/qq-context-summary-output.js";
+import { formatQqInterestHistory, formatQqReplyHistory } from "./qq-reply-history.js";
 import { createQqContextSemanticScorer } from "./qq-context-relevance.js";
 import {
   fingerprintQqCodexDynamicTools,
@@ -550,7 +556,7 @@ import { createWebSearch } from "./web-search.js";
 import { isSupportedImageContentType, readResponseJson, writeResponseBodyToFile } from "./bounded-stream.js";
 import { createQqMediaRuntime } from "./qq-media/media-runtime.js";
 import { collectQqMediaCandidates, countQqTurnMedia, formatQqMediaCandidates, isQqParsableMediaUrl, listQqMediaFiles, snapshotQqRecentMedia } from "./qq-media/media-candidates.js";
-import { flattenQqMarkdownLinks } from "./qq-markdown-links.js";
+import { normalizeVisibleQqReply } from "./qq-visible-reply.js";
 import { createQqMetingLoader } from "./qq-media/music-resolver.js";
 import { buildQqMediaUpdateEnv, createQqMediaUpdater } from "./qq-media/media-updates.js";
 import { createLlbotUpdateScheduler } from "./app/llbot-update-scheduler.js";
@@ -573,6 +579,7 @@ import {
   parseQqSubagentOutput,
   qqSubagentOutputSchema
 } from "./app/qq-subagent-turn.js";
+import { createQqMemeStudy, qqMemeStudyTools } from "./app/qq-meme-study.js";
 import {
   buildQqLifeActivityTask,
   consumeQqLifeSocialAllowance,
@@ -1066,6 +1073,7 @@ const qqStickerFavorites = createQqStickerFavorites({ stickerDir: qqStickerDir, 
 // so sticker search does not keep offering the same picture; both in memory.
 const qqSentMessageLedger = createQqSentMessageLedger();
 const qqRecentStickerRefsByScope = new Map();
+const qqRecentActions = createQqRecentActions();
 const qqRequestStore = createQqRequestStore({ filePath: qqRequestsPath });
 const qqKnowledgeBaseRepository = createQqKnowledgeBaseRepository({ filePath: qqKnowledgeBasePath });
 const qqMemoryImageStore = createQqMemoryImageStore({ directory: qqMemoryImagesDir });
@@ -2771,6 +2779,8 @@ async function recallQqChatSemantics(event, {
   const query = buildQqSemanticRecallQuery(event);
   const recall = await recallQqSemanticMemory({
     semanticSearch: (options) => unifiedMemory.semanticSearch(options),
+    speakerStores: { knowledge: state.qq.knowledgeBase, shortTermNotes: state.qq.memory.shortTermNotes },
+    toolsEnabled: qqTurnToolsEnabled(event),
     event,
     query,
     includeImpressions,
@@ -2892,6 +2902,13 @@ const qqBotLifeWriter = createCoalescingWriter(async () => {
     });
   });
 }, { delayMs: 300 });
+
+const handleQqSelfMemory = createQqSelfMemoryHandler({
+  readLife: () => state.qq.botLife,
+  setNotes: (selfMemories) => { state.qq.botLife = { ...state.qq.botLife, selfMemories }; },
+  writable: () => qqBotLifeLoadedSafely,
+  persist: saveQqBotLife
+});
 
 async function saveQqBotLife() {
   return qqBotLifeWriter.schedule();
@@ -3151,6 +3168,7 @@ async function runQqSelfPersonaScopeSummary(scope, {
     historyMessageCount: entries.length,
     summaryRevision: Number(state.qq.selfPersona.scopes[scopeId]?.summaryRevision || 0),
     knowledgePatchCount: Number(knowledgeResult?.applied?.length || 0),
+    memePatchCount: Number(knowledgeResult?.applied?.filter((item) => item?.kind === "meme").length || 0),
     slangPatchCount: Number(knowledgeResult?.applied?.filter((item) => item?.kind === "slang").length || 0),
     socialMemoryUpdated: conversationSummaryResult.changed,
     promotedPersonCount: conversationSummaryResult.promotedUserIds.length,
@@ -3327,6 +3345,7 @@ async function refreshQqBotRoutine() {
   const chatCandidates = maxChats > 0 ? collectQqRoutineChatCandidates(now) : { privates: [], groups: [] };
   const canDraw = qqAgentCanDraw && lifeActivitiesEnabled;
   const candidateText = formatQqPlannedChatCandidates(chatCandidates, { now });
+  const canStudyMemes = lifeActivitiesEnabled && state.qq.webLookup.enabled && qqKnowledgeBaseRepository.writable;
   const result = await runSteerableQqCodexTurn(buildQqBotRoutinePrompt({
     selfPersonaContext: formatQqSelfPersonaContext(state.qq.selfPersona, { interestOnly: true }),
     corePersonality: formatQqPersonalityCoreContext(state.qq.personality, {
@@ -3336,9 +3355,10 @@ async function refreshQqBotRoutine() {
     now,
     previousRoutine: state.qq.botLife.routine,
     canDraw,
+    canStudyMemes,
     chatCandidates: candidateText,
     maxChats,
-    variety: pickQqRoutineVariety({ previousRoutine: state.qq.botLife.routine, canDraw, canChat: maxChats > 0 && Boolean(candidateText) }),
+    variety: pickQqRoutineVariety({ previousRoutine: state.qq.botLife.routine, recentExperiences: state.qq.botLife.experiences, canStudyMemes, canDraw, canChat: maxChats > 0 && Boolean(candidateText) }),
     recentExperiences: state.qq.botLife.experiences.slice(-5)
   }), {
     cwd: codexWorkspaceDir,
@@ -3354,6 +3374,7 @@ async function refreshQqBotRoutine() {
   });
   const routine = parseQqBotRoutineOutput(result.finalResponse, {
     now,
+    canStudyMemes,
     allowedContacts: listQqPlannedChatContacts(chatCandidates),
     maxChats
   });
@@ -3685,6 +3706,7 @@ function buildPublicState() {
       },
       knowledgeBase: {
         titleCount: knowledgeBase.entries.length,
+        memeCount: knowledgeBase.entries.filter((entry) => entry.kind === "meme").length,
         slangCount: knowledgeBase.entries.filter((entry) => entry.kind === "slang").length,
         variantCount: knowledgeBase.entries.reduce((total, entry) => total + entry.variants.length, 0),
         groupCount: Object.keys(knowledgeBase.groups).length,
@@ -6009,6 +6031,7 @@ async function runQqTimedAdaptiveStyleReviews({
     let reviewed = false;
     let reviewMode = "main-model";
     let knowledgePatchCount = 0;
+    let memePatchCount = 0;
     try {
       const previousLearning = ensureQqAdaptiveLearning(group);
       const prompt = buildQqModelStyleReviewPrompt(entries, {
@@ -6039,6 +6062,7 @@ async function runQqTimedAdaptiveStyleReviews({
         );
         state.qq.knowledgeBase = knowledgeResult.store;
         knowledgePatchCount = knowledgeResult.applied.length;
+        memePatchCount = knowledgeResult.applied.filter((item) => item.kind === "meme").length;
         knowledgeChanged ||= knowledgeResult.changed;
         if (knowledgeResult.applied.length || knowledgeResult.rejected.length) {
           logQqKnowledgePatchResult(knowledgeResult, { source: "style-review", context: scopeEvent });
@@ -6084,7 +6108,8 @@ async function runQqTimedAdaptiveStyleReviews({
         phrasePatternCount: Number(snapshot.styleLanguageProfile?.phrasePatterns?.length || 0),
         sentencePatternCount: Number(snapshot.styleLanguageProfile?.sentencePatterns?.length || 0),
         punctuationRuleCount: Number(snapshot.styleLanguageProfile?.punctuationUsageRules?.length || 0),
-        slangPatchCount: knowledgePatchCount
+        memePatchCount,
+        slangPatchCount: knowledgePatchCount - memePatchCount
       }, "learning");
       results.push({
         ok: true,
@@ -8514,6 +8539,13 @@ async function executeQqStructuredNativeTool(call, event, context = {}) {
   if (call?.namespace === "qq_context" && call?.tool === "lookup") {
     return executeQqLookupNativeTool(call, context.rootEvent || event, context.replyScope);
   }
+  if (call?.namespace === "qq_self" && call?.tool === "memory") {
+    const rootEvent = context.rootEvent || event;
+    return handleQqSelfMemory(call.arguments || {}, {
+      scopeId: getQqMemoryScopeId(rootEvent),
+      isActive: () => isQqToolReplyScopeActive(rootEvent, context.replyScope)
+    });
+  }
   if (call?.namespace === "qq_self" && call?.tool === "state") {
     const rootEvent = context.rootEvent || event;
     return {
@@ -8683,6 +8715,7 @@ async function executeQqStickerNativeTool(call, event, replyScope) {
     inspect: (selector, frames) => inspectQqStickerForModel(frames ? `${selector} | ${frames}` : selector, "", event),
     label: (selector, tags, description) => executeQqBotStickerCommand(`/表情标签 ${selector} | ${tags} | ${description}`, event),
     favorite: (selector) => favoriteReceivedQqSticker(selector, "", event),
+    labels: qqStickerLabels,
     taskWorkspace: event.qqTaskWorkspace,
     maxImageBytes: qqImageMaxBytes,
     assertActive: () => assertQqReplyScopeActive(replyScope)
@@ -8714,7 +8747,8 @@ async function executeQqMessageNativeTool(call, event, replyScope) {
     assertActive: () => assertQqReplyScopeActive(replyScope)
   });
   const action = String(call.arguments?.action || "");
-  if (QQ_CARD_ACTIONS.includes(action)) {
+  if (result?.ok && !result.reused) qqRecentActions.record(getQqMemoryScopeId(event), action);
+  if (QQ_CARD_ACTIONS.includes(action) && !result.reused) {
     logger.info("QQ special message sent", {
       operation: "social.card",
       kind: action,
@@ -10022,10 +10056,11 @@ async function inspectQqStickerForModel(selector, command, event) {
       ok: true,
       command,
       paths,
+      sourcePath: localPath,
       reply: [
         `已把当前候选 ${currentSticker.index}.${currentSticker.name} 加载给你查看。`,
         animationReply,
-        "看完后自行判断是否值得用 qq_sticker 的 favorite 动作收藏到 QQ 账号；不值得就不要收藏。"
+        "看懂即可。值得复用才 favorite，selector=当前N，同时给 tags 和 description 就能一起保存。"
       ].filter(Boolean).join("\n")
     };
   }
@@ -10084,7 +10119,8 @@ async function favoriteReceivedQqSticker(selector, command, event) {
   }).catch(() => "");
   if (!localPath) return { ok: false, command, reply: `表情 ${candidate.name} 下载失败，没有收藏。` };
   const fileBuffer = await readFile(localPath);
-  const md5 = crypto.createHash("md5").update(fileBuffer).digest("hex");
+  const fingerprint = fingerprintQqSticker(fileBuffer);
+  const { md5 } = fingerprint;
   const nativeTags = normalizeQqNativeStickerTags(candidate.tags, candidate.name);
   const origin = { source: candidate.source, emojiId: candidate.emojiId, packageId: candidate.packageId };
   const logFavorite = (outcome, extra = {}) => logger.info("QQ sticker favorite recorded", buildQqOperationLogDetails(event, {
@@ -10105,6 +10141,7 @@ async function favoriteReceivedQqSticker(selector, command, event) {
     logFavorite("duplicate", { storage: duplicate.where });
     return {
       ok: true,
+      fingerprint,
       command,
       reply: duplicate.where === "account"
         ? `表情 ${candidate.name} 已经在 QQ 账号收藏里，不重复添加。`
@@ -10133,6 +10170,7 @@ async function favoriteReceivedQqSticker(selector, command, event) {
       logFavorite("saved", { storage: "account", nativeLabel });
       return {
         ok: true,
+        fingerprint,
         command,
         reply: `已把 ${candidate.name} 收藏到当前 QQ 账号${nativeTags.length ? `，标签：${nativeTags.join("、")}${nativeLabel ? "" : "（记在 Bot 本地）"}` : ""}。`
       };
@@ -10153,6 +10191,7 @@ async function favoriteReceivedQqSticker(selector, command, event) {
   logFavorite(saved.duplicate ? "duplicate" : "saved", { storage: "local", accountFailed: Boolean(accountFailure) });
   return {
     ok: true,
+    fingerprint,
     command,
     reply: `${accountFailure ? `QQ 账号收藏失败（${accountFailure}），已改存` : "已把表情存"}进 Bot 的本地表情库：${saved.entry.name}${nativeTags.length ? `，标签：${nativeTags.join("、")}` : ""}。以后可以直接用这个名字发。`
   };
@@ -10200,6 +10239,10 @@ async function executeQqBotWebSearchCommand(command, event = null) {
   }
   try {
     const results = await searchWeb(query, { traceId: event?.traceId || "" });
+    if (event && results.length) {
+      const hits = results.slice(0, 6).filter((item) => item.url && item.snippet);
+      qqTurnWebResults.set(event, [...(qqTurnWebResults.get(event) || []), ...hits].slice(-24));
+    }
     if (!results.length) {
       return { ok: true, command, reply: `联网查询没有找到稳定结果：${query}` };
     }
@@ -10240,6 +10283,7 @@ function rememberQqTurnPoke(event, userId) {
   ids.add(String(userId));
   qqTurnPokedUserIds.set(event, ids);
   addQqTurnActionEvidence(event, "qq_social.act:poke");
+  qqRecentActions.record(getQqMemoryScopeId(event), "poke");
 }
 
 // A bracketed action the Bot types that QQ can really do must really happen.
@@ -10323,10 +10367,11 @@ async function executeQqBotPokeCommand(command, event) {
   if (!event.groupId && target.id === event.selfId) {
     return { ok: false, command, reply: "私聊里不能拍自己。" };
   }
-  const result = await sendOneBotPoke({
+  const result = await performQqGestureOnce(event, "poke:" + target.id, () => sendOneBotPoke({
     groupId: event.groupId,
     userId: target.id
-  });
+  }));
+  if (result.reused && result.ok) return { ok: true, command, reply: "刚才已经拍过这位，未重复拍。" };
   if (result.ok) rememberQqTurnPoke(event, target.id);
   return {
     ok: result.ok,
@@ -10603,9 +10648,7 @@ async function executeQqBotShortTermMemoryCommand(command, event) {
       scope: buildQqSemanticScope(event),
       limit: 12
     }).catch(() => []);
-    const resultEntries = hits
-      .map((hit) => entries.find((entry) => entry.id === hit.metadata?.entryId))
-      .filter(Boolean);
+    const resultEntries = searchQqShortTermNotes(entries, searchMatch[1], hits);
     logQqShortTermMemoryQuery(event, {
       action: "semantic-search",
       query: searchMatch[1],
@@ -10655,8 +10698,8 @@ async function executeQqBotShortTermMemoryCommand(command, event) {
             "发现语义相近的当前短期记忆，尚未新增。",
             `候选 #${candidate.id}「${candidate.title}」：${candidate.summary}`,
             `新内容：${parsed.summary}`,
-            `若是同一主题的新版本，请调用 /记忆 覆盖 #${candidate.id} ${addMatch[1]}`,
-            `若旧项已经失效，请先调用 /记忆 过时 #${candidate.id} 原因，再添加新主题；确实并存时调用 /记忆 强制添加 ${addMatch[1]}。`
+            `若是同一主题的新版本，请用 qq_memory.short_term overwrite，value=#${candidate.id}，extra 填新内容。`,
+            `若旧项已经失效，用 stale 标记过时；确实并存才用 force_add。`
           ].join("\n")
         };
       }
@@ -10840,6 +10883,7 @@ async function executeQqBotKnowledgeCommand(command, event) {
         "知识记忆状态：",
         `标题：${store.entries.length} 个`,
         `黑话：${slang} 个`,
+        `梗知识：${store.entries.filter((entry) => entry.kind === "meme").length} 个`,
         `分范围解释/内容：${variants} 条`,
         `已知群：${Object.keys(store.groups).length} 个`,
         `已知人物：${Object.keys(store.people).length} 个`,
@@ -10873,11 +10917,7 @@ async function executeQqBotKnowledgeCommand(command, event) {
       scope: { ...buildQqSemanticScope(event), includeGlobal: true },
       limit: 20
     }).catch(() => []);
-    const semanticEntryIds = new Set(hits.map((hit) => hit.metadata?.entryId).filter(Boolean));
-    const scopedEntries = listQqKnowledgeEntries(state.qq.knowledgeBase, { range: range.value });
-    const entries = semanticEntryIds.size
-      ? scopedEntries.filter((entry) => semanticEntryIds.has(String(entry.id)))
-      : listQqKnowledgeEntries(state.qq.knowledgeBase, { query, range: range.value });
+    const entries = searchQqKnowledgeEntries(state.qq.knowledgeBase, { range: range.value, query, hits });
     logQqKnowledgeQuery(event, {
       source: "internal-tool",
       action: "semantic-search",
@@ -10907,14 +10947,14 @@ async function executeQqBotKnowledgeCommand(command, event) {
     };
   }
 
-  const writeMatch = body.match(/^(添加|新增|写入|记录|add|write|黑话|slang)\s+([\s\S]+)$/i);
+  const writeMatch = body.match(/^(添加|新增|写入|记录|add|write|黑话|slang|梗知识|梗|meme)\s+([\s\S]+)$/i);
   if (writeMatch) {
     const [title, content, rangeText = ""] = splitQqKnowledgeArguments(writeMatch[2], 3);
     if (!title || !content) {
       return {
         ok: false,
         command,
-        reply: "格式：/知识库 添加 标题 | 内容 | 当前群；黑话使用 /知识库 黑话 词 | 解释 | 当前群。"
+        reply: "格式：/知识库 添加 标题 | 内容 | 当前群；黑话用 /知识库 黑话 词 | 解释 | 当前群，梗用 /知识库 梗知识 梗名 | 笑点和接法 | 当前群。"
       };
     }
     const range = resolveQqKnowledgeWriteRange(rangeText, event);
@@ -10926,7 +10966,7 @@ async function executeQqBotKnowledgeCommand(command, event) {
       ? (event.groupId ? "group" : "member")
       : range.value.type;
     const patch = {
-      kind: /^(?:黑话|slang)$/i.test(writeMatch[1]) ? "slang" : "note",
+      kind: /^(?:梗知识|梗|meme)$/i.test(writeMatch[1]) ? "meme" : /^(?:黑话|slang)$/i.test(writeMatch[1]) ? "slang" : "note",
       title,
       content,
       scope,
@@ -10951,7 +10991,7 @@ async function executeQqBotKnowledgeCommand(command, event) {
     return {
       ok: true,
       command,
-      reply: `已写入${patch.kind === "slang" ? "黑话" : "知识记忆"}“${title}”·${range.label}：${content}`
+      reply: `已写入${patch.kind === "meme" ? "梗知识" : patch.kind === "slang" ? "黑话" : "知识记忆"}“${title}”·${range.label}：${content}`
     };
   }
 
@@ -10981,7 +11021,7 @@ async function executeQqBotKnowledgeCommand(command, event) {
   return {
     ok: false,
     command,
-    reply: "知识库命令未识别。可用：/知识库 标题 [范围]、/知识库 搜索 标题词 | 范围、/知识库 查看 标题 | 范围、/知识库 添加 标题 | 内容 | 范围、/知识库 黑话 词 | 解释 | 范围、/知识库 状态。"
+    reply: "知识库命令未识别。可用：/知识库 标题 [范围]、/知识库 搜索 标题词 | 范围、/知识库 查看 标题 | 范围、/知识库 添加 标题 | 内容 | 范围、/知识库 黑话 词 | 解释 | 范围、/知识库 梗知识 梗名 | 笑点和接法 | 范围、/知识库 状态。"
   };
 }
 
@@ -11079,6 +11119,8 @@ function getQqKnowledgeMatchesForEvent(event) {
   });
 }
 
+const qqTurnWebResults = new WeakMap();
+
 function buildQqKnowledgeContext(event, entries = null) {
   const scopeId = getQqMemoryScopeId(event);
   const recent = Array.isArray(entries)
@@ -11101,6 +11143,9 @@ function buildQqKnowledgeContext(event, entries = null) {
     groupName: event?.groupName || getQqKnowledgeGroupName(state.qq.knowledgeBase, event?.groupId),
     senderId: event?.senderId,
     senderName: event?.senderName || event?.senderLabel,
+    selfId: event?.selfId || state.maintenance.oneBot?.selfId,
+    recentMessages: recent,
+    webResults: qqTurnWebResults.get(event) || [],
     members
   };
 }
@@ -11386,30 +11431,6 @@ function cleanCodexReply(text) {
     .trim();
 }
 
-function normalizeVisibleQqReply(reply, event = {}) {
-  let text = flattenQqMarkdownLinks(stripObsoleteQqControlMarkers(
-    stripQqKnowledgeMarkers(stripQqConversationMemoryMarkers(reply))
-  ))
-    .replace(/\[\[qq_context_more\]\]/g, "")
-    .replace(/\[\[qq_silent\]\]/g, "")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  if (!text) return "";
-  text = text
-    .split(/\n+/)
-    .filter((line) => !/^(?:如果|要是|想的话|需要的话).{0,18}(?:我还|我可以|我能|再帮|继续)/.test(line.trim()))
-    .join("\n")
-    .trim();
-  if (ownerLabel === "主人") {
-    text = text.replace(/管理员/g, "主人");
-  }
-  if (!event.isOwner) {
-    const accidentalOwnerAddress = new RegExp(`^${escapeRegExp(ownerLabel)}[，,、\\s]+`);
-    text = text.replace(accidentalOwnerAddress, "");
-  }
-  return text;
-}
-
 async function buildModelReply(event, { replyScope = null } = {}) {
   assertQqReplyScopeActive(replyScope);
   if (shouldUseQqOwnerFileImageTask(event)) {
@@ -11540,8 +11561,10 @@ async function buildModelReply(event, { replyScope = null } = {}) {
   // openable but are not suggested again.
   const turnMedia = countQqTurnMedia(mediaCandidates);
   const heardCurrentVoices = nativeAudio ? 1 : (event.qqVoiceTranscripts || []).filter((item) => item.ok).length;
+  const recentActions = qqRecentActions.recent(scopeId);
   const humanActionPlan = state.qq.enhancer.enabled && !event.qqPrivateProactive
     ? buildQqHumanActionPlan(event, humanBehaviorPlan, {
+      recent: recentActions,
       actionRates: summarizeQqHumanActionRates(state.qq.humanActionStats, scopeId),
       media: {
         videos: turnMedia.videos.length + listQqMediaFiles(mediaCandidates, "video").length,
@@ -11563,8 +11586,7 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       proactive: Boolean(event.proactiveDecision),
       stickerSuggestions
     }),
-    humanActionPlan ? formatQqHumanActionContext(humanActionPlan) : "",
-    adaptiveSignals ? formatQqAdaptiveLearningContext(adaptiveSignals) : ""
+    adaptiveSignals ? formatQqAdaptiveLearningContext(adaptiveSignals, { reply: true }) : ""
   ].filter(Boolean).join("\n\n");
   event.qqHumanBehavior = {
     mode: humanBehaviorPlan.mode,
@@ -11585,7 +11607,9 @@ async function buildModelReply(event, { replyScope = null } = {}) {
   };
   const knowledgeMatches = getQqKnowledgeMatchesForEvent(event);
   event.qqKnowledgeMatches = knowledgeMatches;
-  const selfPersonaContext = formatQqSelfPersonaContext(state.qq.selfPersona);
+  const selfPersonaContext = formatQqSelfPersonaContext(state.qq.selfPersona, {
+    reply: !event.qqColdProactive && !event.qqPrivateProactive
+  });
   const scopeTopicContext = formatQqSelfPersonaScopeTopicContext(state.qq.selfPersona, scopeId);
   // The Bot's own slang/symbol habits for this scope plus slang people here
   // use; lore entries follow what the current exchange mentions.
@@ -11627,6 +11651,7 @@ async function buildModelReply(event, { replyScope = null } = {}) {
   event.qqStickerLibraryHint = state.qq.enhancer.enabled ? formatQqStickerLibraryHint(stickerCatalog) : "";
   const botLifeContext = [
     formatQqBotLifeContext(state.qq.botLife, { scopeId }),
+    formatQqSelfMemoryContext(state.qq.botLife, { scopeId, query: text }),
     formatQqLifeExperienceContext(state.qq.botLife, { scopeId }),
     formatQqBotDrawingsContext(state.qq.botLife.drawings, { scopeId })
   ].filter(Boolean).join("\n");
@@ -11674,6 +11699,10 @@ async function buildModelReply(event, { replyScope = null } = {}) {
     canDraw: qqAgentDrawsWithTool,
     privateChat: isQqPrivateEvent(event)
   });
+  const actionContext = [
+    formatQqTurnActions(nativeToolSpecs, event, { recent: recentActions, plan: humanActionPlan }),
+    humanActionPlan ? formatQqHumanActionContext(humanActionPlan) : ""
+  ].filter(Boolean).join("\n");
   const threadFingerprintOptions = { transport: qqAgentToolTransport, replyDelivery: qqReplyDelivery };
   qqCodexThreadId = resolveQqCodexReusableThreadId(qqCodexSessionPlan, nativeToolSpecs, threadFingerprintOptions);
   event.qqCodexDynamicToolsFingerprint = fingerprintQqCodexDynamicTools(nativeToolSpecs, threadFingerprintOptions);
@@ -11707,10 +11736,14 @@ async function buildModelReply(event, { replyScope = null } = {}) {
         ? formatQqApprovedProactivePrompt({
           kind: "ordinary",
           conversationFollowUp: Boolean(event.proactiveDecision.conversationFollowUp?.candidate),
+          topicResponse: event.proactiveDecision.conversationFollowUp?.topicResponse,
           activityAdvancedDuringJudge: Boolean(event.proactiveDecision.activityAdvancedDuringJudge),
           additionalActivityCount: event.proactiveDecision.additionalActivityCount
         })
         : "";
+  const topicGuide = formatQqProactiveTopicGuide({
+    event, scopeId, exchanges: state.qq.memory.entries[scopeId] || [], date: formatQqPromptDate()
+  });
   // Every QQ message this reply must answer (the triggering batch plus each
   // follow-up fused before send) widens the turn's protocol budget; follow-ups
   // steered into a running turn widen it inside the engine adapter.
@@ -11825,12 +11858,12 @@ async function buildModelReply(event, { replyScope = null } = {}) {
     const publicMemoryContext = semanticKnowledge.length ? "" : formatQqPublicMemoryContext(event);
     // Order is for the prompt cache as much as for reading: material that
     // changes slowly (persona, habits, robots) comes first so consecutive
-    // turns share a long prefix; the conversation follows; this turn's plan,
-    // workspace, speaker and message come last, next to where the model acts.
+    // turns share a long prefix. Keep the actual conversation together
+    // after the planning hints, right next to the incoming message.
     return [
       persistentResume
         ? "你正在继续同一个 QQ 长期会话。沿用线程中已经建立的身份、关系、稳定规则和前文，不要要求重新介绍背景。"
-        : "下面是本轮由 Hub 归一化并按权限裁剪后的 QQ 上下文：先是变化很慢的设定，再是对话记录，最后是这一轮的安排和收到的消息。",
+        : "下面是本轮由 Hub 归一化并按权限裁剪后的 QQ 上下文：前面是背景和可选建议，末尾是对话记录、引用和这次收到的消息。",
       "",
       personalityCoreContext || null,
       personalityCoreContext ? "" : null,
@@ -11857,10 +11890,6 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       includeSemanticMemory && semanticMemoryContext ? "" : null,
       !persistentResume ? personaContext : null,
       !persistentResume && personaContext ? "" : null,
-      !persistentResume || includeCurrentBatch || (!forceLocalReply && expandLevel > 0) ? memoryBlock : null,
-      (!persistentResume || includeCurrentBatch || (!forceLocalReply && expandLevel > 0)) && memoryBlock ? "" : null,
-      quotedContext,
-      quotedContext ? "" : null,
       webContext,
       webContext ? "" : null,
       botToolResults ? `Bot 内部工具结果（第 ${toolRound} 轮）：` : null,
@@ -11869,31 +11898,18 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       priorDraft ? "第一轮草稿（内部标记已移除，仅供参考，可改写）：" : null,
       priorDraft || null,
       priorDraft ? "" : null,
-      event.proactiveDecision?.replyContext?.length
-        ? event.qqColdProactive
-          ? "冷群兴趣判断参考过的旧聊天线索（只用于了解人群和主题，不是刚发生的消息；禁止按即时对话直接接最后一句）："
-          : "主动兴趣判定所依据的群聊上下文（正式回复必须结合这些消息理解语境，不能只回复当前一句）："
-        : null,
-      ...(event.proactiveDecision?.replyContext || []).map((item) => {
-        const contextText = item.text || "（纯图片消息）";
-        const imageNote = item.imageCount ? `（附图 ${item.imageCount} 张）` : "";
-        const mentionNote = Array.isArray(item.mentions) && item.mentions.length > 0
-          ? `（@ ${item.mentions.join("、")}）`
-          : "";
-        const contextTime = item.at ? `${formatMemoryTime(item.at)} ` : "";
-        return `- ${contextTime}${item.sender}: ${contextText}${mentionNote}${imageNote}${item.replyToBot ? "（回复 bot）" : ""}`;
-      }),
-      event.proactiveDecision?.replyContext?.length ? "" : null,
-      !persistentResume ? botToolContext : null,
-      !persistentResume && botToolContext ? "" : null,
+      includeCurrentBatch && botToolContext ? botToolContext : null,
+      includeCurrentBatch && botToolContext ? "" : null,
       intentContext,
       intentContext ? "" : null,
       (!persistentResume || includeCurrentBatch) ? qqReplyTargetInstruction : null,
       (!persistentResume || includeCurrentBatch) && qqReplyTargetInstruction ? "" : null,
       proactiveExecutionContext,
+      topicGuide || null,
       proactiveExecutionContext ? "" : null,
       !persistentResume ? humanBehaviorContext : null,
       !persistentResume && humanBehaviorContext ? "" : null,
+      includeCurrentBatch && actionContext ? actionContext : null,
       botExpressionContext || null,
       botExpressionContext ? "" : null,
       formatQqTaskWorkspaceContext(taskWorkspace, {
@@ -11915,6 +11931,11 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       event.qqAnimationVision?.length ? `动图信息：${event.qqAnimationVision.join("；")}。你可以自行决定要展开几个动图、每个抽几帧以及抽哪些位置；需要时用 qq_sticker 的 inspect（selector=当前N，description 填 20%,50%,80%、中段3帧或均匀5帧）。不要把同一动图的多帧误当成多张独立表情。` : null,
       imagePaths.length ? "你可以查看图片内容，但回复要像聊天时自然接话：不必默认逐条解析图片。只有对方明确让你看图、判断内容、评价截图/表情包，或图片是回答关键时，才说明看到的主元素、文字、构图或梗图大意；完全无法辨认主体时才说看不清。" : null,
       hasAnyQqImageReference(event) ? "" : null,
+      !persistentResume ? formatQqInterestHistory(event) : null,
+      !persistentResume || includeCurrentBatch || (!forceLocalReply && expandLevel > 0) ? memoryBlock : null,
+      (!persistentResume || includeCurrentBatch || (!forceLocalReply && expandLevel > 0)) && memoryBlock ? "" : null,
+      quotedContext,
+      quotedContext ? "" : null,
       buildQqTurnIdentityContext(event),
       "",
       event.qqColdProactive
@@ -11934,7 +11955,8 @@ async function buildModelReply(event, { replyScope = null } = {}) {
         replyDelivery,
         privateChat: isQqPrivateEvent(event),
         coldProactive: Boolean(event.qqColdProactive),
-        privateProactive: Boolean(event.qqPrivateProactive)
+        privateProactive: Boolean(event.qqPrivateProactive),
+        proactive: Boolean(event.proactiveDecision?.proactive)
       })
     ].filter((part) => part != null).join("\n");
   };
@@ -12246,7 +12268,7 @@ async function buildQqContextSummary(event, commandText = "") {
     "你是 QQ 聊天记录总结器。summary 将发回 QQ；knowledge 由 Hub 验证后写入知识库。只输出指定 JSON 对象，不要写 Markdown 标题或任何隐藏 marker。",
     `- 当前日期（Asia/Shanghai）：${currentDate}。`,
     "- 用 5 到 10 条紧凑短句做细化总结，并与已有上下文自然融合：覆盖主要话题、关键人物/观点、已完成内容和待续问题；群聊还要说明整体风格、氛围、互动节奏与共享语言习惯，私聊还要说明有证据的稳定性格、沟通习惯和双方相处方式。证据不足就明确说明，不要为凑维度编造。",
-    "- 词语、短语或标点的含义统一按黑话知识处理，不能在普通语言画像里另建解释。后面的语言统计只负责筛候选，不是含义结论；通用解释、当前范围含义和适用边界必须由你结合聊天上下文判断，不能仅凭高频下结论，也不要逐字模仿某个人的独有口癖。",
+    "- 只有当前群真人消息原文中出现的梗才存 kind=meme，按原词写明含义和使用边界，不编接法和例句，Bot 自己说过的不算。其余词语、短语或标点的含义统一按黑话知识处理，不能在普通语言画像里另建解释。后面的语言统计只负责筛候选，不是含义结论；通用解释、当前范围含义和适用边界必须由你结合聊天上下文判断，不能仅凭高频下结论，也不要逐字模仿某个人的独有口癖。",
     "- 不编造事实，不泄露本机路径、后台配置、token、密钥或私人系统信息。",
     "- 群名、群号、昵称和 QQ 号用于区分群与人物，可以保留，不要匿名化或删除。",
     `- 明确形成的词语、短语或标点黑话写进 knowledge，kind=slang、title=实际词/短语/标点、content=模型标注的通用解释、当前范围含义与必要边界、scope=${knowledgeScope}。${slangScopeRule}`,
@@ -12650,10 +12672,6 @@ function rewriteOverusedQqPhrases(reply, event) {
   return text;
 }
 
-function isTemplatePollutedQqReply(reply) {
-  return /(?:把[^，。！？\n]{1,12}(?:端|递|拿|放|发)(?:上来|出来|来))/.test(String(reply || ""));
-}
-
 function deRepeatQqReply(reply, event) {
   let text = String(reply || "").trim();
   if (!text || !event.groupId || event.type === "private_message") return text;
@@ -12984,55 +13002,36 @@ function formatMemoryContext(event, { expandLevel = 0 } = {}) {
   if (expandLevel > 0) {
     parts.push("Hub 已扩大最近连续记录和更早相关片段的范围；这些仍然只是当前对话线索，不代表可以脱离语境自由发挥。如仍缺关键原文，可继续用 /聊天记录 精确查询。");
   }
-  if (conversationMessages.length > 0) {
-    const relatedMessages = conversationMessages.filter((entry) => entry.contextLayer === "related" && !entry.isTrigger);
-    const recentMessages = conversationMessages.filter((entry) => entry.contextLayer !== "related" && !entry.isTrigger);
-    event.qqDistantContextRecall = {
-      expandLevel,
-      recentCount: recentMessages.length,
-      relatedCount: relatedMessages.length,
-      semanticSeedCount: relatedMessages.filter((entry) => Number(entry.qqContextSemanticSimilarity || 0) >= 0.12).length,
-      matches: relatedMessages
-        .filter((entry) => Number(entry.qqContextSemanticSimilarity || 0) >= 0.12)
-        .slice(-12)
-        .map((entry) => ({
-          messageId: entry.messageId == null ? null : String(entry.messageId).slice(0, 120),
-          role: entry.isAssistant ? "assistant" : "user",
-          score: Number(Number(entry.qqContextSemanticSimilarity || 0).toFixed(4))
-        }))
-    };
-    if (recentMessages.length > 0) {
-      parts.push(
-        "",
-        `最近连续完整记录（按时间顺序，保留最近对话的完整承接）：`,
-        ...recentMessages.map(formatQqConversationContextLine)
-      );
-    }
-    if (relatedMessages.length > 0) {
-      parts.push(
-        "",
-        `更早的相关片段（从旧记录中按当前人物、引用、链接和话题筛选，不代表中间没有其他聊天）：`,
-        ...relatedMessages.map(formatQqConversationContextLine)
-      );
-    }
-  }
   const deliveryFailureContext = formatQqDeliveryFailureContext(
     recentDeliveryFailures,
     { assistantName }
   );
   if (deliveryFailureContext) parts.push("", deliveryFailureContext);
-  const usefulParticipation = recentParticipation.filter((entry) => !isTemplatePollutedQqReply(entry.reply || ""));
-  if (usefulParticipation.length > 0) {
-    parts.push(
-      "",
-      `${assistantName} 此前参与片段：`,
-      ...usefulParticipation.map((entry) => {
-      const userText = entry.userText || "对方只叫了你，没有附加具体内容。";
-      const quoted = entry.quotedText ? `（当时引用：${entry.quotedText}）` : "";
-      return `${formatQqParticipantIdentity(entry)}：${userText}${quoted}\n${assistantName}：${entry.reply}`;
-      })
-    );
-  }
+  const relatedMessages = conversationMessages.filter((entry) => entry.contextLayer === "related" && !entry.isTrigger);
+  const recentMessages = conversationMessages.filter((entry) => entry.contextLayer !== "related" && !entry.isTrigger);
+  event.qqDistantContextRecall = {
+    expandLevel,
+    recentCount: recentMessages.length,
+    relatedCount: relatedMessages.length,
+    semanticSeedCount: relatedMessages.filter((entry) => Number(entry.qqContextSemanticSimilarity || 0) >= 0.12).length,
+    matches: relatedMessages
+      .filter((entry) => Number(entry.qqContextSemanticSimilarity || 0) >= 0.12)
+      .slice(-12)
+      .map((entry) => ({
+        messageId: entry.messageId == null ? null : String(entry.messageId).slice(0, 120),
+        role: entry.isAssistant ? "assistant" : "user",
+        score: Number(Number(entry.qqContextSemanticSimilarity || 0).toFixed(4))
+      }))
+  };
+  parts.push(formatQqReplyHistory({
+    recent: recentMessages,
+    related: relatedMessages,
+    exchanges: recentParticipation,
+    senderId: event.senderId,
+    assistantName,
+    formatSpeaker: formatQqParticipantIdentity,
+    formatLine: formatQqConversationContextLine
+  }));
   return parts.join("\n");
 }
 
@@ -13183,7 +13182,7 @@ function getQqCompactedMessageStartIndex(entry) {
 
 function formatQqConversationContextLine(entry) {
   const marker = entry.isTrigger ? "（当前触发）" : "";
-  const speaker = entry.isAssistant ? assistantName : formatQqParticipantIdentity(entry);
+  const speaker = entry.isAssistant ? `你（${assistantName}）` : formatQqParticipantIdentity(entry);
   const text = entry.text || "（空消息）";
   const quote = entry.replyContext?.text
     ? `（引用 ${formatQqParticipantIdentity(entry.replyContext)}：${entry.replyContext.text}）`
@@ -13310,6 +13309,7 @@ function rememberQqConversationAssistantMessage(scopeId, reply, {
     text,
     stickerCount: Math.max(0, Number(stickerCount) || 0),
     bubbleCount: Math.max(1, Number(bubbleCount) || 1),
+    ...(event?.qqColdProactive && event.proactiveDecision?.coldTopicStart?.mode === "topic" ? { topicOpening: true } : {}),
     replyTargetId: normalizeQqIdentifier(replyTargetId) || undefined
   };
   const current = state.qq.memory.recentMessages[scopeId] || [];
@@ -13648,7 +13648,7 @@ async function processQqReplyEvent(event, options = {}) {
         }
       }
       if (reply) {
-        reply = normalizeVisibleQqReply(reply, event);
+        reply = normalizeVisibleQqReply(reply, { isOwner: event.isOwner, ownerLabel });
         const targetedReply = extractQqReplyTargetDirective(reply);
         reply = targetedReply.visibleText;
         event.qqReplyTargetDirective = targetedReply.directive;
@@ -14392,6 +14392,7 @@ function formatQqBotExpressionTurnContext(event, plan, { scopeId = "", humanChat
     habits: selectQqLanguageHabitsForScope(state.qq.selfPersona.languageHabits, scopeId),
     slang: scopeSlangCandidates,
     shortReactions: humanChatStyle.symbolHabits?.shortReactions || [],
+    limit: 2,
     overused: [...overused.words, ...overused.openers, ...overused.endings],
     recentReplies: botReplies,
     seed: `${scopeId}:${event.raw?.message_id ?? ""}:${event.text || ""}`
@@ -14445,7 +14446,7 @@ function formatQuotedContext(event) {
   const imageSummary = formatQqImageSummary(context.images || []);
   if (!text && !imageSummary) return "";
   const replyHint = context.isSelf
-    ? "这条消息是在回复你上一条消息。"
+    ? "对方引用了你之前发过的这条消息，可能隔了几轮。"
     : "这条消息引用了下面这条上下文。";
   return [
     "被回复/引用的消息上下文：",
@@ -14703,7 +14704,8 @@ async function deliverQqChatToolMessage(event, message, {
   const polished = state.qq.enhancer.enabled
     ? deRepeatQqReply(deTemplateQqReply(parsed.output, event), event)
     : parsed.output;
-  const targeted = extractQqReplyTargetDirective(normalizeVisibleQqReply(takeQqReplyMemoryMarkers(polished, event), event));
+  const visible = normalizeVisibleQqReply(takeQqReplyMemoryMarkers(polished, event), { isOwner: event.isOwner, ownerLabel });
+  const targeted = extractQqReplyTargetDirective(visible);
   const acted = await applyQqBracketActionClaims(event, targeted.visibleText, {
     targetUserId: targeted.directive?.senderId || "",
     sticker: Boolean(outgoing.sticker),
@@ -15034,12 +15036,35 @@ async function runQqSubagentJob(job, { signal, followUps = [], threadId = null, 
     raw: { message_id: `subagent-${job.id}-${job.runs}`, time: Math.floor(Date.now() / 1000) }
   };
   ensureQqTraceId(event);
+  const studying = event.qqLifeActivity?.segment?.kind === "meme";
   const specs = filterQqSubagentToolSpecs(buildQqNativeToolSpecs({
     toolsEnabled: true,
     canSearchImages: canQqSearchWebImages(),
     canDraw: qqAgentDrawsWithTool
   }), { kind: job.kind });
-  const dispatcher = createQqNativeToolDispatcher({
+  const dispatcher = createQqNativeToolDispatcher(studying ? {
+    event,
+    maxCalls: 8,
+    onToolEvent: logQqNativeToolEvent,
+    executeStructured: createQqMemeStudy({
+      enabled: () => state.channels.qq && state.qq.webLookup.enabled && qqKnowledgeBaseRepository.writable,
+      assertActive: background.assertActive,
+      search: (query) => searchWeb(query, { traceId: event.traceId }),
+      getStore: () => state.qq.knowledgeBase,
+      date: formatQqPromptDate(),
+      commit: async (result) => {
+        const previous = state.qq.knowledgeBase;
+        state.qq.knowledgeBase = result.store;
+        try {
+          await saveQqKnowledgeBase();
+        } catch (error) {
+          if (state.qq.knowledgeBase === result.store) state.qq.knowledgeBase = previous;
+          throw error;
+        }
+        logQqKnowledgePatchResult(result, { source: "meme-study", event });
+      }
+    })
+  } : {
     executeCommand: async (command, toolEvent) => {
       if (!isQqSubagentCommandAllowed(command, job.kind)) {
         return { ok: false, reply: "后台子代理不能做这个动作。" };
@@ -15082,11 +15107,11 @@ async function runQqSubagentJob(job, { signal, followUps = [], threadId = null, 
       resumePrompt: resumed.prompt,
       baseInstructions: qqAgentBaseInstructions,
       developerInstructions: fresh.developerInstructions,
-      dynamicTools: specs,
+      dynamicTools: studying ? qqMemeStudyTools(specs) : specs,
       outputSchema: qqSubagentOutputSchema,
-      webSearchMode: state.qq.webLookup.enabled ? "live" : "disabled",
-      sandbox: "workspace-write",
-      sandboxPolicy: {
+      webSearchMode: !studying && state.qq.webLookup.enabled ? "live" : "disabled",
+      sandbox: studying ? "read-only" : "workspace-write",
+      sandboxPolicy: studying ? { type: "readOnly", networkAccess: false } : {
         type: "workspaceWrite",
         writableRoots: [taskWorkspace.root],
         networkAccess: false,
@@ -15102,7 +15127,7 @@ async function runQqSubagentJob(job, { signal, followUps = [], threadId = null, 
     });
     const parsed = parseQqSubagentOutput(result.finalResponse);
     let drawingIds = [];
-    if (job.kind === "life" && qqAgentCanDraw) {
+    if (job.kind === "life" && !studying && qqAgentCanDraw) {
       // A routine drawing is whatever the activity really generated:
       // qq_draw.image pictures, or native drawings of the thread.
       const drawn = event.qqToolDrawnImagePaths?.length
@@ -15356,6 +15381,7 @@ async function maybeStartQqLifeActivity() {
   const due = selectQqLifeActivityDue(state.qq.botLife, {
     enabled: true,
     dailyLimit: lifeActivityDailyLimit,
+    canStudyMemes: state.qq.webLookup.enabled && qqKnowledgeBaseRepository.writable,
     minGapMinutes: lifeActivityMinGapMinutes,
     canDraw: qqAgentCanDraw,
     chatLimit: lifeChatsPerDay
@@ -15385,9 +15411,10 @@ async function maybeStartQqLifeActivity() {
   try {
     const task = buildQqLifeActivityTask({
       segment: due.segment,
+      canSearch: state.qq.webLookup.enabled,
       interests: formatQqSelfPersonaContext(state.qq.selfPersona, { interestOnly: true }).slice(0, 600),
       friends: collectQqLifeQzoneFriends(),
-      experiences: state.qq.botLife.experiences.slice(-3),
+      experiences: state.qq.botLife.experiences.slice(-8),
       limits: {
         postsLeft: Math.max(0, lifeQzonePostsPerDay - due.ledger.qzonePosts),
         commentsLeft: Math.max(0, lifeQzoneCommentsPerDay - due.ledger.qzoneComments)
@@ -15951,6 +15978,7 @@ function rememberQqSentMessage(event, result, reply) {
   qqSentMessageLedger.record(scopeId, { messageId: extractOneBotSentMessageId(result), text: reply });
   const refs = extractQqStickerMarkerNames(reply).map(parseQqStickerRef).filter(Boolean);
   if (refs.length) {
+    qqRecentActions.record(scopeId, "sticker");
     qqRecentStickerRefsByScope.set(scopeId, [...(qqRecentStickerRefsByScope.get(scopeId) || []), ...refs].slice(-8));
   }
 }

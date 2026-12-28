@@ -87,7 +87,7 @@ const MEMORY_FIELD_LABELS = Object.freeze({
 
 const ACTION_LABELS = Object.freeze({
   list: "列出", search: "搜索", detail: "详情", add: "添加", force_add: "强制添加", overwrite: "覆盖", stale: "标记过时",
-  delete: "删除", read: "读取", write: "写入", titles: "列标题", slang: "黑话", inspect: "查看", record: "记录", use: "取出",
+  delete: "删除", read: "读取", write: "写入", titles: "列标题", slang: "黑话", meme: "梗知识", inspect: "查看", record: "记录", use: "取出",
   select: "展开", upsert: "记录", replace: "替换", mark_human: "标记为真人", remove: "移除", rename: "改名",
   attach: "加配图", caption: "改说明", download: "下载", files: "群文件", image: "看图", use_image: "取出图片",
   watch: "看", listen: "听", analyze: "分析语气", popular: "热门", info: "信息", spawn: "开子代理", status: "状态",
@@ -186,7 +186,7 @@ const QQ_TOOL_DESCRIBERS = Object.freeze({
   }),
   "qq_knowledge.manage": (args, result) => ({
     verb: `知识库·${actionLabel(args.action) || "查看"}`,
-    target: join([args.title ? `《${clip(args.title, 30)}》` : "", args.scope ? `范围 ${args.scope}` : "", args.content ? `正文 ${textLength(args.content)} 字` : ""]),
+    target: join([args.title ? `标题 ${textLength(args.title)} 字` : "", args.content ? `正文 ${textLength(args.content)} 字` : ""]),
     outcome: result.ok && ["titles", "search", "read"].includes(args.action) ? resultSize(result.text) : null
   }),
   "qq_knowledge.image": (args) => ({
@@ -239,6 +239,10 @@ const QQ_TOOL_DESCRIBERS = Object.freeze({
     verb: `子代理·${actionLabel(args.action) || "查看"}`,
     target: join([args.title ? quote(args.title, 30) : "", args.id || "", args.task ? `任务 ${textLength(args.task)} 字` : ""]),
     outcome: result.ok && ["spawn", "cancel", "message"].includes(args.action) ? firstLine(result.text, 60) : null
+  }),
+  "qq_self.memory": (args) => ({
+    verb: args.action === "forget" ? "忘记自己的事" : args.action === "remember" ? "记下自己的事" : "回想自己的事",
+    target: ""
   }),
   "qq_self.state": () => ({ verb: "看自己的状态", target: "" }),
   "qq_self.language_habit": (args) => ({

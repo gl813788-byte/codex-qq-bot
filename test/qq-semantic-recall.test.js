@@ -126,3 +126,31 @@ test("fused QQ semantic recall can skip impressions and reports a failed layer",
   assert.equal(recall.layers["unified-person-profile"], 0);
   assert.equal(recall.layers["unified-person-session"], 0);
 });
+
+test("topic-free requests get recent sender notes with usable ids even when semantic search misses", async () => {
+  const event = { groupId: "10001", senderId: "20001", atTargets: ["20002"] };
+  const variant = (id, type, userId, groupId) => ({ id, content: id, scope: { type, userId, groupId } });
+  const speakerStores = {
+    knowledge: { entries: [{ kind: "note", id: "taste", title: "点单", variants: [
+      variant("茉莉奶绿", "group-member", "20001", "10001"),
+      variant("不能带出私聊", "member", "20001"),
+      variant("其他群", "group-member", "20001", "10002"),
+      variant("被提及的人", "group-member", "20002", "10001")
+    ] }] },
+    shortTermNotes: { "10001": [
+      { id: "abc", summary: "东门集合", createdBy: "20001" },
+      { id: "bad", summary: "无效的旧约定", status: "archived", createdBy: "20001" },
+      { id: "other", summary: "另一个发送者", createdBy: "20002" }
+    ] }
+  };
+  const params = { event, speakerStores, semanticSearch: async () => [], query: "照旧" };
+  const first = await recallQqSemanticMemory(params);
+  assert.match(first.context, /茉莉奶绿/);
+  assert.match(first.context, /#abc.*东门集合/);
+  assert.match(first.context, /qq_memory.short_term detail/);
+  assert.doesNotMatch(first.context, /不能带出私聊|其他群|被提及的人|无效的旧约定|另一个发送者/);
+  assert.equal((await recallQqSemanticMemory({ ...params, excludeItemIds: first.itemIds })).context, "");
+  const privateRecall = await recallQqSemanticMemory({ ...params, event: { senderId: "20001" } });
+  assert.match(privateRecall.context, /不能带出私聊/);
+  assert.doesNotMatch(privateRecall.context, /茉莉奶绿|东门集合/);
+});
