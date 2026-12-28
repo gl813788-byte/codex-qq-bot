@@ -229,6 +229,27 @@ OneBot API:      http://127.0.0.1:3000
 - Hub 没有 token 时只接受真实回环连接；容器跨网络命名空间时应配置 token 和明确地址，不能关闭校验。
 - 扫码完成后必须重新检查 `/get_login_info`，再启用/连接 QQ 通道。
 
+### 本机 LLBot 自动更新
+
+仅在全局 `ncc help` 列出 `llbot-update` 时使用。控制器通过 `CODEX_REMOTE_CONTACT_LLBOT_UPDATE_CONTROLLER` 接入 Hub 定时任务。首次使用执行 `ncc llbot-update on`，关闭用 `off`。用 `ncc llbot-update status` 查看版本、上次检查、待更新项目和回滚目录。`check` 只查版本，`apply` 立即尝试安装，仍会检查账号和回复队列。
+
+Hub 启动五分钟后开始调度。控制器每六小时查询一次官方 GitHub 发布页和 CNB 仓库，按本机时间 03:00–06:00 在空闲时安装同一大版本的正式版。资源不足、正在回复、账号离线等情况会推迟安装。跨大版本、依赖清单变化、SDK 不兼容或文件校验失败时保留原版，检查状态中的 `reason`。安装期间只重启 LLBot。若原账号、插件或 OneBot 未通过验收，控制器恢复旧程序，并暂停自动安装这组失败版本。会话、配置、内置 Node 和自定义插件留在原处。
+
+这个控制器使用 `scripts/llbot/update.py`，适用于本机 ARM64 glibc、Python 3.12、单实例纯协议部署。升级前后用 `python3 -B -m unittest discover -s scripts/llbot` 测试切换与回滚。排查反复断线时先对照 NTQQ 插件和核心更新日志。若签名请求失败后卡在取码，确认账号匹配且授权有效，可在本机 WebUI 选择原账号快捷登录。不要删除会话。
+
+全局控制器由部署方提供。要接入自己的 Bash 控制器，先把其绝对路径保存为 `CONTROLLER`，用 `CODEX_REMOTE_CONTACT_QQ_PLATFORM=llbot` 和 `CODEX_REMOTE_CONTACT_LLBOT_UPDATE_CONTROLLER="$CONTROLLER"` 启动 Hub。控制器要支持 `llbot`、`stop-llbot`，并在 `case "$1" in` 中加入以下分支。
+
+```bash
+llbot-update)
+  [ "$QQ_BACKEND" = llbot ] || exit 1
+  exec env -i HOME="$HOME" PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 TERM=xterm-256color \
+    python3 -I -B "$HUB_DIR/scripts/llbot/update.py" "${2:-status}" \
+    "$LLBOT_DIR" "$HUB_BASE" "$LLBOT_WEBUI_PORT" "$CONTROLLER"
+  ;;
+```
+
+`HUB_DIR` 指向仓库，`LLBOT_DIR` 指向安装目录，`HUB_BASE` 使用回环地址（如 `http://127.0.0.1:3789`），`LLBOT_WEBUI_PORT` 是本机管理端口。定时调用 `llbot-update auto` 时，标准输出只写更新器返回的 JSON。启动 LLBot 前，若存在 `$LLBOT_DIR/plugin-backups/ncc/switch.json` 且 `${NCC_LLBOT_SWITCHING:-}` 不为 `1`，先确认 LLBot 已停止，再执行 `"$CONTROLLER" llbot-update recover`。恢复失败或仍有实例运行时中止启动。
+
 ## 日志
 
 默认文件：`runtime/logs/hub.jsonl`，自动轮转。启动资源档位决定单文件大小和保留份数：标准档 5 MiB × 8、均衡档 3 MiB × 8、低内存档 2 MiB × 6；显式设置的 `CODEX_REMOTE_CONTACT_LOG_MAX_BYTES`/`LOG_MAX_FILES` 优先。读取按固定大小分块进行，保留份数只占磁盘，不占 Hub 堆内存。

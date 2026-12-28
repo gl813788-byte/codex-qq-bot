@@ -225,6 +225,27 @@ Reverse HTTP target: http://127.0.0.1:3789/api/onebot/event
 - Without a token, Hub accepts only actual loopback connections. Cross-namespace containers should use an explicit address and token, not disabled validation.
 - After QR login, check `/get_login_info` again before enabling or connecting the QQ channel.
 
+### Local LLBot automatic updates
+
+Use this only when the global `ncc help` lists `llbot-update`. The controller connects to the Hub's periodic tasks via `CODEX_REMOTE_CONTACT_LLBOT_UPDATE_CONTROLLER`. Use `ncc llbot-update on` to enable updates and `off` to disable them. Use `ncc llbot-update status` for versions, last check, pending updates and the rollback directory. `check` only checks versions. `apply` attempts installation immediately and still checks the account and reply queue.
+
+Scheduling starts five minutes after Hub startup. The controller checks official GitHub releases and CNB every six hours and installs stable releases in the same major version from 03:00 to 06:00 local time when idle. Low resources, active turns or offline accounts defer installation. A major version change, changed dependency manifest, incompatible SDK or failed integrity check leaves the original version in place. Inspect `reason` in the status. Only LLBot restarts during an update. If the original account, plugins or OneBot fail verification, the controller restores the old program and suspends automatic installation of that failed combination. Sessions, settings, bundled Node and custom plugins stay in place.
+
+The controller uses `scripts/llbot/update.py` for this single-instance, direct-mode ARM64 glibc installation with Python 3.12. Run `python3 -B -m unittest discover -s scripts/llbot` to test switching and rollback. For recurring disconnects, check the NTQQ plugin and core changelogs first. If a failed signing request leaves QR retrieval stuck, verify the account and authorization, then try quick login with that account in the local WebUI. Preserve the saved session.
+
+The deployment supplies the global controller. To integrate your own Bash controller, store its absolute path in `CONTROLLER` and start the Hub with `CODEX_REMOTE_CONTACT_QQ_PLATFORM=llbot` and `CODEX_REMOTE_CONTACT_LLBOT_UPDATE_CONTROLLER="$CONTROLLER"`. Implement `llbot` and `stop-llbot` and add this branch to `case "$1" in`.
+
+```bash
+llbot-update)
+  [ "$QQ_BACKEND" = llbot ] || exit 1
+  exec env -i HOME="$HOME" PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 TERM=xterm-256color \
+    python3 -I -B "$HUB_DIR/scripts/llbot/update.py" "${2:-status}" \
+    "$LLBOT_DIR" "$HUB_BASE" "$LLBOT_WEBUI_PORT" "$CONTROLLER"
+  ;;
+```
+
+Set `HUB_DIR` to the checkout, `LLBOT_DIR` to the installation, `HUB_BASE` to a loopback URL such as `http://127.0.0.1:3789`, and `LLBOT_WEBUI_PORT` to the local management port. For `llbot-update auto`, write only the returned JSON to stdout. Before launching LLBot, if `$LLBOT_DIR/plugin-backups/ncc/switch.json` exists and `${NCC_LLBOT_SWITCHING:-}` differs from `1`, confirm LLBot has stopped and run `"$CONTROLLER" llbot-update recover`. Abort startup if recovery fails or an instance is still running.
+
 ## Logs
 
 The default JSONL file is `runtime/logs/hub.jsonl` with rotation. The startup resource tier sets the file size and retained count: 5 MiB × 8 on standard, 3 MiB × 8 on balanced and 2 MiB × 6 on low; an explicit `CODEX_REMOTE_CONTACT_LOG_MAX_BYTES`/`LOG_MAX_FILES` takes precedence. Reads go through fixed-size chunks, so retained files cost disk, not Hub heap.
