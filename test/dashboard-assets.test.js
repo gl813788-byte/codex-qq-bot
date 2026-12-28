@@ -30,7 +30,8 @@ test("serves only known dashboard assets with browser security headers", async (
   });
   for (const [url, contentType] of [
     ["/", "text/html"], ["/dashboard", "text/html"], ["/client.css", "text/css"],
-    ["/client.js", "text/javascript"], ["/images/nexus-core.webp", "image/webp"]
+    ["/client.js", "text/javascript"], ["/client-persona.js", "text/javascript"],
+    ["/images/nexus-core.webp", "image/webp"], ["/images/bot-day.webp", "image/webp"], ["/images/bot-night.webp", "image/webp"]
   ]) {
     const response = createResponse();
     assert.equal(await handler({ method: "GET", url, headers: {} }, response), true, url);

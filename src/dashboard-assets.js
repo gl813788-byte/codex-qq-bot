@@ -8,6 +8,8 @@ const assetRoutes = new Map([
   ["/client.css", { fileName: "client.css", contentType: "text/css; charset=utf-8" }],
   ["/client.js", { fileName: "client.js", contentType: "text/javascript; charset=utf-8" }],
   ["/client-persona.js", { fileName: "client-persona.js", contentType: "text/javascript; charset=utf-8" }],
+  ["/images/bot-day.webp", { fileName: "images/bot-day.webp", contentType: "image/webp" }],
+  ["/images/bot-night.webp", { fileName: "images/bot-night.webp", contentType: "image/webp" }],
   ["/images/nexus-core.webp", { fileName: "images/nexus-core.webp", contentType: "image/webp" }]
 ]);
 

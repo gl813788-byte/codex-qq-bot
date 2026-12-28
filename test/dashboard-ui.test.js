@@ -63,6 +63,69 @@ test("dashboard keeps code and styles external so the strict CSP holds", () => {
   }
 });
 
+function dashboardFunctions(names, context = {}) {
+  const source = names.map((name) => {
+    const start = javascript.indexOf(`function ${name}(`);
+    assert.notEqual(start, -1, `missing dashboard function ${name}`);
+    return javascript.slice(start, javascript.indexOf("\n}\n", start) + 2);
+  }).join("\n");
+  const { zh } = extractTranslations(javascript);
+  return vm.runInNewContext(`${source}\n({${names.join(",")}})`, { t: (key) => zh[key], ...context }, { timeout: 100 });
+}
+
+test("channel search combines reply status with sender, group and readable message text", () => {
+  const { filterChannelEvents } = dashboardFunctions(["filterChannelEvents", "displayQqText"]);
+  const replied = { event: { senderName: "Ada", groupId: "123456", text: "[CQ:image,file=private.jpg]" }, reply: "已收到", decision: { ok: true } };
+  const ignored = { event: { senderLabel: "小林", text: "Ada 在吗" } };
+  const events = [replied, ignored];
+  for (const term of [" ada ", "123456", "图片", "收到"]) {
+    assert.deepEqual(filterChannelEvents(events, term, "replied"), [replied]);
+  }
+  assert.deepEqual(filterChannelEvents(events, "private.jpg", "all"), []);
+  assert.deepEqual(filterChannelEvents(events, "小林", "ignored"), [ignored]);
+  assert.deepEqual(filterChannelEvents(events, "Ada", "ignored"), [ignored]);
+  assert.deepEqual(filterChannelEvents(events, "", "all"), events);
+});
+
+test("unified memory category counts and contents use the same search results", () => {
+  const { unifiedCategories, filterMemoryEntries } = dashboardFunctions(["unifiedCategories", "filterMemoryEntries"], { app: { memoryQuery: "alpha" } });
+  const entries = ["personProfile", "personSession", "dailyState", "note", "idea", "other"]
+    .map((type) => ({ type, topic: "Alpha" }));
+  const categories = unifiedCategories(filterMemoryEntries([...entries, { type: "idea", summary: "Beta" }]));
+  const types = (key) => Array.from(categories.find((item) => item.key === key).items, (item) => item.type);
+  assert.deepEqual(types("all"), entries.map((entry) => entry.type));
+  assert.deepEqual(types("memoryPeople"), ["personProfile", "personSession"]);
+  assert.deepEqual(types("notes"), ["dailyState", "note"]);
+  assert.deepEqual(types("ideas"), ["idea"]);
+  assert.deepEqual(types("todos"), []);
+});
+
+test("the overview includes Hub and stops reporting healthy services on disconnect", () => {
+  const app = { connectionOk: null, maintenance: null };
+  const nodes = { "#statusBanner": {}, "#statusTitle": {}, "#statusBody": {} };
+  const { getServices, renderStatusBanner } = dashboardFunctions(["getServices", "getEngineState", "renderStatusBanner"], {
+    app, getEngineInfo: () => ({ name: "Codex" }), $: (selector) => nodes[selector], t: (key) => key
+  });
+  const status = () => {
+    renderStatusBanner();
+    return nodes["#statusTitle"].textContent;
+  };
+  assert.equal(status(), "connecting");
+  app.connectionOk = true;
+  app.maintenance = { channels: { qq: true }, oneBot: { ok: true }, webLookup: { enabled: true } };
+  assert.equal(status(), "systemReady");
+  assert.deepEqual(Object.fromEntries(getServices().map(({ id, state }) => [id, state])), {
+    hub: "ok", onebot: "ok", agent: "ok", qq: "ok", web: "ok"
+  });
+  app.connectionOk = false;
+  assert.equal(status(), "hubOffline");
+  assert.equal(getServices().some(({ state }) => state === "ok"), false);
+  app.connectionOk = true;
+  app.maintenance = null;
+  app.maintenanceError = "timeout";
+  assert.equal(status(), "healthFailed");
+});
+
 test("dashboard shows raw QQ CQ codes as short readable tags", () => {
   const start = javascript.indexOf("function displayQqText");
   const end = javascript.indexOf("\nfunction ", start + 1);

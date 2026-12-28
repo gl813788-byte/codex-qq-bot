@@ -11,6 +11,10 @@ Connect QQ to the Codex or Claude Code install on your own machine, and get a QQ
 ![macOS](https://img.shields.io/badge/macOS-supported-blue)
 ![Windows / WSL](https://img.shields.io/badge/Windows-WSL%20recommended-blue)
 
+![Local dashboard showing service health, queued tasks and Codex usage](docs/images/dashboard-en.png)
+
+<sub>Dashboard overview · Dark theme · Sample data</sub>
+
 </div>
 
 ---

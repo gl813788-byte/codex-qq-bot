@@ -26,6 +26,8 @@ cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
 cp "$ROOT/Resources/client.html" "$RESOURCES/client.html"
 cp "$ROOT/Resources/client.css" "$RESOURCES/client.css"
 cp "$ROOT/Resources/client.js" "$RESOURCES/client.js"
+cp "$ROOT/Resources/client-persona.js" "$RESOURCES/client-persona.js"
+cp "$ROOT/Resources/images/bot-day.webp" "$ROOT/Resources/images/bot-night.webp" "$RESOURCES/images/"
 cp "$ROOT/Resources/images/nexus-core.webp" "$RESOURCES/images/nexus-core.webp"
 
 chmod +x "$BINARY"

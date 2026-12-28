@@ -12,16 +12,19 @@ const engineNames = { codex: "Codex", claude: "Claude Code" };
 const translations = {
   zh: {
     skipToContent: "跳到主要内容", mainNavigation: "主导航", mobileNavigation: "移动端导航", brandHome: "控制台首页", brandSubtitle: "本地控制台", engineLabel: "AI 引擎",
+    workspaceLabel: "工作台", systemLabel: "系统管理", generalSettings: "常规", networkSettings: "网络访问", roleSettings: "身份权限", commandSettings: "指令权限",
+    searchEvents: "搜索发送者、群号、消息或回复", allEvents: "全部状态", noMatches: "没有匹配的结果", backToList: "返回列表", resetSearch: "清除筛选",
+    syncedAt: "同步于 {time}", healthFailed: "服务检查失败", healthRetry: "暂时无法获取服务状态，请重新检查。", healthChecked: "已更新服务状态", servicesChecked: "{time} 检查",
     navOverview: "总览", navChannels: "通道", navIntelligence: "行为", navMemory: "记忆", navKnowledge: "知识", navActivity: "日志", navSettings: "设置",
-    overviewTitle: "运行总览", channelsTitle: "消息通道", intelligenceTitle: "Bot 行为", memoryTitle: "记忆", knowledgeTitle: "知识库", activityTitle: "日志", settingsTitle: "设置",
-    overviewSubtitle: "{engine} 正在驱动 QQ Bot", overviewSubtitleWaiting: "正在读取运行状态", channelsSubtitle: "QQ 通道、群白名单与最近事件", intelligenceSubtitle: "功能开关、人设、表达学习与主动兴趣", memorySubtitle: "统一摘要与 QQ 会话上下文", knowledgeSubtitle: "黑话、群内知识与成员理解", activitySubtitle: "所有模块的结构化运行日志", settingsSubtitle: "外观、刷新与访问方式",
+    overviewTitle: "运行总览", channelsTitle: "消息通道", intelligenceTitle: "Bot 行为", memoryTitle: "记忆管理", knowledgeTitle: "知识库", activityTitle: "运行日志", settingsTitle: "系统设置",
+    overviewSubtitleWaiting: "正在读取运行状态", channelsSubtitle: "QQ 通道、群白名单与最近事件", intelligenceSubtitle: "功能开关、人设、表达学习与主动兴趣", memorySubtitle: "统一摘要与 QQ 会话上下文", knowledgeSubtitle: "黑话、群内知识与成员理解", activitySubtitle: "所有模块的结构化运行日志", settingsSubtitle: "界面偏好、网络、模型与权限",
     connecting: "正在连接", waitingSync: "等待同步", quickActions: "快速操作", openQuickActions: "打开快速操作", saveAndSync: "保存修改并同步", saveAndSyncPending: "保存 {count} 处未保存的修改并同步", saveSyncDone: "已保存 {count} 处修改并同步", saveSyncFailed: "{sections}保存失败，修改仍保留，可再点一次", syncDoneNothing: "已同步，没有未保存的修改", syncFailedNow: "同步失败，请确认 Hub 正在运行", saveSectionBot: "Bot 设置", toggleTheme: "切换主题",
     hubUnavailable: "Hub 暂时不可用", offlineHint: "请确认本地服务已启动。", retry: "重试", manageChannels: "管理通道", openApi: "查看 API",
     runtimeSummary: "运行摘要", serviceHealth: "服务状态", serviceHealthHint: "Hub 与各个依赖的实时健康度", checkNow: "立即检查",
     usageWindow: "Codex 用量", latencyTitle: "接口响应", waitingSamples: "等待首个样本", sampleCount: "最近 {count} 次采样", now: "现在",
     recentActivity: "最近活动", recentActivityHint: "最近的 QQ 消息与回复", openLogs: "查看日志", noRecentActivity: "还没有最近活动。",
-    systemReady: "一切正常", systemReadyBody: "所有服务在线，{engine} 随时可以回复消息。", systemAttention: "部分功能未启用", systemAttentionBody: "{items} 当前未启用，其余功能不受影响。", systemCritical: "有服务需要处理", systemCriticalBody: "{items} 状态异常，先看下方的服务详情。",
-    uptime: "运行时长", servicesOnline: "在线服务", activeTasks: "进行中", pendingTasks: "排队中", startedAtHint: "启动于 {time}", queueHint: "上限 {max}",
+    systemReady: "系统运行正常", systemReadyBody: "{engine} 已就绪，服务在线。", systemAttention: "部分功能未启用", systemAttentionBody: "{items} 当前未启用，其余功能不受影响。", systemCritical: "有服务需要处理", systemCriticalBody: "{items} 状态异常，先看下方的服务详情。",
+    uptime: "运行时长", servicesOnline: "在线服务", activeTasks: "进行中任务", pendingTasks: "排队任务", startedAtHint: "启动于 {time}", queueHint: "上限 {max}",
     serviceHub: "Hub", serviceOneBot: "OneBot", serviceQq: "QQ 通道", serviceWeb: "联网查询",
     stateOk: "正常", stateBusy: "运行中", stateBad: "异常", stateOff: "未启用", statePending: "检查中",
     hubDetail: "本地接口 {endpoint}", oneBotDetail: "{name} · QQ {id} · {platform}", oneBotDown: "无法连接 OneBot：{error}", qqEnabledDetail: "{groups} 个白名单群 · {events} 条最近事件", qqDisabledDetail: "QQ 通道已关闭", qqBusyDetail: "生成中 {active} · 待回复 {pending}",
@@ -80,7 +83,7 @@ const translations = {
     publicTunnel: "临时公网访问", publicTunnelHint: "通过 Cloudflare Quick Tunnel 生成临时 HTTPS 地址；远端仍需访问令牌。", publicTunnelRunningHint: "公网地址已就绪。请把地址和令牌分开、安全地交给需要访问的人。", publicTunnelStarting: "正在创建临时公网地址…", publicTunnelOff: "未开启公网访问", publicTunnelUnavailable: "没有找到 cloudflared，请先安装并确保它在 Hub 的 PATH 中。", publicTunnelRemoteManaged: "为防止远端扩大访问范围，只能在本机页面开启、关闭和复制令牌。", publicTunnelError: "隧道启动失败：{error}", publicTunnelEnableTitle: "开启临时公网访问", publicTunnelEnableMessage: "这会把控制台临时开放到公网。远端管理接口仍需访问令牌，请只交给可信的人。", publicTunnelUpdated: "临时公网访问设置已更新", copyPublicTunnelUrl: "复制地址", publicTunnelUrlCopied: "公网地址已复制",
     aboutBody: "把 QQ 接到本机 Codex 或 Claude Code 的本地中枢。", factEngine: "AI 引擎", factModel: "当前模型", factEffort: "思考强度", factStarted: "启动时间",
     confirmAction: "确认操作", cancel: "取消", confirm: "确认", logDetail: "日志详情", close: "关闭", copyJson: "复制 JSON", done: "完成", copied: "已复制", copyFailed: "复制失败，请手动选择内容。",
-    hubOnline: "Hub 在线", hubOffline: "Hub 离线", syncedNow: "刚刚同步",
+    hubOnline: "Hub 在线", hubOffline: "Hub 离线",
     searchActions: "搜索页面或操作", commandHint: "↑↓ 选择 · Enter 执行 · Esc 关闭", noMatchingActions: "没有匹配的操作",
     actionOverviewHint: "服务健康、AI 引擎与最近活动", actionChannelsHint: "QQ 通道、白名单与最近事件", actionIntelligenceHint: "开关、人设、表达学习与主动兴趣", actionMemoryHint: "搜索和清理上下文记忆", actionKnowledgeHint: "管理长期知识与黑话", actionLogsHint: "查看实时日志并追踪问题", actionSettingsHint: "主题、语言、刷新与访问方式",
     actionRefresh: "刷新当前页面", actionRefreshHint: "重新同步当前页面的数据", actionHealth: "检查服务健康", actionHealthHint: "立即重新探测本地服务", actionTheme: "切换明暗主题", actionThemeHint: "在浅色与深色之间切换", actionApi: "查看原始状态", actionApiHint: "打开 Hub 返回的原始 JSON", actionAddGroup: "添加 QQ 群", actionAddGroupHint: "前往通道页并定位群号输入框", actionEngineLogs: "查看 {engine} 日志", actionEngineLogsHint: "只看当前 AI 引擎的运行记录",
@@ -88,9 +91,12 @@ const translations = {
   },
   en: {
     skipToContent: "Skip to main content", mainNavigation: "Main navigation", mobileNavigation: "Mobile navigation", brandHome: "Console home", brandSubtitle: "Local console", engineLabel: "AI engine",
+    workspaceLabel: "Workspace", systemLabel: "System", generalSettings: "General", networkSettings: "Network", roleSettings: "Roles", commandSettings: "Commands",
+    searchEvents: "Search senders, groups, messages or replies", allEvents: "All statuses", noMatches: "No matching results", backToList: "Back to list", resetSearch: "Clear filters",
+    syncedAt: "Synced at {time}", healthFailed: "Service check failed", healthRetry: "Service status is unavailable. Check again.", healthChecked: "Service status updated", servicesChecked: "Checked {time}",
     navOverview: "Overview", navChannels: "Channels", navIntelligence: "Behavior", navMemory: "Memory", navKnowledge: "Knowledge", navActivity: "Logs", navSettings: "Settings",
     overviewTitle: "Overview", channelsTitle: "Channels", intelligenceTitle: "Bot behavior", memoryTitle: "Memory", knowledgeTitle: "Knowledge base", activityTitle: "Logs", settingsTitle: "Settings",
-    overviewSubtitle: "{engine} is driving the QQ Bot", overviewSubtitleWaiting: "Reading runtime status", channelsSubtitle: "QQ channel, group allowlist and recent events", intelligenceSubtitle: "Switches, persona, expression learning and proactive interest", memorySubtitle: "Unified summaries and QQ conversation context", knowledgeSubtitle: "Slang, group knowledge and member notes", activitySubtitle: "Structured runtime logs from every module", settingsSubtitle: "Appearance, refresh and access",
+    overviewSubtitleWaiting: "Reading runtime status", channelsSubtitle: "QQ channel, group allowlist and recent events", intelligenceSubtitle: "Switches, persona, expression learning and proactive interest", memorySubtitle: "Unified summaries and QQ conversation context", knowledgeSubtitle: "Slang, group knowledge and member notes", activitySubtitle: "Structured runtime logs from every module", settingsSubtitle: "Preferences, network, models and access",
     connecting: "Connecting", waitingSync: "Waiting to sync", quickActions: "Quick actions", openQuickActions: "Open quick actions", saveAndSync: "Save changes and sync", saveAndSyncPending: "Save {count} unsaved changes and sync", saveSyncDone: "Saved {count} changes and synced", saveSyncFailed: "Could not save {sections}; your edits are kept, try again", syncDoneNothing: "Synced; nothing unsaved", syncFailedNow: "Sync failed; check that the Hub is running", saveSectionBot: "Bot settings", toggleTheme: "Toggle theme",
     hubUnavailable: "Hub is unavailable", offlineHint: "Make sure the local service is running.", retry: "Retry", manageChannels: "Manage channels", openApi: "View API",
     runtimeSummary: "Runtime summary", serviceHealth: "Services", serviceHealthHint: "Live health of the Hub and its dependencies", checkNow: "Check now",
@@ -156,7 +162,7 @@ const translations = {
     publicTunnel: "Temporary public access", publicTunnelHint: "Creates a temporary HTTPS address with Cloudflare Quick Tunnel; remote access still needs the token.", publicTunnelRunningHint: "The public address is ready. Share the address and the token separately and only with people you trust.", publicTunnelStarting: "Creating a temporary public address…", publicTunnelOff: "Public access is off", publicTunnelUnavailable: "cloudflared was not found. Install it and make sure it is on the Hub PATH.", publicTunnelRemoteManaged: "To keep remote access from widening itself, only the local page can start, stop or copy the token.", publicTunnelError: "Tunnel failed to start: {error}", publicTunnelEnableTitle: "Enable temporary public access", publicTunnelEnableMessage: "This exposes the console to the internet for a while. Remote management still needs the token; share it only with people you trust.", publicTunnelUpdated: "Temporary public access updated", copyPublicTunnelUrl: "Copy address", publicTunnelUrlCopied: "Public address copied",
     aboutBody: "A local hub that connects QQ to Codex or Claude Code on this machine.", factEngine: "AI engine", factModel: "Model", factEffort: "Reasoning effort", factStarted: "Started",
     confirmAction: "Confirm", cancel: "Cancel", confirm: "Confirm", logDetail: "Log detail", close: "Close", copyJson: "Copy JSON", done: "Done", copied: "Copied", copyFailed: "Copy failed. Select the content manually.",
-    hubOnline: "Hub online", hubOffline: "Hub offline", syncedNow: "Synced just now",
+    hubOnline: "Hub online", hubOffline: "Hub offline",
     searchActions: "Search pages or actions", commandHint: "↑↓ select · Enter run · Esc close", noMatchingActions: "No matching actions",
     actionOverviewHint: "Service health, AI engine and recent activity", actionChannelsHint: "QQ channel, allowlist and recent events", actionIntelligenceHint: "Switches, persona, learning and proactive interest", actionMemoryHint: "Search and clear context memory", actionKnowledgeHint: "Manage long-term knowledge and slang", actionLogsHint: "Inspect live logs and trace problems", actionSettingsHint: "Theme, language, refresh and access",
     actionRefresh: "Refresh this page", actionRefreshHint: "Sync this page's data again", actionHealth: "Check service health", actionHealthHint: "Probe local services now", actionTheme: "Toggle color theme", actionThemeHint: "Switch between light and dark", actionApi: "View raw state", actionApiHint: "Open the raw JSON from the Hub", actionAddGroup: "Add QQ group", actionAddGroupHint: "Open Channels and focus the group field", actionEngineLogs: "View {engine} logs", actionEngineLogsHint: "Only runtime logs from the active AI engine",
@@ -179,10 +185,12 @@ const app = (() => {
     lastLogSignature: "",
     state: null,
     maintenance: null,
+    maintenanceError: "",
     memory: null,
     logs: null,
     activeMemoryTab: ["qq", "people"].includes(restoredUiState.activeMemoryTab) ? restoredUiState.activeMemoryTab : "unified",
     peopleLimit: 60,
+    memoryCategory: "all",
     memoryQuery: restoredUiState.memoryQuery || "",
     knowledgeQuery: restoredUiState.knowledgeQuery || "",
     knowledgeKind: ["all", "slang", "meme", "note"].includes(restoredUiState.knowledgeKind) ? restoredUiState.knowledgeKind : "all",
@@ -204,7 +212,7 @@ const app = (() => {
     lastFetch: { state: 0, maintenance: 0, memory: 0, logs: 0 },
     logCategories: new Set(["system", "qq", "onebot", "agent", "search", "interest", "learning", "memory", "lifecycle"]),
     commandIndex: 0,
-    connectionOk: false,
+    connectionOk: null,
     saveSyncRunning: false,
     runtimeSamples: loadRuntimeSamples()
   };
@@ -462,9 +470,14 @@ function applyI18n() {
   $$("[data-i18n-aria-label]").forEach((node) => { node.setAttribute("aria-label", t(node.dataset.i18nAriaLabel)); });
   $$("[data-i18n-label]").forEach((node) => { node.label = t(node.dataset.i18nLabel); });
   $("#languageSelect").value = app.language;
+  if (app.connectionOk !== null) {
+    setConnection(app.connectionOk, $("#offlineReason").textContent);
+    setSync(app.connectionOk ? "ok" : "error");
+  }
   app.lastLogSignature = "";
   updatePageIdentity();
   renderAll();
+  if (app.connectionOk === false) renderOverview();
   setLiveLogState(app.liveLogs ? "active" : "paused");
   if ($("#commandDialog").open) renderCommands();
 }
@@ -472,6 +485,7 @@ function applyI18n() {
 function setTheme(theme) {
   app.theme = ["system", "light", "dark"].includes(theme) ? theme : "system";
   document.documentElement.dataset.theme = app.theme;
+  $("#quickTheme").classList.toggle("is-dark", isDarkTheme());
   writeStorage(localStorage, "theme", app.theme);
   $$("[data-theme-choice]").forEach((button) => {
     const selected = button.dataset.themeChoice === app.theme;
@@ -495,10 +509,7 @@ function updatePageIdentity() {
     }
   }
   $("#pageTitle").textContent = t(titles[app.view]);
-  const engine = getEngineInfo();
-  $("#pageSubtitle").textContent = app.view === "overview"
-    ? (engine.engine ? t("overviewSubtitle", { engine: engineSummary(engine) }) : t("overviewSubtitleWaiting"))
-    : t(subtitles[app.view]);
+  $("#pageSubtitle").textContent = app.view === "overview" ? "" : t(subtitles[app.view]);
   document.title = `${t(titles[app.view])} · Codex QQ Bot`;
 }
 
@@ -598,11 +609,13 @@ async function refreshState({ quiet = false } = {}) {
     app.lastFetch.state = Date.now();
     setConnection(true);
     renderState();
-    if (!quiet) setSync("ok");
+    setSync("ok");
     return app.state;
   } catch (error) {
     if (error.name === "AbortError") return null;
     setConnection(false, error.message);
+    renderOverview();
+    renderChannelSettings();
     setSync("error", error.message);
     throw error;
   }
@@ -613,14 +626,18 @@ async function refreshMaintenance({ quiet = false, force = false } = {}) {
   try {
     app.maintenance = await api(`/api/maintenance${force ? "?force=1" : ""}`, {}, { key: "maintenance" });
     app.lastFetch.maintenance = Date.now();
+    app.maintenanceError = "";
     recordRuntimeSample(performance.now() - requestStartedAt);
     renderMaintenance();
-    if (!quiet) setSync("ok");
     return app.maintenance;
   } catch (error) {
     if (error.name !== "AbortError") {
       if (!quiet) showToast(error.message, "error");
-      renderServiceList(error.message);
+      app.maintenance = null;
+      app.maintenanceError = error.message || t("healthFailed");
+      renderEngineIdentity();
+      renderOverview();
+      renderChannelSettings();
     }
     return null;
   }
@@ -632,7 +649,6 @@ async function refreshMemory({ quiet = false } = {}) {
     app.lastFetch.memory = Date.now();
     renderMemory();
     renderKnowledge();
-    if (!quiet) setSync("ok");
     return app.memory;
   } catch (error) {
     if (error.name !== "AbortError") {
@@ -664,7 +680,6 @@ async function refreshLogs({ quiet = false } = {}) {
     renderLogs();
     setLiveLogState(app.liveLogs ? "active" : "paused");
     $("#logLastUpdated").textContent = formatClock(app.lastFetch.logs);
-    if (!quiet) setSync("ok");
     return app.logs;
   } catch (error) {
     if (error.name !== "AbortError") {
@@ -750,8 +765,9 @@ function setSync(status, detail = "") {
   const root = $("#syncState");
   root.className = `sync-state ${status}`;
   root.querySelector(".dot").className = `dot ${status === "loading" ? "pending" : status === "error" ? "bad" : "ok"}`;
-  $("#syncText").textContent = status === "loading" ? t("connecting") : status === "error" ? t("hubOffline") : t("syncedNow");
-  root.title = detail;
+  $("#syncText").textContent = status === "loading" ? t("connecting") : status === "error" ? t("hubOffline")
+    : t("syncedAt", { time: formatClock(app.lastFetch.state) });
+  root.title = detail || $("#syncText").textContent;
   $("#refreshButton").classList.toggle("loading", status === "loading");
   $("#refreshButton").setAttribute("aria-busy", String(status === "loading"));
 }
@@ -800,7 +816,7 @@ function engineSummary(engine) {
 }
 
 function getEngineState(engine = getEngineInfo()) {
-  if (!app.maintenance) return "pending";
+  if (!app.maintenance || app.connectionOk === false) return "pending";
   if (engine.cliPathExists === false || engine.lastOk === false) return "bad";
   return Number(engine.queue?.active || 0) > 0 ? "busy" : "ok";
 }
@@ -855,12 +871,14 @@ function renderMaintenance() {
 function getServices() {
   const h = app.maintenance;
   const engine = getEngineInfo();
-  if (!h) {
-    return ["onebot", "agent", "qq", "web"].map((id) => ({ id, state: "pending" }));
+  const hub = { id: "hub", state: app.connectionOk === null ? "pending" : app.connectionOk ? "ok" : "bad" };
+  if (!h || app.connectionOk === false) {
+    return [hub, ...["onebot", "agent", "qq", "web"].map((id) => ({ id, state: "pending" }))];
   }
   const qqEnabled = Boolean(h.channels?.qq);
   const qqBusy = Number(h.qq?.activeGenerations || 0) > 0 || Number(h.qq?.pendingReplies || 0) > 0;
   return [
+    hub,
     { id: "onebot", state: h.oneBot?.ok ? "ok" : "bad" },
     { id: "agent", state: getEngineState(engine) },
     { id: "qq", state: !qqEnabled ? "off" : !h.oneBot?.ok ? "bad" : qqBusy ? "busy" : "ok" },
@@ -888,21 +906,23 @@ function renderOverview() {
 function renderStatusBanner() {
   const services = getServices();
   const root = $("#statusBanner");
-  if (!app.maintenance) {
-    root.className = `status-banner ${app.connectionOk ? "pending" : "critical"}`;
-    $("#statusTitle").textContent = app.connectionOk ? t("connecting") : t("hubOffline");
-    $("#statusBody").textContent = app.connectionOk ? "" : t("offlineHint");
+  if (app.connectionOk !== true || !app.maintenance) {
+    const offline = app.connectionOk === false;
+    const failed = Boolean(app.maintenanceError);
+    root.className = `status-banner ${offline || failed ? "critical" : "pending"}`;
+    $("#statusTitle").textContent = t(offline ? "hubOffline" : failed ? "healthFailed" : "connecting");
+    $("#statusBody").textContent = t(offline ? "offlineHint" : failed ? "healthRetry" : "overviewSubtitleWaiting");
     return;
   }
   const bad = services.filter((service) => service.state === "bad");
   const off = services.filter((service) => service.state === "off");
   const names = (items) => items.map((service) => serviceName(service.id)).join(app.language === "en" ? ", " : "、");
-  const mode = !app.connectionOk || bad.length ? "critical" : off.length ? "attention" : "ready";
+  const mode = bad.length ? "critical" : off.length ? "attention" : "ready";
   root.className = `status-banner ${mode}`;
   const engine = getEngineInfo().name;
   if (mode === "critical") {
     $("#statusTitle").textContent = t("systemCritical");
-    $("#statusBody").textContent = t("systemCriticalBody", { items: app.connectionOk ? names(bad) : "Hub" });
+    $("#statusBody").textContent = t("systemCriticalBody", { items: names(bad) });
   } else if (mode === "attention") {
     $("#statusTitle").textContent = t("systemAttention");
     $("#statusBody").textContent = t("systemAttentionBody", { items: names(off) });
@@ -915,31 +935,37 @@ function renderStatusBanner() {
 function renderOverviewStats() {
   const h = app.maintenance || {};
   const services = getServices();
+  const ready = app.maintenance && app.connectionOk;
   const online = services.filter((service) => ["ok", "busy"].includes(service.state)).length;
+  const serviceTone = services.some((service) => service.state === "bad") ? "bad" : online < services.length ? "off" : "ok";
   const queue = getEngineInfo().queue || {};
   const activeTasks = Math.max(Number(queue.active || 0), Number(h.qq?.activeGenerations || 0));
   const pendingTasks = Number(queue.pending || 0) + Number(h.qq?.pendingReplies || 0);
   const uptime = formatDuration(Date.now() - Date.parse(h.startedAt || ""));
   const stats = [
     { label: t("uptime"), value: uptime || "—", hint: h.startedAt ? t("startedAtHint", { time: formatTime(h.startedAt) }) : "", icon: icons.clock },
-    { label: t("servicesOnline"), value: `${online}/${services.length}`, hint: services.filter((service) => service.state === "bad").map((service) => serviceName(service.id)).join(" · "), tone: services.some((service) => service.state === "bad") ? "bad" : "ok", icon: icons.pulse },
-    { label: t("activeTasks"), value: formatNumber(activeTasks), hint: t("queueHint", { max: queue.maxConcurrent ?? "—" }), tone: activeTasks ? "busy" : "", icon: icons.activity },
-    { label: t("pendingTasks"), value: formatNumber(pendingTasks), hint: t("queueHint", { max: queue.maxPending ?? "∞" }), tone: pendingTasks ? "warn" : "", icon: icons.logs }
+    { label: t("servicesOnline"), value: `${online} / ${services.length}`, hint: t("servicesChecked", { time: formatClock(app.lastFetch.maintenance) }), tone: serviceTone, icon: icons.pulse },
+    { label: t("activeTasks"), value: formatNumber(activeTasks), hint: t("queueHint", { max: queue.maxConcurrent ?? "—" }), tone: "busy", icon: icons.activity },
+    { label: t("pendingTasks"), value: formatNumber(pendingTasks), hint: t("queueHint", { max: queue.maxPending ?? "∞" }), tone: "warn", icon: icons.layers }
   ];
-  setHtml($("#overviewStats"), stats.map(statCard).join(""));
+  setHtml($("#overviewStats"), stats.map((stat) => statCard(ready ? stat : { label: stat.label, icon: stat.icon, value: "—" })).join(""));
 }
 
 function statCard({ label, value, hint = "", tone = "", icon = "" }) {
-  return `<article class="stat ${tone ? `tone-${tone}` : ""}"><span class="stat-label">${icon}${escapeHtml(label)}</span><strong class="stat-value">${escapeHtml(value)}</strong><span class="stat-hint">${escapeHtml(hint || " ")}</span></article>`;
+  return `<article class="stat ${tone ? `tone-${tone}` : ""}"><span class="stat-label">${icon}${escapeHtml(label)}</span><strong class="stat-value">${escapeHtml(value)}</strong>${hint ? `<span class="stat-hint" title="${escapeHtml(hint)}">${escapeHtml(hint)}</span>` : ""}</article>`;
 }
 
-function renderServiceList(errorMessage = "") {
+function renderServiceList() {
   const h = app.maintenance || {};
+  if (app.maintenanceError || app.connectionOk === false) {
+    setHtml($("#serviceList"), emptyState(app.connectionOk === false ? t("hubOffline") : app.maintenanceError));
+    return;
+  }
   const engine = getEngineInfo();
   const states = Object.fromEntries(getServices().map((service) => [service.id, service.state]));
   const endpoint = (HUB || location.origin).replace(/^https?:\/\//, "");
   const rows = [
-    { id: "hub", icon: icons.hub, state: app.connectionOk ? "ok" : "bad", detail: t("hubDetail", { endpoint }) },
+    { id: "hub", icon: icons.hub, state: states.hub, detail: t("hubDetail", { endpoint }) },
     {
       id: "onebot",
       icon: icons.oneBot,
@@ -982,12 +1008,18 @@ function renderServiceList(errorMessage = "") {
       error: states.web === "bad"
     }
   ];
+  for (const row of rows) {
+    if (row.state === "pending") {
+      row.detail = t("statePending");
+      row.error = false;
+    }
+  }
   const markup = rows.map((row) => `<div class="service-row ${row.state}" data-service="${row.id}">
       <span class="service-icon">${row.icon}</span>
       <span class="service-copy"><strong>${escapeHtml(serviceName(row.id))}</strong><small class="${row.error ? "service-error" : ""}" title="${escapeHtml(row.detail)}">${escapeHtml(row.detail)}</small></span>
       <span class="badge ${row.state}">${escapeHtml(stateLabel(row.state))}</span>
     </div>`).join("");
-  setHtml($("#serviceList"), errorMessage ? `${markup}${emptyState(errorMessage)}` : markup);
+  setHtml($("#serviceList"), markup);
 }
 
 function renderEngineCard() {
@@ -997,7 +1029,12 @@ function renderEngineCard() {
   $("#engineRuntime").textContent = engine.runtime || "—";
   const badge = $("#engineState");
   badge.className = `badge ${state}`;
-  badge.textContent = stateLabel(state);
+  badge.textContent = app.maintenanceError || app.connectionOk === false ? "—" : stateLabel(state);
+  if (state === "pending") {
+    setHtml($("#engineFacts"), "");
+    setHtml($("#engineLastRun"), "");
+    return;
+  }
   const connection = engine.engine === "claude"
     ? (engine.connection === "profile" ? t("connectionProfile") : t("connectionLogin"))
     : t("connectionAppServer");
@@ -1020,7 +1057,7 @@ function renderEngineCard() {
 function renderQuota() {
   const engine = getEngineInfo();
   const section = $("#quotaSection");
-  if (!engine.engine) {
+  if (!engine.engine || getEngineState(engine) === "pending") {
     section.hidden = true;
     return;
   }
@@ -1148,7 +1185,8 @@ function renderChannelSettings() {
     [t("connBridge"), h.oneBot?.ok ? t("healthy") : t("attention"), h.oneBot?.lastCheckedAt ? formatClock(h.oneBot.lastCheckedAt) : "—", h.oneBot?.ok ? "ok" : "bad"],
     [t("connQueue"), `${t("active")} ${queueActive} · ${t("pending")} ${queuePending}`, "", queueActive || queuePending ? "busy" : "ok"]
   ];
-  setHtml($("#qqChannelMeta"), rows.map(([label, value, detail, kind]) => `<div class="connection-row ${kind}"><span class="connection-label">${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><code>${escapeHtml(detail)}</code><i aria-hidden="true"></i></div>`).join(""));
+  const unavailable = app.connectionOk === false || app.maintenanceError;
+  setHtml($("#qqChannelMeta"), unavailable ? emptyState(app.connectionOk === false ? t("hubOffline") : t("healthFailed")) : rows.map(([label, value, detail, kind]) => `<div class="connection-row ${kind}"><span class="connection-label">${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><code>${escapeHtml(detail)}</code><i aria-hidden="true"></i></div>`).join(""));
   renderQqStickerFrequency(state.qq?.humanBehavior?.stickerFrequency || {});
   renderQqSelfPersona(state.qq?.selfPersona || {});
   renderQqAdaptiveLearning(state.qq?.humanBehavior?.adaptiveLearning || {});
@@ -1165,10 +1203,20 @@ function renderGroups(groups) {
     : `<p class="token-empty">${escapeHtml(t("noGroups"))}</p>`);
 }
 
+function filterChannelEvents(events, query, status) {
+  const needle = query.trim().toLowerCase();
+  return events.filter(({ event = {}, decision, reply }) => {
+    if (status !== "all" && Boolean(decision?.ok) !== (status === "replied")) return false;
+    return !needle || [event.senderLabel, event.senderName, event.groupId, displayQqText(event.text), displayQqText(reply)]
+      .some((text) => String(text ?? "").toLowerCase().includes(needle));
+  });
+}
+
 function renderEvents() {
   if (!app.state) return;
-  const events = app.state.qq?.events || [];
-  $("#qqEventCount").textContent = String(events.length);
+  const allEvents = app.state.qq?.events || [];
+  const events = filterChannelEvents(allEvents, $("#eventSearch").value, $("#eventFilter").value);
+  $("#qqEventCount").textContent = events.length === allEvents.length ? String(events.length) : `${events.length} / ${allEvents.length}`;
   setHtml($("#qqEvents"), events.length ? events.map((record) => {
     const event = record.event || {};
     const ok = Boolean(record.decision?.ok);
@@ -1179,7 +1227,7 @@ function renderEvents() {
       <span class="badge ${ok ? "ok" : "off"}">${escapeHtml(ok ? t("replied") : t("ignored"))}</span>
       <p>${escapeHtml(displayQqText(event.text) || "—")}${record.reply ? `<small>${escapeHtml(t("replyLabel"))}${escapeHtml(displayQqText(record.reply))}</small>` : ""}</p>
     </article>`;
-  }).join("") : emptyState(t("noEvents")));
+  }).join("") : emptyState(t(allEvents.length ? "noMatches" : "noEvents")));
 }
 
 function renderBotControls() {
@@ -1535,7 +1583,9 @@ function renderMemory() {
     : app.activeMemoryTab === "people"
       ? renderPeopleMemory(app.memory.qq?.conversationMemory?.people || [])
       : renderQqMemory(app.memory.qq || {});
+  const restoreCategoryFocus = document.activeElement?.hasAttribute("data-memory-category");
   $("#memoryView").innerHTML = html || emptyState(t("noMemory"));
+  if (restoreCategoryFocus) $(".category-item.active")?.focus({ preventScroll: true });
   hydrateMemoryImages($("#memoryView"));
 }
 
@@ -1639,25 +1689,37 @@ async function fetchMemoryImage(imageId) {
   return URL.createObjectURL(blob);
 }
 
+function unifiedCategories(entries) {
+  const types = {
+    handoffs: ["handoff"], ideas: ["idea"], projects: ["projectNote"], todos: ["openLoop"],
+    notes: ["note", "dailyState"], memoryPeople: ["personProfile", "personSession"]
+  };
+  return [
+    { key: "all", label: t("unifiedEntries"), items: entries },
+    ...Object.entries(types).map(([key, group]) => ({
+      key, label: t(key), items: entries.filter((entry) => group.includes(entry.type))
+    }))
+  ];
+}
+
 function renderUnifiedMemory(memory) {
-  const entries = filterMemoryEntries(memory.entries || []);
-  const counts = countUnifiedEntries(memory.entries || []);
+  const categories = unifiedCategories(filterMemoryEntries(memory.entries || []));
+  const selected = categories.find((item) => item.key === app.memoryCategory) || categories[0];
+  const entries = selected.items;
   const settings = memory.settings || {};
   const stateText = Object.values(memory.currentState || {}).filter(Boolean).join(" · ");
-  const categories = [
-    [t("unifiedEntries"), memory.entries?.length || 0], [t("handoffs"), counts.handoff], [t("ideas"), counts.idea],
-    [t("projects"), counts.projectNote], [t("todos"), counts.openLoop], [t("notes"), counts.note + counts.dailyState],
-    [t("memoryPeople"), counts.personProfile + counts.personSession]
-  ];
   return `<div class="memory-layout memory-browser">
     <aside class="memory-side">
-      <div class="category-list">${categories.map(([label, value], index) => `<span class="category-item ${index === 0 ? "active" : ""}"><span>${escapeHtml(label)}</span><em>${escapeHtml(value)}</em></span>`).join("")}</div>
+      <div class="category-list">${categories.map(({ key, label, items }) => `
+        <button type="button" class="category-item ${key === selected.key ? "active" : ""}" data-memory-category="${key}" aria-pressed="${key === selected.key}">
+          <span>${escapeHtml(label)}</span><em>${formatNumber(items.length)}</em>
+        </button>`).join("")}</div>
       ${memorySetting("autoWriteOnSkillRecall", t("autoSkillMemory"), t("autoSkillHint"), Boolean(settings.autoWriteOnSkillRecall))}
       ${memorySetting("manualHandoffCommand", t("manualHandoff"), t("manualHandoffHint"), settings.manualHandoffCommand !== false)}
     </aside>
     <section class="memory-entries">
-      <div class="list-head"><span>${escapeHtml(t("unifiedEntries"))}</span><span>${escapeHtml(memory.updatedAt ? t("updated", { time: formatTime(memory.updatedAt) }) : "")}</span></div>
-      ${entries.length ? entries.map((entry) => renderMemoryEntry({ tag: formatUnifiedType(entry.type), role: entry.topic || "", text: entry.summary, at: entry.updatedAt })).join("") : emptyState(t("noMemory"))}
+      <div class="list-head"><span>${escapeHtml(selected.label)} · ${formatNumber(entries.length)}</span><span>${escapeHtml(memory.updatedAt ? t("updated", { time: formatTime(memory.updatedAt) }) : "")}</span></div>
+      ${entries.length ? entries.map((entry) => renderMemoryEntry({ tag: formatUnifiedType(entry.type), role: entry.topic || "", text: entry.summary, at: entry.updatedAt })).join("") : emptyState(t(memory.entries?.length ? "noMatches" : "noMemory"))}
     </section>
     <aside class="memory-side memory-state">
       <article class="state-card"><h3>${escapeHtml(t("recentState"))}</h3><p>${escapeHtml(stateText || t("noState"))}</p></article>
@@ -1742,12 +1804,6 @@ function rememberOpenMemoryGroups() {
   $$(".memory-group[data-memory-key]", $("#memoryView")).forEach((group) => {
     if (group.open) app.openMemoryGroups.add(group.dataset.memoryKey); else app.openMemoryGroups.delete(group.dataset.memoryKey);
   });
-}
-
-function countUnifiedEntries(entries) {
-  const counts = { handoff: 0, idea: 0, projectNote: 0, openLoop: 0, dailyState: 0, note: 0, personProfile: 0, personSession: 0 };
-  entries.forEach((entry) => { counts[entry.type] = (counts[entry.type] || 0) + 1; });
-  return counts;
 }
 
 function formatUnifiedType(type) {
@@ -1854,6 +1910,10 @@ function renderKnowledgeIndex(entries, variants) {
 function renderKnowledgeList(entries, selected) {
   const root = $("#knowledgeList");
   if (!entries.length) {
+    if (getKnowledgeStore().entries?.length) {
+      setHtml(root, `<div class="knowledge-empty"><strong>${escapeHtml(t("noMatches"))}</strong><button class="button small" type="button" data-reset-knowledge>${escapeHtml(t("resetSearch"))}</button></div>`);
+      return;
+    }
     setHtml(root, `<div class="knowledge-empty"><strong>${escapeHtml(t("knowledgeNoEntries"))}</strong><p>${escapeHtml(t("knowledgeEmptyHint"))}</p><button class="button primary small" type="button" data-new-knowledge>${escapeHtml(t("knowledgeCreateFirst"))}</button></div>`);
     return;
   }
@@ -1879,6 +1939,7 @@ function renderKnowledgeInspector(entry, variant, reviewHistory) {
   const occurrences = usage.occurrences || [];
   const review = reviewHistory.filter((item) => item.entryId === entry.id && item.variantId === variant.id).at(-1);
   setHtml(root, `<article class="inspector">
+    <button class="button small ghost back-to-list" type="button" data-knowledge-back>← ${escapeHtml(t("backToList"))}</button>
     <header class="inspector-head">
       <div><span class="kind-tag ${escapeHtml(entry.kind)}">${escapeHtml(entry.kind === "meme" ? t("knowledgeKindMeme") : entry.kind === "slang" ? t("knowledgeKindSlang") : t("knowledgeKindNote"))}</span><h3>${escapeHtml(entry.title)}</h3></div>
       <div class="inspector-actions"><button class="button small ghost" type="button" data-edit-knowledge="${escapeHtml(entry.id)}" data-knowledge-variant="${escapeHtml(variant.id)}">${escapeHtml(t("editKnowledge"))}</button><button class="button small ghost text-danger" type="button" data-delete-knowledge="${escapeHtml(entry.id)}" data-knowledge-variant="${escapeHtml(variant.id)}">${escapeHtml(t("deleteKnowledge"))}</button></div>
@@ -2439,6 +2500,7 @@ const icons = {
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>',
   pulse: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12.5h4l2.5-6 4 12 2.5-6H21"/></svg>',
   activity: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-7m5 7V5m5 14v-9m5 9V8"/></svg>',
+  layers: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>',
   logs: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 11h14M5 16h9M5 21h6"/></svg>',
   trace: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6h4a3 3 0 0 1 3 3v6m-6 3h7"/></svg>',
   shieldCheck: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v5c0 4.8-3.1 8.3-8 10-4.9-1.7-8-5.2-8-10V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></svg>',
@@ -2609,12 +2671,31 @@ document.addEventListener("click", async (event) => {
   if (editKnowledge) { openKnowledgeEditor(editKnowledge.dataset.editKnowledge, editKnowledge.dataset.knowledgeVariant); return; }
   const removeKnowledge = event.target.closest("[data-delete-knowledge]");
   if (removeKnowledge) { await deleteKnowledge(removeKnowledge.dataset.deleteKnowledge, removeKnowledge.dataset.knowledgeVariant, removeKnowledge); return; }
+  if (event.target.closest("[data-reset-knowledge]")) {
+    app.knowledgeQuery = $("#knowledgeSearch").value = "";
+    app.knowledgeScope = $("#knowledgeScopeFilter").value = "all";
+    app.knowledgeKind = $("#knowledgeKindFilter").value = "all";
+    persistDashboardUiState();
+    renderKnowledge();
+    $("#knowledgeSearch").focus();
+    return;
+  }
+  if (event.target.closest("[data-knowledge-back]")) {
+    const selected = $(".knowledge-card.active");
+    selected?.focus({ preventScroll: true });
+    selected?.scrollIntoView({ block: "center" });
+    return;
+  }
   const knowledgeEntry = event.target.closest("[data-knowledge-entry][data-knowledge-variant]");
   if (knowledgeEntry) {
     app.selectedKnowledgeEntryId = knowledgeEntry.dataset.knowledgeEntry;
     app.selectedKnowledgeVariantId = knowledgeEntry.dataset.knowledgeVariant;
     persistDashboardUiState();
     renderKnowledge();
+    if (knowledgeEntry.classList.contains("knowledge-card") && matchMedia("(max-width: 1180px)").matches) {
+      $("#knowledgeInspector").focus({ preventScroll: true });
+      $("#knowledgeInspector").scrollIntoView({ block: "start" });
+    }
     return;
   }
   const logJson = event.target.closest("[data-log-json]");
@@ -2623,6 +2704,7 @@ document.addEventListener("click", async (event) => {
   if (logRow && app.logs) toggleLogEntry(Number(logRow.dataset.logIndex));
 });
 
+if (/Mac|iPhone|iPad/.test(navigator.platform)) $("#commandTrigger").querySelector("kbd").textContent = "⌘ K";
 $("#commandTrigger").addEventListener("click", openCommands);
 $("#commandClose").addEventListener("click", () => $("#commandDialog").close());
 $("#commandDialog").addEventListener("click", (event) => { if (event.target === event.currentTarget) event.currentTarget.close(); });
@@ -2653,9 +2735,21 @@ $("#refreshButton").addEventListener("click", () => { void saveAndSync(); });
 // Forms without their own save-state indicator only mark themselves dirty.
 document.addEventListener("input", updateSaveSyncButton);
 $("#offlineRetry").addEventListener("click", () => refreshView().catch(() => undefined));
-$("#refreshHealth").addEventListener("click", () => refreshMaintenance({ force: true }).catch(() => undefined));
+$("#refreshHealth").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  button.classList.add("loading");
+  try {
+    if (await refreshMaintenance({ force: true })) showToast(t("healthChecked"), "success");
+  } finally {
+    button.disabled = false;
+    button.classList.remove("loading");
+  }
+});
 $("#refreshMemory").addEventListener("click", () => refreshMemory().catch(() => undefined));
 $("#refreshLogs").addEventListener("click", () => refreshLogs().catch(() => undefined));
+$("#eventSearch").addEventListener("input", renderEvents);
+$("#eventFilter").addEventListener("change", renderEvents);
 $("#qqToggle").addEventListener("change", (event) => setChannel("qq", event.target.checked, event.target));
 $("#lanAccessToggle").addEventListener("change", (event) => { void setLanAccess(event.target.checked, event.target); });
 $("#publicTunnelToggle").addEventListener("change", (event) => { void setPublicTunnel(event.target.checked, event.target); });
@@ -2698,6 +2792,12 @@ for (const selector of ["#botEnhancerToggle", "#botWebLookupToggle", "#botProact
   });
 }
 
+$("#memoryView").addEventListener("click", (event) => {
+  const category = event.target.closest("[data-memory-category]");
+  if (!category) return;
+  app.memoryCategory = category.dataset.memoryCategory;
+  renderMemory();
+});
 $("#memoryTabs").addEventListener("click", (event) => {
   const tab = event.target.closest("[data-memory-tab]");
   if (!tab) return;
@@ -2705,14 +2805,30 @@ $("#memoryTabs").addEventListener("click", (event) => {
   persistDashboardUiState();
   renderMemory();
 });
-$("#memoryTabs").addEventListener("keydown", (event) => {
+function navigateTabs(event) {
   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
   event.preventDefault();
-  const tabs = $$("[data-memory-tab]", event.currentTarget);
+  const tabs = $$('[role="tab"]', event.currentTarget);
   const index = tabs.indexOf(document.activeElement);
   const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
   tabs[nextIndex].focus();
   tabs[nextIndex].click();
+}
+$("#memoryTabs").addEventListener("keydown", navigateTabs);
+$("#settingsTabs").addEventListener("keydown", navigateTabs);
+$("#settingsTabs").addEventListener("click", (event) => {
+  const selected = event.target.closest('[role="tab"]');
+  if (!selected) return;
+  for (const tab of $$('[role="tab"]', event.currentTarget)) {
+    const active = tab === selected;
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+  }
+});
+$("#sidebarEngine").addEventListener("click", () => {
+  setView("settings", { focus: true });
+  $('[aria-controls="settingsModel"]').click();
 });
 let memorySearchTimer = null;
 $("#memorySearch").addEventListener("input", (event) => {
