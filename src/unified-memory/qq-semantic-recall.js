@@ -1,6 +1,7 @@
 import {
   buildQqSemanticScope,
-  formatSemanticMemoryPrompt
+  formatSemanticMemoryPrompt,
+  selectQqSpeakerNotes
 } from "./qq-memory-items.js";
 
 export function buildQqSemanticRecallQuery(event = {}, {
@@ -33,6 +34,8 @@ export async function recallQqSemanticMemory({
   event = {},
   query = "",
   includeImpressions = true,
+  speakerStores,
+  toolsEnabled = true,
   excludeItemIds = []
 } = {}) {
   if (typeof semanticSearch !== "function") {
@@ -124,9 +127,11 @@ export async function recallQqSemanticMemory({
   );
   const excluded = new Set((Array.isArray(excludeItemIds) ? excludeItemIds : []).map(String));
   const seen = new Set();
-  const items = [];
+  const items = selectQqSpeakerNotes(event, speakerStores).filter((item) => !excluded.has(item.id));
+  for (const item of items) seen.add(item.id);
   const errors = [];
   const layers = Object.create(null);
+  if (items.length) layers.speaker = items.length;
 
   settled.forEach((result, index) => {
     const request = requests[index];
@@ -154,6 +159,7 @@ export async function recallQqSemanticMemory({
     items,
     itemIds: items.map((item) => String(item.id)),
     context: formatSemanticMemoryPrompt(items, {
+      toolsEnabled,
       currentScopeId: semanticScope.scopeId
     }),
     layers,

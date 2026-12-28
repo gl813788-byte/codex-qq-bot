@@ -32,7 +32,8 @@ export function detectQqConversationFollowUp(event = {}, {
   const anchorIndex = findLatestAssistantIndex(entries);
   if (anchorIndex < 0) return noCandidate("no_recent_bot_reply");
   const anchor = entries[anchorIndex] || {};
-  if (normalizeId(anchor.replyTargetId) !== senderId) return noCandidate("bot_replied_to_someone_else");
+  const topicResponse = anchor.topicOpening === true && !anchor.replyTargetId;
+  if (!topicResponse && normalizeId(anchor.replyTargetId) !== senderId) return noCandidate("bot_replied_to_someone_else");
 
   const currentAt = resolveTime(now);
   const anchorAt = Date.parse(String(anchor.at || ""));
@@ -49,6 +50,11 @@ export function detectQqConversationFollowUp(event = {}, {
     !(entry?.isAssistant || entry?.senderId === "assistant")
     && !isCurrentEventEntry(entry, event, index === followingEntries.length - 1)
   ));
+  // Only the first participant gets the quiet-window batch. Do not merge
+  // different speakers or replace that batch when the group starts talking.
+  if (topicResponse && interveningHumans.length && normalizeId(interveningHumans[0].senderId) !== senderId) {
+    return noCandidate("another_member_answered_topic");
+  }
   const sameSenderMessageCount = interveningHumans
     .filter((entry) => normalizeId(entry?.senderId) === senderId).length + 1;
   const interveningOtherSenderCount = interveningHumans
@@ -68,7 +74,8 @@ export function detectQqConversationFollowUp(event = {}, {
 
   return {
     candidate: true,
-    reason: "same_sender_after_bot_reply",
+    reason: topicResponse ? "response_to_bot_topic" : "same_sender_after_bot_reply",
+    ...(topicResponse ? { topicResponse: true } : {}),
     senderId,
     anchorKey,
     anchorText: compact(anchor.text, 320),

@@ -1,3 +1,4 @@
+import { normalizeQqSelfMemories } from "./qq-self-memory.js";
 import { normalizeQqBotDrawings } from "./qq-bot-drawings.js";
 import { describeQqRoutineSegmentForScope, normalizeQqPlannedChatContact, qqPlannedChatScopeId } from "./qq-bot-planned-chat.js";
 
@@ -22,7 +23,7 @@ const MAX_ROUTINE_SEGMENTS = 12;
 export const QQ_BOT_ROUTINE_DAY_START_HOUR = 5;
 
 export function createEmptyQqBotLifeState() {
-  return { version: QQ_BOT_LIFE_STATE_VERSION, mood: null, thoughts: [], routine: null, experiences: [], activity: null, drawings: [] };
+  return { version: QQ_BOT_LIFE_STATE_VERSION, mood: null, thoughts: [], selfMemories: [], routine: null, experiences: [], activity: null, drawings: [] };
 }
 
 // Experiences expire and the activity ledger rolls over by date, so callers
@@ -35,6 +36,7 @@ export function normalizeQqBotLifeState(value = {}, { now = Date.now(), timeZone
     .map(normalizeThought)
     .filter(Boolean)
     .slice(-MAX_THOUGHTS);
+  state.selfMemories = normalizeQqSelfMemories(raw.selfMemories);
   state.routine = normalizeQqBotRoutine(raw.routine);
   state.experiences = normalizeQqLifeExperiences(raw.experiences, { now });
   state.activity = raw.activity && typeof raw.activity === "object"
@@ -173,7 +175,7 @@ export function normalizeQqBotRoutine(value) {
   return { date, generatedAt: String(value.generatedAt || "") || null, segments };
 }
 
-export const QQ_LIFE_ACTIVITY_KINDS = Object.freeze(["none", "surf", "video", "music", "read", "browse", "learn", "qzone", "post", "draw", "chat"]);
+export const QQ_LIFE_ACTIVITY_KINDS = Object.freeze(["none", "surf", "meme", "video", "music", "read", "browse", "learn", "qzone", "post", "draw", "chat"]);
 const MAX_EXPERIENCES = 40;
 const EXPERIENCE_DAYS = 4;
 

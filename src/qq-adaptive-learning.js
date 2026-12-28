@@ -620,10 +620,19 @@ function baselineIntervals(signals, { judgeEveryMessages = 20, judgeEveryMinutes
   };
 }
 
-export function formatQqAdaptiveLearningContext(signals = {}) {
+export function formatQqAdaptiveLearningContext(signals = {}, { reply = false } = {}) {
   const group = signals?.group || {};
   const member = signals?.member || {};
   if (Number(group.sampleSize || 0) === 0 && Number(group.humanPokeCount || 0) === 0) return "";
+  // Counts already drive the plan. During a conversation only the
+  // reviewed differences help, not a second set of typing instructions.
+  if (reply) {
+    const suggestions = (group.styleGuidance || []).slice(0, 3);
+    if (!suggestions.length && group.styleReviewSummary) suggestions.push(group.styleReviewSummary);
+    return suggestions.length
+      ? ["以往闲聊复盘（只在类似场景参考，别照抄）", ...suggestions.map((item) => `- ${item}`)].join("\n")
+      : "";
+  }
   const groupHours = formatActiveHours(group.activeHours);
   const memberHours = formatActiveHours(member.activeHours);
   const memberLine = Number(member.sampleSize || 0) >= 4 || Number(member.humanPokeCount || 0) > 0

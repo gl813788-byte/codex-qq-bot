@@ -15,7 +15,7 @@ export const qqContextSummaryOutputSchema = Object.freeze({
         additionalProperties: false,
         required: ["kind", "title", "content", "scope", "userId", "userName", "replacesTitle"],
         properties: {
-          kind: { type: "string", enum: ["slang", "note"] },
+          kind: { type: "string", enum: ["slang", "meme", "note"] },
           title: { type: "string" },
           content: { type: "string" },
           scope: { type: "string", enum: ["group", "group-member", "member"] },
@@ -42,7 +42,7 @@ export function parseQqContextSummaryOutput(value) {
 
 function normalizeKnowledgePatch(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const kind = value.kind === "slang" ? "slang" : value.kind === "note" ? "note" : "";
+  const kind = ["slang", "meme", "note"].includes(value.kind) ? value.kind : "";
   const title = compact(value.title, 160);
   const content = compactMultiline(value.content, 4_000);
   const scope = ["group", "group-member", "member"].includes(value.scope) ? value.scope : "";

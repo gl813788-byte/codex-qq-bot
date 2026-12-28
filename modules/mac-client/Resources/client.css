@@ -570,6 +570,7 @@ select { appearance: none; padding-right: 32px; background-image: linear-gradien
 .overview-hero .status-banner-actions .button.ghost { background: color-mix(in srgb, var(--surface) 70%, transparent); }
 
 /* ---------- Stats ---------- */
+@media (min-width: 901px) { #knowledgeMetrics { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .stat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 .stat {
   --stat-tone: var(--accent);
@@ -889,6 +890,7 @@ details.info-block[open] > summary::after { transform: rotate(-135deg); margin-b
 .knowledge-card-foot { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; }
 .knowledge-card-foot span { display: flex; gap: 4px; flex-wrap: wrap; }
 .kind-tag { display: inline-flex; padding: 1px 8px; border-radius: 999px; background: var(--bg-sunken); color: var(--text-2); font-size: 11px; font-weight: 650; }
+.kind-tag.meme { background: var(--accent-soft); color: var(--accent-text); }
 .kind-tag.slang { background: var(--warn-soft); color: var(--warn-text); }
 .kind-tag.note { background: var(--busy-soft); color: var(--busy); }
 .knowledge-inspector { position: sticky; top: 90px; min-width: 0; }

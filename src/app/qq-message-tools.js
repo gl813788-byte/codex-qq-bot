@@ -1,3 +1,4 @@
+import { performQqGestureOnce } from "./qq-turn-effects.js";
 import { QQ_RECALL_WINDOW_MS } from "../qq-sent-message-ledger.js";
 import { QQ_CARD_ACTIONS, executeQqCardAction } from "./qq-card-tools.js";
 
@@ -78,9 +79,10 @@ async function reactToQqMessage(args, { event, callQqPlatform, assertActive }) {
   if (!emojiId) {
     return { ok: false, error: `不认识这个表情；可用 QQ 表情名（${Object.keys(QQ_REACTION_FACES).slice(0, 18).join("、")}…）、单个 emoji 或表情 id。` };
   }
-  const result = await callQqPlatform("setMessageReaction", { message_id: messageId, emoji_id: emojiId, set: true });
+  const result = await performQqGestureOnce(event, "react:" + messageId + ":" + emojiId, () => callQqPlatform("setMessageReaction", { message_id: messageId, emoji_id: emojiId, set: true }));
   assertActive();
   if (!result?.ok) return { ok: false, error: `表情回应失败：${result?.error || `HTTP ${result?.status || "未知"}`}。不要声称已经回应。` };
+  if (result.reused) return { ok: true, reused: true, reply: "已经给这条消息贴过这个表情，未重复操作。" };
   event.qqReactionCount += 1;
   return { ok: true, reply: `已给${target === "quoted" ? "被引用的" : "这条"}消息贴上表情回应（${String(args.emoji).slice(0, 12)}）。只回应不说话时可以把 status 设为 silent。` };
 }

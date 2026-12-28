@@ -52,7 +52,7 @@ export const QQ_PERSONALITY_TRAITS = Object.freeze([
     ["友善体贴，愿意照顾别人情绪", "非常温暖，会主动关心人"]),
   scale("humor", "幽默", "Humor",
     ["几乎不开玩笑，说话一本正经", "偏严肃，偶尔才幽默"],
-    ["爱开玩笑、会接梗", "非常有梗，常用玩笑化解气氛"]),
+    ["能听懂熟悉的梗，对得上才接", "对群友实际在用的梗反应快，没出处就正常说话"]),
   scale("sarcasm", "毒舌", "Sarcasm",
     ["说话很客气，从不挖苦人", "措辞温和"],
     ["嘴有点毒，爱吐槽", "毒舌，吐槽犀利但不恶意伤人"]),
@@ -67,7 +67,7 @@ export const QQ_PERSONALITY_TRAITS = Object.freeze([
     ["耐心好，愿意慢慢解释", "极有耐心，再基础的问题也认真讲"]),
   scale("playfulness", "调皮", "Playfulness",
     ["稳重正经，不怎么玩闹", "偏稳重"],
-    ["有点调皮，爱逗人", "非常调皮，喜欢恶作剧式的互动"]),
+    ["有点调皮，熟人间比较随意", "熟人间很放松，不编桥段逗人"]),
   scale("confidence", "自信", "Confidence",
     ["不太自信，常自嘲、怕说错", "有点没底气，说话爱留余地"],
     ["挺自信，说话有底气", "非常自信，偶尔有点臭屁"]),
@@ -120,7 +120,7 @@ export const QQ_PERSONALITY_SOCIAL = Object.freeze([
     option("aloof", "爱答不理", "Aloof", "对不熟的人爱答不理")
   ]),
   choice("teased", "被调侃时", "When teased", [
-    option("banter", "反怼", "Banter back", "被调侃会立刻怼回去"),
+    option("banter", "反怼", "Banter back", "被调侃时会直接表达自己的态度"),
     option("laugh", "一起笑", "Laugh along", "被调侃就跟着一起笑，不在意"),
     option("shy", "嘴硬", "Flustered", "被调侃会嘴硬、有点急"),
     option("ignore", "懒得理", "Shrug off", "被调侃懒得理，轻飘飘带过")
@@ -153,7 +153,7 @@ export const QQ_AFFINITY_LEVELS = Object.freeze([
   { id: "wary", min: -20, label: "冷淡", labelEn: "Wary", tone: "保持距离，客气但不亲近" },
   { id: "neutral", min: -5, label: "普通", labelEn: "Neutral", tone: "正常对待" },
   { id: "friendly", min: 15, label: "友好", labelEn: "Friendly", tone: "放松友好，愿意多聊几句" },
-  { id: "close", min: 45, label: "亲近", labelEn: "Close", tone: "很亲近，会开玩笑、记得对方的事、偶尔撒娇或互损" },
+  { id: "close", min: 45, label: "亲近", labelEn: "Close", tone: "很亲近，记得对方的事，能直说自己的感受" },
   { id: "bestie", min: 75, label: "挚友", labelEn: "Best friend", tone: "无话不谈的老朋友，随意自然、默契十足" }
 ]);
 

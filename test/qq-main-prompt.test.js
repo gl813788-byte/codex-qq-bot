@@ -85,7 +85,7 @@ test("owner host requests leave human confirmation to contextual risk judgment",
 
 test("approved proactive prompts use structured silence", () => {
   const ordinary = formatQqApprovedProactivePrompt({ kind: "ordinary" });
-  assert.match(ordinary, /兴趣模型已经决定这段群聊值得接话/);
+  assert.match(ordinary, /允许你主动接话.*别人聊得好好的/);
   assert.match(ordinary, /status 设为 silent/);
   assert.doesNotMatch(ordinary, /\[\[qq_/);
 
@@ -99,7 +99,7 @@ test("approved proactive prompts use structured silence", () => {
   assert.match(advanced, /最终静默权/);
 
   const privatePrompt = formatQqApprovedProactivePrompt({ kind: "private" });
-  assert.match(privatePrompt, /兴趣模型已经决定现在联系对方/);
+  assert.match(privatePrompt, /允许尝试联系对方/);
   assert.match(privatePrompt, /不问“在吗”/);
   assert.match(privatePrompt, /status 设为 silent/);
 });
@@ -245,6 +245,7 @@ test("an approved follow-up batch is framed as continuing the Bot's own conversa
   assert.match(followUp, /接着和刚才的人聊/);
   assert.match(followUp, /你刚回复过这位群友/);
   assert.match(followUp, /不要重新打招呼/);
+  assert.match(followUp, /只有笑声、表情、应声.*聊到这里就够了/);
   assert.match(followUp, /最终静默权/);
   const ordinary = formatQqApprovedProactivePrompt({ kind: "ordinary" });
   assert.doesNotMatch(ordinary, /你刚回复过这位群友/);
@@ -363,4 +364,27 @@ test("feelings show in typing: bracketed actions, punctuation-only bubbles and b
   assert.match(prompt, /情绪要体现在打字上，而不是说出“我很开心”/);
   assert.match(prompt, /感叹号连打（！！！）/);
   assert.match(prompt, /最近用过的说法就换一个/);
+});
+
+test("plain conversation and corrections take precedence over persona and joke continuation", () => {
+  for (const replyDelivery of ["tool", "final"]) {
+    const instructions = formatQqMainModelInstructions({ replyDelivery });
+    assert.match(instructions, /先看这句话是说给谁听的/);
+    assert.match(instructions, /说人话时.*直接改对或用大白话重说/);
+    assert.match(instructions, /等对方真往下玩再接/);
+    assert.match(instructions, /表情包常常只是语气/);
+    assert.doesNotMatch(instructions, /几条短的分开发比一大段更像人|接个歪楼的梗/);
+  }
+});
+
+test("group play and action-only replies fit alongside serious requests without fake tool claims", () => {
+  const instructions = formatQqMainModelInstructions({ replyDelivery: "tool" });
+  assert.match(instructions, /网上实际查到的用法.*当前群里真人确实说过/);
+  assert.doesNotMatch(instructions, /反将一军|拼个笑点|顺着他们刚加的细节接半句/);
+  assert.match(instructions, /认真了.*收住玩笑/);
+  assert.match(instructions, /动作本身能把意思传到就收住/);
+  assert.doesNotMatch(instructions, /写操作成功后回复必须如实反馈/);
+  const guide = formatQqMainToolGuide({ replyStickerCandidates: [{ index: 1, name: "猫" }] });
+  assert.match(guide, /favorite.*tags 和 description/);
+  assert.doesNotMatch(guide, /顺手 label/);
 });

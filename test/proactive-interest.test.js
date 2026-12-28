@@ -677,6 +677,8 @@ test("a frozen post-reply message batch enters one semantic interest review befo
   const payload = JSON.parse(requestBody.messages[1].content);
   assert.match(systemPrompt, /自适应分钟窗与条数上限/);
   assert.match(systemPrompt, /本批只允许这一次判断/);
+  assert.match(systemPrompt, /只剩应声、笑声.*shouldReply=false/);
+  assert.match(systemPrompt, /追问、纠正.*不按字数或消息类型一刀切/);
   assert.equal(payload.proactiveJudgeInterval.triggeredBy, "bot_conversation_follow_up");
   assert.equal(payload.conversationFollowUpCandidate.anchorText, conversationFollowUp.anchorText);
   assert.equal(payload.conversationFollowUpCandidate.messageLimit, 4);

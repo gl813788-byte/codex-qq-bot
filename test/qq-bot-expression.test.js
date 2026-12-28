@@ -75,7 +75,8 @@ test("strong surprise or excitement reaches punctuation-only bubbles, bursts and
   const context = formatQqBotExpressionContext(buildQqBotExpressionPlan({
     mood: { text: "超激动", family: "excited", label: "兴奋", level: 3 }, mode: "casual", seed: "seed-1", symbolHabits: habits
   }));
-  assert.match(context, /拆成 4 条左右的短气泡连发/);
+  assert.match(context, /语气合适才考虑/);
+  assert.doesNotMatch(context, /拆成 [0-9] 条/);
 });
 
 test("task turns keep the mood out of the plan and their own length", () => {
@@ -144,5 +145,13 @@ test("fresh expressions rotate per message and skip worn-out and just-used ones"
   });
   assert.match(context, /用多了，这轮别再用：在呢、开头“那我”/);
   assert.match(context, /可以换着用的说法.*赤石（吃苦）/);
-  assert.match(context, /先想好这条消息让你此刻是什么情绪/);
+  assert.equal(formatQqBotExpressionContext({ chat: true }, { fresh: [{ term: "啊这" }] }), "");
+});
+
+test("spot habitual punctuation tails without penalizing shared punctuation or ordinary full stops", () => {
+  const replies = ["我先走了（", "吃完了再说（", "别逗我（", "不认识啊（", "好吧"];
+  const result = findQqBotOverusedExpressions(replies, { humanTexts: ["好", "嗯"] });
+  assert.deepEqual(result.endings[0], { term: "（", count: 4 });
+  assert.deepEqual(findQqBotOverusedExpressions(replies, { humanTexts: replies }).endings, []);
+  assert.deepEqual(findQqBotOverusedExpressions(["不行。", "算了。", "哦。", "不说了。"]).endings, []);
 });

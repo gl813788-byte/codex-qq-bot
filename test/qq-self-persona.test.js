@@ -356,3 +356,15 @@ test("the persona refresh may propose core adjustments only when they are allowe
   assert.deepEqual(JSON.parse(allowed.split("\n").at(-1)).coreEditable.traits, { humor: 50 });
   assert.match(buildQqSelfPersonaGenerationPrompt(store), /coreAdjustments 必须是空数组/);
 });
+
+test("chat keeps a compact personality while interest decisions keep the topic catalog", () => {
+  const store = applyGeneratedQqSelfPersona(createEmptyQqSelfPersona(), {
+    name: "小星", selfDescription: "喜欢拆东西", interests: [{ topic: "拆解", weight: 90, description: "比较内部结构" }],
+    interestParagraph: "爱修小电器", proactiveTopics: ["螺丝刀选购"]
+  });
+  const reply = formatQqSelfPersonaContext(store, { reply: true });
+  assert.match(reply, /喜欢拆东西/);
+  assert.match(reply, /爱修小电器/);
+  assert.doesNotMatch(reply, /螺丝刀选购|拆解\(90\)/);
+  assert.match(formatQqSelfPersonaContext(store, { interestOnly: true }), /螺丝刀选购/);
+});

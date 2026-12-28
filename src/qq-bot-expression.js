@@ -238,6 +238,14 @@ export function findQqBotOverusedExpressions(replies = [], { window = 24, assist
     return [...counts.entries()].filter(([, count]) => count >= 3).sort((left, right) => right[1] - left[1]).slice(0, 3)
       .map(([term, count]) => ({ term, count }));
   };
+  // Removing punctuation before comparing the last two characters hid
+  // systematic signatures such as a dangling “（” after every other reply.
+  const suffix = (text) => text.match(/(?:[（(][）)]?|[~～]{1,4}|[！!？?…]{2,5})$/u)?.[0] || "";
+  const suffixes = edgeCounts(suffix).filter(({ term, count }) => {
+    const botRate = count / Math.min(12, texts.length);
+    const humanRate = human.filter((text) => suffix(text) === term).length / Math.max(1, human.length);
+    return botRate >= 1 / 3 && botRate > humanRate * 1.5;
+  });
   return {
     sample: texts.length,
     words: words.slice(0, 8).map(([term, count]) => ({ term, count })),
@@ -245,10 +253,10 @@ export function findQqBotOverusedExpressions(replies = [], { window = 24, assist
       const chars = [...text.replace(/[\s\p{P}～~]+/gu, "")];
       return chars.length >= 3 ? chars.slice(0, 2).join("") : "";
     }),
-    endings: edgeCounts((text) => {
+    endings: suffixes.concat(edgeCounts((text) => {
       const chars = [...text.replace(/[\s\p{P}～~]+/gu, "")];
       return chars.length >= 3 ? chars.slice(-2).join("") : "";
-    })
+    })).slice(0, 3)
   };
 }
 
@@ -292,9 +300,7 @@ export function formatQqBotExpressionContext(plan = {}, { overused = null, fresh
     const show = mood.level <= 0
       ? "已经很淡，正常说就好。"
       : `心情要落在打字上而不是说出来${typing ? `：${typing}` : "，让它带出语气、长短和标点"}。`;
-    lines.push(`- 你现在的心情：${mood.text}（${strength}）。${show}这条消息让你情绪变了，就按变了之后的来。`);
-  } else if (plan.chat) {
-    lines.push("- 先想好这条消息让你此刻是什么情绪、有多强，再让它体现在打字上（不是写“我很开心”）。");
+    lines.push(`- 上轮留下的心情：${mood.text}（${strength}）。跟这次对话不搭就忽略。${show}`);
   }
   const devices = new Set(plan.devices || []);
   const ideas = [];
@@ -303,17 +309,17 @@ export function formatQqBotExpressionContext(plan = {}, { overused = null, fresh
   if (devices.has("bracket_action")) ideas.push(plan.message?.bracketAction
     ? `对方用括号写了动作${plan.message.bracketAction}，你也可以用括号回一个很短的动作（躲开、回应、愣住都行，看心情和关系）`
     : "在括号里带一个很短的动作或情景（像这里的人那样，一个动作就够；戳一戳、发表情包这类 QQ 真能做的要真的做）");
-  if (devices.has("more_bubbles")) ideas.push(`拆成 ${2 + Number(plan.extraBubbles || 1)} 条左右的短气泡连发`);
+  if (devices.has("more_bubbles")) ideas.push("真有几句话想说可以分开发，不用凑条数");
   if (devices.has("fewer_words")) ideas.push("比平时少说，几个字也行");
-  if (ideas.length) lines.push(`- 这轮可以试试：${ideas.join("；")}。挑合适的用，不合适就算了。`);
+  if (ideas.length) lines.push(`- 语气合适才考虑：${ideas[0]}。不用刻意表现情绪。`);
   const worn = [
     ...(overused?.words || []).map((item) => item.term),
     ...(overused?.openers || []).map((item) => `开头“${item.term}”`),
     ...(overused?.endings || []).map((item) => `结尾“${item.term}”`)
   ];
-  if (worn.length) lines.push(`- 你最近在这里用多了，这轮别再用：${worn.join("、")}；换个说法，或者干脆不说那半句。`);
+  if (worn.length) lines.push(`- 你最近在这里用多了，这轮别再用：${worn.join("、")}；别只换词又重复同一个梗。`);
   const freshItems = (Array.isArray(fresh) ? fresh : []).filter((item) => item?.term);
-  if (freshItems.length) {
+  if (worn.length && freshItems.length) {
     lines.push(`- 可以换着用的说法（语境对得上再用，别硬塞）：${freshItems.map((item) => item.note ? `${item.term}（${item.note}）` : item.term).join("、")}。`);
   }
   if (!lines.length) return "";

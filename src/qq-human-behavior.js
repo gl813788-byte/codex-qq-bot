@@ -142,12 +142,12 @@ export function buildQqHumanBehaviorPlan(event = {}, intent = {}, style = {}, { 
   const privateChat = Boolean(style.privateChat || event.type === "private_message" || !event.groupId);
   const hasImages = Boolean(intent.hasImages);
   const explicitImageQuestion = hasImages && imageQuestionPattern.test(source);
-  const barePing = !source || /^[?？!！~～。\s]+$/.test(source);
+  const barePing = !source && !hasImages && !intent.hasNewMedia && !intent.hasFiles && !intent.hasForward && !intent.links?.length;
   const emotional = casualEmotionPattern.test(source);
   // A feeling shared without a real question is emotional chat, not a Q&A.
   const venting = emotional && !/[?？]/.test(source) && (rhetoricalQuestionPattern.test(source) || !intent.isQuestion);
   let mode = "casual";
-  let goal = "像群友那样随口接一句，不扩写成说明文";
+  let goal = "就眼下的话随口聊，意思到了就停";
   let maxChars = Number(style.casualMax || (privateChat ? 48 : 24));
   let maxSentences = privateChat ? 2 : 1;
   let compact = true;
@@ -157,8 +157,10 @@ export function buildQqHumanBehaviorPlan(event = {}, intent = {}, style = {}, { 
   if (event.qqPrivateProactive) {
     mode = "private_proactive";
     goal = "结合这段私聊的频率、最近话题和自己的兴趣自然联系一次；没有具体内容就保持沉默";
-    maxChars = Math.min(Number(style.casualMax || 28), 32);
-    maxSentences = 1;
+    maxChars = Number(style.answerMax || 110);
+    maxSentences = 3;
+    compact = false;
+    openEnded = true;
   } else if (event.qqColdProactive) {
     mode = "cold_proactive";
     goal = "知道当前是冷群场景后，根据自己的兴趣自由检索、探索并决定是否自然开启话题";
@@ -174,6 +176,16 @@ export function buildQqHumanBehaviorPlan(event = {}, intent = {}, style = {}, { 
     maxChars = Math.min(Number(style.answerMax || (privateChat ? 96 : 60)), privateChat ? 110 : 72);
     maxSentences = 2;
     compact = true;
+  } else if (String(event.type || "").endsWith("_poke")) {
+    mode = "ping";
+    goal = "拍一拍本身就能算打招呼，拍回去就够了，不用再报一声或编动作";
+    maxChars = 10;
+  } else if (intent.punctuationOnly && !hasImages && !intent.hasFiles) {
+    mode = "context_answer";
+    goal = "先回看对方在回应哪一句。若在质疑你，核对后直接改正或解释；也可能只是感叹";
+    maxChars = Number(style.answerMax || 72);
+    maxSentences = 2;
+    compact = false;
   } else if (barePing) {
     mode = "ping";
     goal = "短促回应自己在场，必要时只问一句怎么了";
@@ -188,7 +200,7 @@ export function buildQqHumanBehaviorPlan(event = {}, intent = {}, style = {}, { 
     mode = "shared_content";
     goal = intent.asksOpinion || intent.isQuestion
       ? "回应对方分享内容里真正问的点"
-      : "先对分享内容作一个具体反应，不擅自写长篇摘要";
+      : "想聊就聊分享的内容，不擅自写摘要";
     maxChars = Math.min(Number(style.answerMax || 80), privateChat ? 130 : 72);
     maxSentences = privateChat ? 3 : 2;
     compact = !(intent.asksOpinion || intent.isQuestion);
@@ -200,12 +212,12 @@ export function buildQqHumanBehaviorPlan(event = {}, intent = {}, style = {}, { 
     compact = false;
   } else if (intent.asksAction && source.length <= 40 && socialRequestPattern.test(source)) {
     mode = "social_request";
-    goal = "把它当作群聊里的轻量请求或玩笑，能做就短报结果，不能做就短拒绝或接梗，不展开权限说明";
+    goal = "轻量互动直接做，对方看得到就不用再播报，不能做就直说";
     maxChars = Math.min(Number(style.casualMax || 28) + 12, privateChat ? 62 : 38);
     maxSentences = 2;
   } else if (intent.asksAction) {
     mode = "task";
-    goal = "直接完成并交付结果；篇幅按任务正确性和完整性自行决定";
+    goal = "确实在请你办事才执行并交付，否则按普通聊天理解";
     maxChars = null;
     maxSentences = null;
     compact = false;
@@ -213,7 +225,7 @@ export function buildQqHumanBehaviorPlan(event = {}, intent = {}, style = {}, { 
     completionDriven = true;
   } else if (hasImages && !explicitImageQuestion) {
     mode = "visual_reaction";
-    goal = "像群友看见图后接一句，不主动做图片解析报告";
+    goal = "先看图在这段话里起什么作用。表情包可以只当语气，别逐张解说或把几张无关的图串起来";
     maxChars = Number(style.reactionMax || (privateChat ? 24 : 16));
   } else if (intent.asksOpinion) {
     mode = "opinion";
@@ -223,7 +235,7 @@ export function buildQqHumanBehaviorPlan(event = {}, intent = {}, style = {}, { 
     compact = false;
   } else if (venting && !explicitImageQuestion) {
     mode = "social_emotion";
-    goal = "像朋友那样反应：共鸣、吐槽或说说自己的类似情况都行，不分析、不说教、不给方案，也别像心理咨询";
+    goal = "回应让对方有这种感受的事，别复述情绪、讲道理或把话题转到自己身上";
     maxChars = Math.min(Number(style.casualMax || 28) + 8, privateChat ? 64 : 34);
     maxSentences = 2;
   } else if (intent.isQuestion || explicitImageQuestion) {
@@ -238,7 +250,7 @@ export function buildQqHumanBehaviorPlan(event = {}, intent = {}, style = {}, { 
     compact = source.length <= 14;
   } else if (emotional) {
     mode = "social_emotion";
-    goal = "像朋友那样反应：共鸣、吐槽或说说自己的类似情况都行，不分析、不说教、不给方案，也别像心理咨询";
+    goal = "回应让对方有这种感受的事，别复述情绪、讲道理或把话题转到自己身上";
     maxChars = Math.min(Number(style.casualMax || 28) + 8, privateChat ? 64 : 34);
     maxSentences = 2;
   }
@@ -288,6 +300,7 @@ const reactionOnlyModes = new Set(["casual", "social_emotion", "visual_reaction"
 // only ever replying. Suggestions only; tools still decide what happened.
 export function buildQqHumanActionPlan(event = {}, plan = {}, {
   actionRates = null,
+  recent = [],
   media = { videos: 0, audios: 0, unheardAudios: 0, musics: 0 },
   mediaAvailable = { video: false, audio: false, music: false },
   stickerCandidates = 0,
@@ -309,9 +322,9 @@ export function buildQqHumanActionPlan(event = {}, plan = {}, {
 
   let reactChance = 0;
   let reactionOnlyChance = 0;
-  if (!privateChat && hasMessageId && reactionModes.has(mode) && !event.queuedAggregate) {
+  if (!privateChat && hasMessageId && reactionModes.has(mode) && !event.queuedAggregate && !String(event.type || "").endsWith("_poke")) {
     reactChance = clamp(rate("reactions") * 5 * bias.emojiScale, 0.06, 0.4);
-    if (["answer", "context_answer", "task"].includes(mode)) reactChance *= 0.5;
+    if (recent.at(-1) === "react") reactChance *= 0.25;
     reactionOnlyChance = reactionOnlyModes.has(mode) ? reactChance * 0.35 : 0;
   }
   const reactionRoll = stableFraction(`react:${key}`);
@@ -321,6 +334,7 @@ export function buildQqHumanActionPlan(event = {}, plan = {}, {
   let pokeBackChance = 0;
   if (String(event.type || "").endsWith("_poke")) {
     pokeBackChance = clamp(0.4 + rate("pokes") * 8, 0.35, 0.7);
+    if (recent.at(-1) === "poke") pokeBackChance *= 0.25;
     if (stableFraction(`poke:${key}`) < pokeBackChance) actions.push("poke_back");
   }
 
@@ -360,22 +374,19 @@ export function buildQqHumanActionPlan(event = {}, plan = {}, {
 
 export function formatQqHumanActionContext(actionPlan = {}) {
   const actions = Array.isArray(actionPlan.actions) ? actionPlan.actions : [];
-  const per100 = Math.round(Number(actionPlan.humanReactionRate || 0) * 1000) / 10;
+  if (!actions.length) return "";
   const emojiHint = actionPlan.topEmojis?.length ? `（这里常贴的：${actionPlan.topEmojis.join(" ")}）` : "";
-  const lines = [
-    `行为规划（${actionPlan.measured ? `按这里的人实际的互动频率，样本约 ${Math.round(actionPlan.sample)} 条` : "这里样本还少，按普通群聊的习惯"}；你不只会打字，真人也会顺手做点别的）：`
-  ];
+  const lines = ["可选动作（合适才做，实际请求优先）"];
   if (actions.includes("reaction_only")) {
     lines.push(`- 这轮像真人那样只给这条消息贴个表情回应就够了${emojiHint}：用 qq_message.act(action=react)，成功后 status 设为 silent、不再打字；真有话想说才改成文字。`);
   } else if (actions.includes("react")) {
-    lines.push(`- 顺手给这条消息贴个表情回应（qq_message.act react）再回复${emojiHint}；这里的人大约每 100 条消息贴 ${per100} 次。`);
+    lines.push(`- 贴个表情就能表达时用 qq_message.act react，成功后可以不打字${emojiHint}。`);
   }
   if (actions.includes("poke_back")) lines.push("- 别人拍了你：像人一样拍回去（qq_social.act poke），可以拍完不说话，也可以再接一句。");
   if (actions.includes("watch_video")) lines.push("- 有人发了视频：先像人一样点开看（qq_media.analyze），看完再聊你的真实观感；不看就别装看过。");
   if (actions.includes("listen_audio")) lines.push("- 有语音还没听：用 qq_media.analyze 听一下再回。");
   if (actions.includes("listen_music")) lines.push("- 有人分享了歌：像人一样点开听（qq_media.analyze），听完再聊旋律、歌词和你的感受；只想知道是哪首就 using=[info]；没听就别装听过。");
-  if (actions.includes("save_sticker")) lines.push("- 对方发的表情包如果你觉得好玩，可以 inspect 看看、label 标注，喜欢就收藏（favorite）。");
-  if (lines.length === 1) lines.push("- 这轮没有特别要做的动作；照常回应，或者觉得没必要回就 status=silent。");
+  if (actions.includes("save_sticker")) lines.push("- 对方发的表情包如果你觉得好玩，可以 inspect 看看，真想留再 favorite 并带上 tags 和 description。");
   lines.push("- 动作只在工具返回成功后才算做了；不用每轮都做动作，也别为了显得忙乱用工具。");
   return lines.join("\n");
 }
@@ -403,34 +414,21 @@ export function formatQqHumanBehaviorContext(style = {}, plan = {}, {
   stickerSuggestions = ""
 } = {}) {
   const bubbles = plan.preferMultiBubble
-    ? `本轮像真人那样分开发（2 条，最多 ${plan.maxBubbles || 2} 条）：第一条先给反应或结论，下一条补一句后劲、细节或吐槽；实在只有一句话才发 1 条，别硬拆半句。`
-    : "本轮默认 1 条气泡；确实有自然的补一句时才用 2 条，不把长文机械切碎。";
-  const emojiInstruction = plan.preferEmoji
-    ? `本轮可以自然带 1 个 emoji${plan.emojiPalette?.length ? `，近期群里常见的是 ${plan.emojiPalette.join(" ")}` : ""}；只在语气确实需要时用，不要每条固定挂同一个。`
-    : "本轮不必为了像人而强塞文字 emoji。";
-  const stickerInstruction = plan.preferSticker
-    ? "本轮适合像真人那样在文字后补 1 张表情包（或者只发表情包）：优先从下面手边的几张里挑情绪最贴的，把 #编号 填进 sticker 字段，它会在文字后单独发出；只发表情包时 text 和 bubbles 留空。手边的都不贴才用 qq_sticker 按情绪/场合/梗搜，或者这轮不发。想发就发，不用在文字里解释。"
-    : "本轮默认不发表情包；只有语境非常贴合时才例外用 sticker 字段发 1 张。";
+    ? `本来就有两句独立的话才分开发（2 条起，最多 ${plan.maxBubbles || 2} 条），一句就够时别拆，别补第二句。`
+    : "一句能说清就只发一句。";
   return [
-    `真人化动态规划（匿名统计样本 ${style.sampleSize || 0} 条；不模仿具体个人）：`,
-    `- 模式：${plan.mode || "casual"}；目标：${plan.goal || "自然承接"}。`,
-    "- 先根据完整上下文自行判断是否正在执行或继续一个实质任务；若是，任务完整性优先，下面的闲聊长度与句数建议自动失效。",
-    plan.openEnded
-      ? "- 本轮不额外设置硬性字数或句数限制；按实际内容自然组织，任务要完整交付，非任务仍要像群聊而不是无故写报告。"
-      : `- 可见正文建议控制在 ${plan.maxChars || 48} 字以内、最多 ${plan.maxSentences || 2} 句；任务正确性、必要解释和安全提示优先于字数。QQ 内部标记、链接和文件路径不计入字数。`,
-    `- ${bubbles}`,
-    `- ${emojiInstruction}`,
-    `- 表情包规划：${stickerInstruction}`,
+    `聊天节奏参考（匿名统计 ${style.sampleSize || 0} 条）。若有实质任务或在追问任务，闲聊长度与句数建议自动失效。`,
+    plan.goal ? `- ${plan.goal}。` : null,
+    !plan.openEnded && plan.maxChars
+      ? `- 闲聊大致 ${plan.maxChars} 字以内就好，不用凑字数。${bubbles}` : null,
+    plan.preferEmoji && plan.emojiPalette?.length ? `- 这里有人用 ${plan.emojiPalette.join(" ")}，合适才用。` : null,
+    plan.preferSticker
+      ? "- 表情包规划：贴切时可只发表情包，把 #编号 填进 sticker 字段，不必另配文字。没有合适的就算了。" : null,
     plan.preferSticker && stickerSuggestions ? stickerSuggestions : null,
-    "- 真人群聊通常只回应当前最值得接的一点，会省略双方已经知道的主语和背景；不要复述问题，不要把每句口语补成完整书面语。",
-    "- 对方只是在分享、感叹或发图时，先给具体反应；没有求建议就不要自动分析、科普、安慰教程或列能力清单。",
-    plan.typingHabits?.length
-      ? `- 这里的打字习惯（群友整体统计，不是某一个人）：${plan.typingHabits.join("；")}。你打字也跟着这些习惯走，频率和大家差不多就行。`
-      : null,
-    "- 可以自然用短句、语气词、问号、括号补充或颜文字；这里通用的黑话可以照大家的用法用，但别硬塞、别用错意思，也别模仿某个人独有的口癖。被认真问到是不是 AI 时如实回答。",
+    !plan.completionDriven && plan.typingHabits?.length
+      ? `- 这里的打字习惯（群友整体统计，不是某一个人）：${plan.typingHabits.join("；")}。括号补充或颜文字都随意，别模仿个人。` : null,
     proactive
-      ? "- 这是兴趣模型已经批准的执行轮；先理解内容并正常执行，但主模型仍可在上下文已经过时、互动重复无价值、自己已经厌烦或安全/事实边界不允许时把 status 设为 silent。"
-      : null
+      ? "- 兴趣模型已经批准的执行轮仍可不说话。别人已经收尾、互动重复无价值或自己已经厌烦时，把 status 设为 silent。" : null
   ].filter(Boolean).join("\n");
 }
 
@@ -443,6 +441,9 @@ export function applyQqHumanReplyGuard(reply, plan = {}, style = {}, { bubbleSep
     return "";
   }).trim();
   if (!visible) return raw;
+  // Do not break a URL, code, formatted answer or a number like 1,200
+  // at punctuation when a task happened to look like casual conversation.
+  if (/https?:\/\/|`|\n|\d,\d/iu.test(visible)) return raw;
   visible = visible.replace(/^(?:好的|好嘞|收到|明白了)[，,：:\s]+/, "");
   const maxChars = Math.max(6, Number(plan.maxChars || style.casualMax || 28));
   // Length is only a prompt hint; the guard never drops model-written content.
@@ -457,6 +458,7 @@ export function applyQqHumanReplyGuard(reply, plan = {}, style = {}, { bubbleSep
     }
     const maxBubbles = Math.max(2, Number(plan.maxBubbles || 2));
     if (units.length >= 2
+      && !/^(?:如果|要是|只要|虽然|因为|除非|假如)/u.test(visible)
       && units.length <= maxBubbles
       && units.every((unit) => characterLength(unit) <= Math.ceil(maxChars * 1.3))) {
       visible = units.join(`\n${bubbleSeparator}\n`);

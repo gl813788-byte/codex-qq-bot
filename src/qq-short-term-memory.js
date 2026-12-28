@@ -151,3 +151,16 @@ function normalizeNullableTime(value) {
 function compact(value, limit) {
   return String(value || "").replace(/\s+/g, " ").trim().slice(0, limit);
 }
+
+// Semantic hits supplement literal matches. A disabled or rebuilding index
+// must not make a note that is still in this conversation disappear.
+export function searchQqShortTermNotes(entries, query, hits = []) {
+  const normalize = (text) => String(text || "").normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim();
+  const term = normalize(query);
+  const active = entries.filter((entry) => entry.status !== "archived");
+  const matches = term ? active.filter((item) => [item.title, item.summary, item.detail || item.text]
+    .some((part) => normalize(part).includes(term))) : [];
+  const byId = new Map(active.map((entry) => [entry.id, entry]));
+  const ranked = hits.map((hit) => byId.get(hit.metadata?.entryId)).filter(Boolean);
+  return [...new Set([...matches, ...ranked])].slice(0, 12);
+}

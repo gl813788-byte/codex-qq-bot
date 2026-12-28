@@ -37,19 +37,23 @@ export function formatQqReplyCompletionInstruction({
   replyDelivery = "final",
   privateChat = false,
   coldProactive = false,
-  privateProactive = false
+  privateProactive = false,
+  proactive = false
 } = {}) {
   const tool = normalizeQqReplyDelivery(replyDelivery) === "tool";
   if (coldProactive) return formatQqColdProactiveCompletionInstruction({ replyDelivery: tool ? "tool" : "final" });
   if (privateProactive) {
     return tool
-      ? "现在想说就用 qq_chat.send 给对方发一句自然的消息；读完上下文后没有真想说的内容、这类联系已经显得多余，或安全与关键事实无法可靠确认时，一条都不发，把 status 设为 silent。"
-      : "现在只输出一句要发给对方的自然消息；读完上下文后没有真想说的内容、这类联系已经显得多余，或安全与关键事实无法可靠确认时，把 status 设为 silent。";
+      ? "现在想聊就用一次 qq_chat.send 把想法和具体由头自然说完整，可以分气泡；读完上下文后没有真想说的内容、这类联系已经显得多余，或安全与关键事实无法可靠确认时，一条都不发，把 status 设为 silent。"
+      : "现在把想和对方聊的内容说完整，可以分气泡；读完上下文后没有真想说的内容、这类联系已经显得多余，或安全与关键事实无法可靠确认时，把 status 设为 silent。";
   }
-  if (tool) {
-    return `现在用 qq_chat.send 在${privateChat ? "私聊" : "群"}里回应：可以马上说，也可以先说一声再去做、做完再发，分几次发都行；不想说就一条都不发。说完、做完后提交输出 Schema 结束本轮（它不会发送）。不要追加服务式追问或“我还能继续帮你”的结尾。`;
-  }
-  return `请按输出 Schema 提交要发送到 QQ ${privateChat ? "私聊" : "群"}里的最终回复。不要追加服务式追问或“我还能继续帮你”的结尾。`;
+  const focus = proactive
+    ? "这轮是可选的群聊接话。别人已经收尾、只在和特定的人聊，或只能再接一次旧梗，就不发，status 设为 silent。大家一起玩、有新话头或追问，想接就接。"
+    : "先看对方这句在回应什么。有问题就答，有事就办完。闲聊照着当下的气氛来，大家在逗就一起玩，认真了就认真接。";
+  const channel = privateChat ? "私聊" : "群";
+  return tool
+    ? `${focus}一个动作已经够了就不补话。要说的话用 qq_chat.send 在${channel}里回应。最后提交私有 Schema，别追加客套话。`
+    : `${focus}按输出 Schema 提交 QQ ${channel}里的最终回复，别追加客套话。`;
 }
 
 // What the model already said in this turn, for a follow-up round.

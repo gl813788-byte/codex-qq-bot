@@ -537,7 +537,7 @@
                 <label class="sr-only" for="knowledgeKindFilter" data-i18n="knowledgeKind">知识类型</label>
                 <select id="knowledgeKindFilter">
                   <option value="all" data-i18n="knowledgeAllKinds">全部类型</option>
-                  <option value="slang" data-i18n="knowledgeKindSlang">黑话</option>
+                  <option value="slang" data-i18n="knowledgeKindSlang">黑话</option><option value="meme" data-i18n="knowledgeKindMeme">梗知识</option>
                   <option value="note" data-i18n="knowledgeKindNote">知识</option>
                 </select>
                 <label class="sr-only" for="knowledgeScopeFilter" data-i18n="knowledgeScope">适用范围</label>
@@ -754,7 +754,7 @@
         <input id="knowledgeVariantId" type="hidden" />
         <header class="modal-head"><h2 id="knowledgeEditorTitle" data-i18n="knowledgeEditorTitleNew">新建知识</h2><button class="icon-button" type="button" data-close-knowledge-editor aria-label="关闭" data-i18n-aria-label="close">×</button></header>
         <div class="form-grid">
-          <label class="field"><span data-i18n="knowledgeKind">知识类型</span><select id="knowledgeKind" required><option value="slang" data-i18n="knowledgeKindSlang">黑话</option><option value="note" data-i18n="knowledgeKindNote">知识</option></select></label>
+          <label class="field"><span data-i18n="knowledgeKind">知识类型</span><select id="knowledgeKind" required><option value="slang" data-i18n="knowledgeKindSlang">黑话</option><option value="meme" data-i18n="knowledgeKindMeme">梗知识</option><option value="note" data-i18n="knowledgeKindNote">知识</option></select></label>
           <label class="field"><span data-i18n="knowledgeScopeType">适用范围</span><select id="knowledgeScopeType" required><option value="global" data-i18n="knowledgeGlobal">全局</option><option value="group" data-i18n="knowledgeGroup">群</option><option value="member" data-i18n="knowledgeMember">成员</option><option value="group-member" data-i18n="knowledgeGroupMember">群内成员</option></select></label>
           <label class="field span-2"><span data-i18n="knowledgeTitleField">标题 / 词语</span><input id="knowledgeTitleField" maxlength="120" required /></label>
           <label class="field span-2"><span data-i18n="knowledgeContent">含义 / 内容</span><textarea id="knowledgeContent" rows="5" maxlength="800" required></textarea></label>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  searchQqShortTermNotes,
   archiveQqShortTermEntry,
   normalizeQqShortTermNoteScopes,
   overwriteQqShortTermEntry,
@@ -45,4 +46,13 @@ test("short-term overwrite preserves id while stale marking removes it from acti
   });
   assert.equal(archived.status, "archived");
   assert.equal(archived.staleReason, "已被新安排替代");
+});
+
+test("short-term search retains literal hits with an empty index and drops archived or unknown ids", () => {
+  const active = { id: "active", title: "碰头", detail: "东门频道" };
+  const old = { ...active, id: "old", status: "archived" };
+  const items = [old, active];
+  assert.deepEqual(searchQqShortTermNotes(items, "东门"), [active]);
+  const hits = ["old", "other", "active", "active"].map((entryId) => ({ metadata: { entryId } }));
+  assert.deepEqual(searchQqShortTermNotes(items, "集合", hits), [active]);
 });

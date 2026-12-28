@@ -90,3 +90,32 @@ test("CQ code pattern spans values that carry literal brackets", () => {
   assert.equal("[CQ:IMAGE,file=z]".replace(createQqCqCodePattern("image", "gi"), "[图片]"), "[图片]");
   assert.equal("[CQ:at,qq=1]".replace(createQqCqCodePattern("image"), ""), "[CQ:at,qq=1]");
 });
+
+test("a speaker's remark, card title or punctuation is not a task directive", () => {
+  for (const text of ["写作业写到现在 好累", "我刚才做了个梦", "申请通过了", "今天请假", "球踢完了", "别给我整这些", "我去看看"]) {
+    const intent = analyzeQqConversationIntent({ text });
+    assert.equal(intent.asksAction, false, text);
+    assert.equal(intent.asksRecent, false, text);
+    assert.equal(formatQqConversationIntent(intent), "");
+  }
+  const card = analyzeQqConversationIntent({ contentContext: { cards: [{}], plainText: "", displayText: "帮我写个故事" } });
+  assert.equal(card.asksAction, false);
+  assert.equal(analyzeQqConversationIntent({ text: "？？" }).punctuationOnly, true);
+  for (const text of ["帮我写一封邮件", "请计算 2+2", "写个脚本", "做一张表格", "把它翻译成英文"]) {
+    assert.equal(analyzeQqConversationIntent({ text }).asksAction, true, text);
+  }
+});
+
+test("a new attachment is not an empty mention, even when replying to a message", () => {
+  for (const [event, description] of [
+    [{ images: [{}] }, /发了图片/],
+    [{ files: [{}] }, /发了文件/],
+    [{ hasAudioSegment: true }, /发了语音/],
+    [{ contentContext: { media: { videos: [{}] } } }, /发了视频/]
+  ]) {
+    const quoted = { ...event, replyContext: { text: "帮我写个故事" } };
+    assert.equal(analyzeQqConversationIntent(quoted).replyOnly, false);
+    assert.match(formatQqCurrentMessagePrompt(quoted, ""), description);
+    assert.doesNotMatch(formatQqCurrentMessagePrompt(event, ""), /只 @/);
+  }
+});

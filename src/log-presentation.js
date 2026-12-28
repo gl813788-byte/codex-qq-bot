@@ -530,6 +530,7 @@ const detailLabelsZh = Object.freeze({
   scopeCount: "范围数",
   titleCount: "标题数",
   slangCount: "黑话数",
+  memeCount: "梗知识数",
   variantCount: "范围内容数",
   groupCount: "已知群数",
   personCount: "已知人物数",
@@ -858,6 +859,7 @@ const detailLabelsZh = Object.freeze({
   promotedPersonCount: "提升到统一记忆的人数",
   promotedUserIds: "提升到统一记忆的 QQ",
   slangPatchCount: "黑话知识更新数",
+  memePatchCount: "梗知识更新数",
   historySnapshotId: "历史快照 ID",
   historySnapshotShared: "是否复用共享历史快照",
   historySource: "历史来源",
@@ -1051,6 +1053,7 @@ const detailValuesZh = Object.freeze({
     "qq-message": "QQ 消息", dashboard: "仪表盘", "new-dialog": "新对话", stop: "停止回复",
     "frequency-review": "低频删除审核", persistence: "持久化", "qq-follow-up": "QQ 融合追问",
     "qq-conversation-follow-up": "QQ 连续对话", "style-review": "语言风格复盘",
+    "meme-study": "联网学习梗知识", "group-meme": "群内原梗", "searched-meme": "联网查到的梗",
     "qq-command": "QQ 手动任务", "qq-command-force": "QQ 强制任务",
     "management-api": "NCC 手动任务", "management-api-force": "NCC 强制任务",
     "manual-scope-summary": "手动范围总结", manual: "手动执行", "manual-force": "强制执行",
@@ -1062,15 +1065,15 @@ const detailValuesZh = Object.freeze({
   judgeVisionMode: { auto: "自动检测", on: "始终附图", off: "关闭" },
   hint: { "proxy-fake-ip": "代理 Fake-IP 环境需启用 proxy-compatible" },
   kind: {
-    slang: "黑话", note: "普通知识", symbol: "符号", kaomoji: "颜文字", phrase: "说法", unknown: "未知",
+    slang: "黑话", meme: "梗知识", note: "普通知识", symbol: "符号", kaomoji: "颜文字", phrase: "说法", unknown: "未知",
     music: "音乐卡片", bilibili: "B站视频卡片", forward: "聊天记录卡片", dice: "骰子", rps: "猜拳", contact: "名片"
   },
   activityKind: {
-    none: "无", surf: "上网冲浪", video: "刷B站视频", music: "听歌", read: "看文章/小说", browse: "逛感兴趣的东西",
+    none: "无", surf: "上网冲浪", meme: "找梗", video: "刷B站视频", music: "听歌", read: "看文章/小说", browse: "逛感兴趣的东西",
     learn: "查资料学习", qzone: "逛朋友空间", post: "发说说", draw: "画画", chat: "主动找人聊天"
   },
   activityKinds: {
-    none: "无", surf: "上网冲浪", video: "刷B站视频", music: "听歌", read: "看文章/小说", browse: "逛感兴趣的东西",
+    none: "无", surf: "上网冲浪", meme: "找梗", video: "刷B站视频", music: "听歌", read: "看文章/小说", browse: "逛感兴趣的东西",
     learn: "查资料学习", qzone: "逛朋友空间", post: "发说说", draw: "画画", chat: "主动找人聊天"
   },
   importMode: { replace: "整体替换", merge: "合并补充" },
@@ -1199,7 +1202,7 @@ const defaultLogKeyFields = Object.freeze([
   "scopeType", "scopeId", "sourceScopeId", "targetScopeId", "targetType", "actorRole", "actorUserId",
   "toolNamespace", "toolName", "toolAction", "toolCallId", "toolRound",
   "entryId", "variantId", "title", "titles", "matchedTerms",
-  "appliedCount", "rejectedCount", "removedCount", "entryCount", "scopeCount", "titleCount", "slangCount", "variantCount",
+  "appliedCount", "rejectedCount", "removedCount", "entryCount", "scopeCount", "titleCount", "slangCount", "memeCount", "variantCount",
   "matchedTitleCount", "recordedHitCount", "contextExtendedCount", "hitCount", "totalHits", "recentHits", "retainedOccurrenceCount",
   "deleted", "modelDecision", "modelOutput", "outputChars", "outputTruncated",
   "reviewPipeline", "reviewStage", "interestRecommendation", "interestComplexity", "interestEvidenceConcerns", "interestModelOutput",

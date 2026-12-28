@@ -971,6 +971,7 @@ export async function judgeQqColdGroupTopicStart(options = {}) {
       "你只决定是否唤醒主模型，以及批准哪种活动：topic（让主模型按自身兴趣选题，必要时搜索）或 chatter（少见的轻量水群）；不批准则 silent。",
       "判断顺序：先看当前是否适合出现，再看 Bot 的长期兴趣是否让它产生主动探索/分享冲动，最后用连续未获回应和抑制系数降低打扰欲望。",
       "recentMessages 可能已经是几小时前或几天前的记录；必须结合其中的时间和 coldInterest.idleHours 判断新鲜度。旧聊天只能证明群里可能关心什么，不能当作正在进行的对话，也不能仅因旧消息命中 Bot 兴趣词就批准。",
+      "自己的记忆、身份与存在的意义，日常观察、真实困惑、审美分歧和创作取舍都能引出讨论。不要求刚刷到新闻或命中既有兴趣词。",
       "批准 topic 的标准是：Bot 此刻有一个脱离旧句也成立、自足且不显得迟到的新分享冲动。若唯一可想到的内容只是补答、回梗或追问最后一条旧消息，应选择 silent。",
       "topic 不要求你给出题目；chatter 也不要求你写句子。你不能提供具体话题、搜索词、回复草稿或聊天风格，这些全部由主模型完成。",
       "冷群检查本身已经低频。不要因为没有现成话题就机械拒绝，也不要把每次检查都当成露面机会。",
@@ -1040,10 +1041,10 @@ export async function judgeQqPrivateProactiveStart(options = {}) {
     temperature: 0.8,
     maxTokens: 1000,
     systemPrompt: [
-      "场景：这是一次没有新消息的私聊主动联系候选。你只决定现在要不要唤醒主模型发一句话。",
+      "场景：这是一次没有新消息的私聊主动联系候选。你只决定现在要不要唤醒主模型联系对方。",
       "结合双方最近对话、互动频率阶段、空闲时长、连续未获回应、频率先验和 Bot 的长期兴趣判断是否真的有联系冲动。",
       "frequencyPrior.probability 是期望频率，roll 是本轮自然波动值：通常 roll 越高于 probability 越应保守，但它只是拟人化节奏信号，不是替你做决定的硬门。",
-      "只有能自然延续关系或确有一句想说时才批准；机械问候、催回复、追问为什么不回、为了完成任务而联系都应拒绝。",
+      "只有能自然延续关系、确有感受、发现或想和对方一起琢磨的问题时才批准；机械问候、催回复、追问为什么不回、为了完成任务而联系都应拒绝。",
       "botPersonality.relationship 是 Bot 对这个人的好感与熟悉度：越亲近越可能想起对方、愿意先开口；好感很低时几乎不会主动联系。它只是倾向，不能单独构成联系理由。",
       "不能写具体私聊内容、开场句或风格建议；批准后由主模型结合完整上下文自行表达。shouldStart 是唯一开关。",
       options.crossSessionContext
@@ -1245,12 +1246,16 @@ function buildJudgeMessages(event, assessment, config, { formatRetry = false, im
         "【判断流程】",
         "1. 结合当前消息、引用和最近上下文，还原真实语义与对象；不要按单个关键词猜。",
         "2. 站在 Bot 已形成的兴趣与关系位置上，判断它是否产生了一个具体、非复述、值得说出来的反应。",
-        config.conversationFollowUp?.candidate
+        config.conversationFollowUp?.topicResponse
+          ? "Bot 在群里开了话题。对照 anchorText，判断这批消息有没有接这个话题。表态、举例、反驳、抛新玩法都可继续，不要求点名或提问。仅有笑声、无关发言或转向别人就拒绝。"
+          : config.conversationFollowUp?.candidate
           ? "当前是‘Bot 刚回复过同一发送者’的续聊候选批次。Hub 已按自适应分钟窗与条数上限收集；达到条数上限只停止扩充批次，仍要等连续 5 秒安静后才冻结，本批只允许这一次判断。你必须独立判断整批消息是否在语义上回答、补充、追问或自然回应 Bot 的上一条；时间、条数与统计只负责把批次送来审查，不是回复依据。若话题已转给别人、已切换新话题或只是面向全群的无关发言，必须拒绝。"
           : null,
+        "多人接龙、玩游戏、讨论同一件事、问全群意见，都是可以自然加入的场合。即使没人点名，有具体能接的也可批准。不得为制造笑点或现编段子而批准；分清开放话题和两个人对彼此说的话。",
+        "能接上和还需要接是两回事。只剩应声、笑声、回表情、重复上一轮的梗，或别人在互相说话，通常 shouldReply=false。尤其是 Bot 已连着回应好几次时，不要只因同一个人又发图、兴趣命中或能想出一句俏皮话就批准。若有真正的新内容、追问、纠正或需要回应的情绪，看整段话判断，不按字数或消息类型一刀切。",
         "3. 再用话题是否已结束、是否答错对象、Bot 最近是否说得过多、连续未获回应和群内对话节奏修正时机。groupHumanRhythm.conversationContinuity 会区分近期同一人连续补充、多人活跃衔接及长期习惯：先读实际上下文，避免抢在一段尚未说完的连续消息中间；只有内容本身值得回应时，活跃的多人对话才可作为自然接话时机。低样本、过往统计或与当前上下文冲突的统计应忽略，任何高比例都不能自动触发回复。",
         "4. shouldReply 给最终开关；interest 表示真实想接话的强度。reason 只解释决定，不得包含回复草稿。",
-        "【信号边界】heuristicHints、关系数值和群节奏只是可能不准的提示，不是分数表或硬门。matchedKnowledge 只用于理解当前范围内的黑话。",
+        "【信号边界】heuristicHints、关系数值和群节奏只是可能不准的提示，不是分数表或硬门。matchedKnowledge 只用于理解当前范围内的黑话和梗。",
         config.botPersonality
           ? "【性格与关系】botPersonality.traits 是部署者设定的 Bot 性格（外向的 Bot 更爱接话，内敛的更挑话题）；relationship 是 Bot 对当前发送者的好感与熟悉度，亲近的人说话时更愿意接，好感很低时更冷淡。它们只调整倾向，不能单独构成批准理由。"
           : null,
@@ -1524,9 +1529,11 @@ function buildDecision(reason, assessment, judge = null, meta = {}) {
     interest: assessment,
     modelJudge: judge,
     replyContext: meta.replyContext || [],
-    promptHint: meta.conversationFollowUp?.candidate
+    promptHint: meta.conversationFollowUp?.topicResponse
+      ? "有人在接你刚开的群话题，结合对方的观点自然聊下去。"
+      : meta.conversationFollowUp?.candidate
       ? "兴趣模型已确认这批连续消息在语义上延续 Bot 与同一人的上一轮对话。主模型结合锚点、整批消息和最近上下文自然续聊，不要解释后台触发原因。"
-      : "兴趣模型已经批准本轮主动接话。主模型只需结合原消息和上下文自然回应，不要重新判断是否出现，也不要解释后台触发原因。",
+      : "兴趣模型已经批准本轮主动接话。主模型按最新对话决定是否还有话说，可以保持静默，不解释后台触发原因。",
     ...createQqTwoModelProactiveApproval({
       kind: QQ_AUTONOMOUS_PROACTIVE_KINDS.ORDINARY_GROUP_REPLY,
       provider: judge?.provider || "openrouter",
