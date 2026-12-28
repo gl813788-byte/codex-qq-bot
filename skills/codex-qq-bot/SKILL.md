@@ -130,35 +130,53 @@ LuckyLilliaBot facts on this machine:
   with code 1001 and LLBot shows a new QR code by itself).
 - `ncc login` prints the current QR code and the PNG path; send the PNG to the
   user. A code lasts about two minutes and is renewed automatically.
-- `get_login_info` answers from cache even while logged out: confirm another
-  action (for example `get_friend_list`) works; "Direct client not logged in"
-  means the session was kicked.
-- LLBot (9.0.11 through 9.0.13, the version here since 2026-12-12) aborts
-  under PRoot because `/proc/self/ns/pid` is missing; the controller
-  re-applies a one-line `.catch` patch to `bin/llbot/llbot-core.js` before
-  each start (a core update replaces the file).
+- For recurring LLBot problems the owner prefers official upgrades first.
+  Trace the failure, check `ncc llbot-update status` and `ncc llbot-update check`,
+  inspect the official core and plugin changelogs and verify compatibility
+  before considering any new local fix. Avoid patching vendor bundles.
+- `get_login_info` can return cached identity while logged out. Check the
+  WebUI online state and a live `getFriendList` call through the QQ platform
+  client. On 2026-12-28 a reset during NTQQ 1.1.9's repeated authorization
+  refresh led to signing errors during session restore and a stalled QR loop.
+  The saved session was still good. With valid authorization and a matching
+  saved account, WebUI quick login restored it. A real kick, invalid account
+  or an explicit logout needs separate handling. Never delete the session.
+  NTQQ 1.3.1+ avoids resetting an unchanged token and syncs the restored UIN.
+- Installed on 2026-12-28: CLI 2.1.9, core 9.2.2 (SDK 1.3.3), NTQQ and
+  linux-arm64-glibc native package 1.3.2, OneBot 1.3.2. Core 9.2.1+ handles
+  missing PRoot namespaces. Only legacy cores with bare namespace reads
+  need the machine controller's fallback.
+- The machine controller opts this Hub into `src/app/llbot-update-scheduler.js`.
+  `ncc llbot-update on|off` persists the switch. With it on, the Hub checks
+  every 6h, installing compatible stable versions at 03:00–06:00 local
+  when idle and resources allow. `apply` is immediate and still checks
+  the login and queue. Major or dependency changes need review. The updater
+  verifies GitHub CLI zip and CNB plugins, stages outside active directories,
+  checks native loading, restarts only LLBot, verifies the original account,
+  active plugins and Hub OneBot health and rolls back on failure. Inspect
+  `/root/LuckyLillia/plugin-backups/ncc/status.json` for the result and
+  backup path. Run `python3 -B -m unittest discover -s scripts/llbot` too.
 - LLBot's own plugins (`plugin-nt-protocol`, `plugin-onebot11` in
   `bin/llbot/data/plugins/@luckylillia-dev/`) come from the CNB registry
-  `https://npm.cnb.cool/luckylillia/i/-/packages` (npmjs lags: NTQQ stops at
-  1.0.4 there). Its WebUI market updates them, but that needs LLBot running.
+  `https://npm.cnb.cool/luckylillia/i/-/packages` (npmjs may lag). Its WebUI market updates them, but that needs LLBot running.
   Offline (2026-12-11, NTQQ 1.1.3→1.1.9, OneBot 1.1.0→1.2.0): check
   `dist.integrity`, extract, `npm install --omit=dev --omit=peer
   --legacy-peer-deps --ignore-scripts --install-strategy=hoisted` with the
   `@luckylillia-dev` scope on CNB, then delete the host-shared packages
-  (`SHARED_SPECIFIERS` in `llbot-core.js`: plugin-sdk, cordis, cosmokit,
+  (`SHARED_SPECIFIERS` in `llbot-core.js`: plugin-sdk, cordis, @cordisjs/http, @cordisjs/timer, cosmokit,
   schemastery, @standard-schema/spec, @satorijs/element, @satorijs/protocol;
   a second cordis copy breaks services). Check the native package with
   `native/platform.cjs` `resolveNativeRoot` and the loader's `loadNative`
   under `bin/llbot/node`, then swap directories with the old ones moved to
   `/root/LuckyLillia/plugin-backups/` (never inside `data/plugins`, which
   LLBot scans). Trust in `instances/default/plugins.json` is by name, so
-  versions can change. Peers must stay within the core's plugin-sdk (9.0.13
-  ships 1.2.0). The core (npm `@luckylillia-dev/luckylillia`) updates from
+  versions can change. Peers must stay within the core's plugin-sdk (9.2.2
+  ships 1.3.3). The core (npm `@luckylillia-dev/luckylillia`) updates from
   the WebUI; offline, do what its `CoreUpdater` does: verify the tarball,
   stage it in `bin/llbot/.llbot-update/staging-<v>`, move each entry the
   package carries into place with the old one moved to
   `.llbot-update/backup-<old>` (never `data/` or the bundled `node`), write
-  `installed-files.json`, then re-apply the PRoot patch. The startup flags
+  `installed-files.json`, and check startup in PRoot. The startup flags
   `ncc` passes are declared by the plugins' `llbot.launch` manifests.
 - The controller starts it with `env -i` (no Hub secrets) and repeats the
   OneBot flags, so its HTTP API stays on `127.0.0.1:3000` and events post to
@@ -919,6 +937,7 @@ Common machine-controller intent:
 | Reconnect after login | `ncc connect` |
 | Show or set the QQ protocol side | `ncc backend` / `ncc backend llbot` / `ncc backend napcat` |
 | Start / stop the configured protocol side | `ncc qq` / `ncc stop-qq` |
+| LLBot official updates | `ncc llbot-update status` / `check` / `apply` / `on` / `off` |
 | Start / stop LuckyLilliaBot only | `ncc llbot` / `ncc stop-llbot` |
 | Show the LuckyLilliaBot login QR code | `ncc login` |
 | Start NapCat only | `ncc napcat` |

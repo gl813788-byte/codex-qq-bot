@@ -553,6 +553,7 @@ import { collectQqMediaCandidates, countQqTurnMedia, formatQqMediaCandidates, is
 import { flattenQqMarkdownLinks } from "./qq-markdown-links.js";
 import { createQqMetingLoader } from "./qq-media/music-resolver.js";
 import { buildQqMediaUpdateEnv, createQqMediaUpdater } from "./qq-media/media-updates.js";
+import { createLlbotUpdateScheduler } from "./app/llbot-update-scheduler.js";
 import { createQqMediaServices } from "./app/qq-media-services.js";
 import {
   formatQqVoiceToTextReply,
@@ -712,6 +713,7 @@ const {
   safeFetchMode,
   oneBotApiBase,
   qqPlatformBackend,
+  llbotUpdateController,
   oneBotAccessToken,
   environmentManagementApiToken,
   oneBotRequestTimeoutMs,
@@ -1098,6 +1100,14 @@ const agentProcessGate = createAgentProcessGate({
   processLimit: resolveAgentProcessLimit(agentProcessLimit),
   reserveProcesses: agentProcessReserve,
   minAvailableBytes: resolveAgentMinAvailableBytes(agentMinAvailableMb)
+});
+const llbotUpdates = createLlbotUpdateScheduler({
+  controller: llbotUpdateController,
+  acquire: () => agentProcessGate.acquire({ processes: 5, waitMs: 0 }),
+  ready: () => !shuttingDown && state.channels.qq && !qqMediaRuntime.busy
+    && !Object.keys(state.qq.activeGenerations).length && !qqSubagentManager.stats().running,
+  onResult: (outcome) => logger[["failed", "rolled-back", "incompatible"].includes(outcome) ? "warn" : "info"](
+    "LLBot update", { operation: "llbot.update", outcome }, "system")
 });
 const qqMediaServices = createQqMediaServices({
   fetchWithUrlPolicy,
@@ -5400,6 +5410,7 @@ async function runQqPeriodicChecks({ reason = "interval" } = {}) {
   await maybePruneQqMemoryImages();
   // Not awaited: an update may take minutes and the updater keeps its own lock.
   void qqMediaUpdater.tick()?.catch?.((error) => logger.warn("QQ media update check failed", { operation: "media.update", outcome: "failed", error }, "system"));
+  void llbotUpdates.tick();
   if (!state.channels.qq || !state.qq.enhancer.enabled || !state.qq.proactive.enabled) return;
   for (const [groupId, cachedEvent] of qqProactiveLatestEventByGroupId) {
     if (!state.qq.allowedGroups.includes(groupId)) {

@@ -1,3 +1,4 @@
+import { isAbsolute } from "node:path";
 import { normalizeQqMediaUpdateMode, parseQqMediaUpdateWindow } from "../qq-media/media-updates.js";
 import { parseAllowedOrigins } from "../http-utils.js";
 import { normalizeSafeFetchMode } from "../safe-fetch.js";
@@ -78,6 +79,8 @@ export function createEnvironmentConfig(env = process.env) {
     env.CODEX_REMOTE_CONTACT_QQ_PROACTIVE_JUDGE_PROVIDER
   );
   const defaultQqProactiveJudgeModel = getDefaultInterestModel(qqProactiveJudgeProvider);
+  const qqPlatformBackend = parseQqPlatformBackendSetting(env.CODEX_REMOTE_CONTACT_QQ_PLATFORM);
+  const controller = String(env.CODEX_REMOTE_CONTACT_LLBOT_UPDATE_CONTROLLER || "").trim();
   return {
     logMaxBytes: numberOrDefault(env.CODEX_REMOTE_CONTACT_LOG_MAX_BYTES, 5 * 1024 * 1024),
     logMaxFiles: numberOrDefault(env.CODEX_REMOTE_CONTACT_LOG_MAX_FILES, 5),
@@ -87,7 +90,8 @@ export function createEnvironmentConfig(env = process.env) {
     safeFetchMode: normalizeSafeFetchMode(env.CODEX_REMOTE_CONTACT_SAFE_FETCH_MODE),
 
     oneBotApiBase: env.ONEBOT_API_BASE || "http://127.0.0.1:3000",
-    qqPlatformBackend: parseQqPlatformBackendSetting(env.CODEX_REMOTE_CONTACT_QQ_PLATFORM),
+    qqPlatformBackend,
+    llbotUpdateController: qqPlatformBackend === "llbot" && isAbsolute(controller) ? controller : "",
     oneBotAccessToken: String(env.ONEBOT_ACCESS_TOKEN || env.CODEX_REMOTE_CONTACT_ONEBOT_TOKEN || "").trim(),
     environmentManagementApiToken: String(env.CODEX_REMOTE_CONTACT_API_TOKEN || "").trim(),
     oneBotRequestTimeoutMs: boundedInteger(env.CODEX_REMOTE_CONTACT_ONEBOT_TIMEOUT_MS, {

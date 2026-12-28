@@ -254,6 +254,7 @@ The QQ bot is also a working Agent, so by default every native Codex feature and
 | `ONEBOT_API_BASE` | `http://127.0.0.1:3000` | OneBot HTTP API |
 | `ONEBOT_ACCESS_TOKEN` | empty | Preferred OneBot token; sent as a bearer token to the protocol side, and webhook events are accepted with that bearer token or with its OneBot 11 `X-Signature` (HMAC-SHA1 of the body, what LuckyLilliaBot sends) |
 | `CODEX_REMOTE_CONTACT_QQ_PLATFORM` | `auto` | QQ protocol side backend of the internal platform API: `auto` detects it from `get_version_info`, or `llbot`, `napcat`, `onebot11`; unknown values mean `auto` |
+| `CODEX_REMOTE_CONTACT_LLBOT_UPDATE_CONTROLLER` | empty | Absolute path of a trusted local controller supporting `llbot-update auto`. Only used with an explicit `llbot` backend. The controller stores the on/off switch. |
 | `CODEX_REMOTE_CONTACT_ONEBOT_TOKEN` | empty | Compatible token name |
 | `CODEX_REMOTE_CONTACT_ONEBOT_TIMEOUT_MS` | `10000` | API timeout, bounded 1–30 seconds |
 | `CODEX_REMOTE_CONTACT_ONEBOT_MAX_CONCURRENCY` | `8` | Active webhooks, bounded 1–32; a slot covers parsing and remembering one event, and the judgment and reply continue after the protocol side is answered |

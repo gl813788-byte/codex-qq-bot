@@ -256,6 +256,7 @@ QQ Bot 同时也是能真正干活的 Agent，所以默认保留 Codex 的全部
 | `ONEBOT_API_BASE` | `http://127.0.0.1:3000` | OneBot HTTP API |
 | `ONEBOT_ACCESS_TOKEN` | 空 | 首选 OneBot token；请求协议端时作为 Bearer token 发送，Webhook 事件可带该 Bearer token，或带它的 OneBot 11 `X-Signature`（请求体的 HMAC-SHA1，LuckyLilliaBot 用这种方式） |
 | `CODEX_REMOTE_CONTACT_QQ_PLATFORM` | `auto` | 内部平台 API 使用的 QQ 协议端后端：`auto` 按 `get_version_info` 自动识别，也可写 `llbot`、`napcat`、`onebot11`；无法识别的值按 `auto` 处理 |
+| `CODEX_REMOTE_CONTACT_LLBOT_UPDATE_CONTROLLER` | 空 | 支持 `llbot-update auto` 的可信本机控制器绝对路径。只在明确选择 `llbot` 时生效，自动更新开关由控制器保存。 |
 | `CODEX_REMOTE_CONTACT_ONEBOT_TOKEN` | 空 | OneBot token 兼容名称 |
 | `CODEX_REMOTE_CONTACT_ONEBOT_TIMEOUT_MS` | `10000` | 单次 API 超时，范围 1–30 秒 |
 | `CODEX_REMOTE_CONTACT_ONEBOT_MAX_CONCURRENCY` | `8` | Webhook 并发，范围 1–32；一个名额只覆盖解析并记住一条事件，兴趣判断和回复在答复协议端后继续 |
