@@ -15,47 +15,56 @@
       <aside class="sidebar" aria-label="主导航" data-i18n-aria-label="mainNavigation">
         <a class="brand" href="#overview" aria-label="控制台首页" data-i18n-aria-label="brandHome">
           <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4 3.5V16h.5" /><path d="M9 9.5h.01M15 9.5h.01M9.5 12.5c1.4 1 3.6 1 5 0" /></svg>
+            <svg viewBox="0 0 36 36" fill="none">
+              <path d="M18 6v5M4 18v5M32 18v5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="18" cy="5" r="2.4" fill="#ffdc77"/>
+              <rect x="6" y="10" width="24" height="19" rx="8" fill="currentColor"/>
+              <rect x="9" y="14" width="18" height="11" rx="5" fill="#163777"/>
+              <path d="M14 18.5v2M22 18.5v2" stroke="#73e8ff" stroke-width="2.6" stroke-linecap="round"/>
+            </svg>
           </span>
           <span class="brand-copy"><strong>QQ Bot</strong><small data-i18n="brandSubtitle">本地控制台</small></span>
         </a>
 
         <nav class="nav" id="desktopNav">
+          <span class="nav-label" data-i18n="workspaceLabel">工作台</span>
           <button class="nav-item active" type="button" data-view="overview" aria-current="page">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="8" rx="1.8" /><rect x="13.5" y="3.5" width="7" height="5" rx="1.8" /><rect x="3.5" y="14.5" width="7" height="6" rx="1.8" /><rect x="13.5" y="11.5" width="7" height="9" rx="1.8" /></svg>
-            <span data-i18n="navOverview">总览</span>
+            <span data-i18n="overviewTitle">运行总览</span>
           </button>
           <button class="nav-item" type="button" data-view="channels">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h15v10h-9l-4.5 3.5v-3.5h-1.5z" /><path d="M8.5 9.5h7M8.5 12h4" /></svg>
-            <span data-i18n="navChannels">通道</span>
+            <span data-i18n="channelsTitle">消息通道</span>
           </button>
           <button class="nav-item" type="button" data-view="persona">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" /><path d="M17.5 4.5l.6 1.3 1.4.2-1 1 .2 1.4-1.2-.7-1.3.7.3-1.4-1-1 1.4-.2z" /></svg>
-            <span data-i18n="navPersona">人格</span>
+            <span data-i18n="personaTitle">人格与行为</span>
           </button>
           <button class="nav-item" type="button" data-view="memory">
             <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6.5" rx="7" ry="2.8" /><path d="M5 6.5v5.5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6.5M5 12v5.5c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V12" /></svg>
-            <span data-i18n="navMemory">记忆</span>
+            <span data-i18n="memoryTitle">记忆管理</span>
           </button>
           <button class="nav-item" type="button" data-view="knowledge">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z" /><path d="M5 20.5A2.5 2.5 0 0 1 7.5 18H19v3H7.5M9 7.5h6" /></svg>
-            <span data-i18n="navKnowledge">知识</span>
+            <span data-i18n="knowledgeTitle">知识库</span>
           </button>
+          <span class="nav-label" data-i18n="systemLabel">系统管理</span>
           <button class="nav-item" type="button" data-view="activity">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.5h3.5l2.5-6 4 12 2.5-6h4.5" /></svg>
-            <span data-i18n="navActivity">日志</span>
+            <span data-i18n="activityTitle">运行日志</span>
           </button>
           <button class="nav-item" type="button" data-view="settings">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.4A7.6 7.6 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.4h4l.4-2.4a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z" /></svg>
-            <span data-i18n="navSettings">设置</span>
+            <span data-i18n="settingsTitle">系统设置</span>
           </button>
         </nav>
 
         <div class="sidebar-foot">
-          <div id="sidebarEngine" class="engine-card" data-engine="">
+          <button type="button" id="sidebarEngine" class="engine-card" data-engine="" data-i18n-title="aiSettings">
             <span class="engine-glyph" aria-hidden="true"></span>
             <span class="engine-card-copy"><small data-i18n="engineLabel">AI 引擎</small><strong id="sidebarEngineName">—</strong></span>
-          </div>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
           <div class="hub-line">
             <span id="sidebarStatusDot" class="dot pending" aria-hidden="true"></span>
             <span id="sidebarStatus" data-i18n="connecting">正在连接</span>
@@ -72,16 +81,18 @@
           </div>
           <div class="topbar-actions">
             <span id="topEngine" class="engine-pill" data-engine=""><span class="engine-glyph" aria-hidden="true"></span><span id="topEngineName">—</span></span>
-            <span id="syncState" class="sync-state" aria-live="polite"><span class="dot pending" aria-hidden="true"></span><span id="syncText" data-i18n="waitingSync">等待同步</span></span>
+            <span id="syncState" class="sync-state"><span class="dot pending" aria-hidden="true"></span><span id="syncText" data-i18n="waitingSync">等待同步</span></span>
             <button id="commandTrigger" class="icon-button command-button" type="button" aria-haspopup="dialog" aria-controls="commandDialog" title="快速操作" data-i18n-title="quickActions" data-i18n-aria-label="openQuickActions">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></svg>
-              <kbd aria-hidden="true">⌘K</kbd>
+              <span data-i18n="searchActions">搜索页面或操作</span>
+              <kbd aria-hidden="true">Ctrl K</kbd>
             </button>
             <button id="refreshButton" class="icon-button" type="button" title="保存修改并同步" data-i18n-title="saveAndSync" data-i18n-aria-label="saveAndSync">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 8.5A8 8 0 1 0 20 14M20 4v4.5h-4.5" /></svg>
             </button>
             <button id="quickTheme" class="icon-button" type="button" title="切换主题" data-i18n-title="toggleTheme" data-i18n-aria-label="toggleTheme">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg>
+              <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/></svg>
+              <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></svg>
             </button>
           </div>
         </header>
@@ -97,56 +108,64 @@
           <section class="view active" id="view-overview" data-view-panel="overview">
             <section class="overview-hero" aria-label="运行摘要" data-i18n-aria-label="runtimeSummary">
               <div id="statusBanner" class="status-banner pending" aria-live="polite">
-                <span class="status-banner-icon" aria-hidden="true"></span>
-                <div class="status-banner-copy"><strong id="statusTitle" data-i18n="connecting">正在连接</strong><p id="statusBody"></p></div>
+                <div class="status-banner-copy">
+                  <h2><span class="status-banner-icon" aria-hidden="true"></span><span id="statusTitle" data-i18n="connecting">正在连接</span></h2>
+                  <p id="statusBody"></p>
+                </div>
                 <div class="status-banner-actions">
-                  <button class="button small ghost" type="button" data-go-view="channels" data-i18n="manageChannels">管理通道</button>
-                  <button id="openHubApi" class="button small ghost" type="button" data-i18n="openApi">查看 API</button>
+                  <button class="button primary" type="button" data-go-view="channels">
+                    <span data-i18n="manageChannels">管理通道</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+                  </button>
+                  <button id="openHubApi" class="button" type="button">
+                    <span data-i18n="openApi">查看 API</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4 10 14M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></svg>
+                  </button>
                 </div>
               </div>
               <div id="overviewStats" class="stat-row hero-stats"></div>
             </section>
 
             <div class="overview-columns">
+              <section class="card ov-services">
+                <header class="card-head">
+                  <h2 class="panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><span data-i18n="serviceHealth">服务状态</span></h2>
+                  <button id="refreshHealth" class="button small ghost" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>
+                    <span data-i18n="checkNow">立即检查</span></button>
+                </header>
+                <div id="serviceList" class="service-list"></div>
+              </section>
+              <section id="engineCard" class="card engine-panel ov-engine" data-engine="">
+                <header class="card-head">
+                  <div class="engine-title"><span class="engine-glyph large" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 8 4 4-4 4m7 0h5"/></svg></span><div><h2 id="engineTitle">—</h2><p id="engineRuntime" class="mono">—</p></div></div>
+                  <span id="engineState" class="badge">—</span>
+                </header>
+                <dl id="engineFacts" class="fact-grid"></dl>
+                <div id="engineLastRun" class="last-run"></div>
+                <div id="quotaSection" class="quota-section">
+                  <div class="subhead"><h3 data-i18n="usageWindow">Codex 用量</h3><span id="quotaUpdated" class="muted small-text">—</span></div>
+                  <div id="quotaOverview" class="quota-list"></div>
+                </div>
+              </section>
+              <section class="card ov-recent">
+                <header class="card-head">
+                  <div><h2 class="panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 1.7 7M3 4v6h6m3-3v5l3 2"/></svg><span data-i18n="recentActivity">最近活动</span></h2><p data-i18n="recentActivityHint">最近的 QQ 消息与回复</p></div>
+                  <button class="button small ghost" type="button" data-go-view="activity" data-i18n="openLogs">查看日志</button>
+                </header>
+                <div id="recentTimeline" class="timeline"></div>
+              </section>
               <div class="overview-col">
-                <section class="card ov-services">
-                  <header class="card-head">
-                    <div><h2 data-i18n="serviceHealth">服务状态</h2><p data-i18n="serviceHealthHint">Hub 与各个依赖的实时健康度</p></div>
-                    <button id="refreshHealth" class="button small ghost" type="button" data-i18n="checkNow">立即检查</button>
-                  </header>
-                  <div id="serviceList" class="service-list"></div>
-                </section>
-                <section class="card ov-recent">
-                  <header class="card-head">
-                    <div><h2 data-i18n="recentActivity">最近活动</h2><p data-i18n="recentActivityHint">最近的 QQ 消息与回复</p></div>
-                    <button class="button small ghost" type="button" data-go-view="activity" data-i18n="openLogs">查看日志</button>
-                  </header>
-                  <div id="recentTimeline" class="timeline"></div>
-                </section>
-              </div>
-              <div class="overview-col">
-                <section id="engineCard" class="card engine-panel ov-engine" data-engine="">
-                  <header class="card-head">
-                    <div class="engine-title"><span class="engine-glyph large" aria-hidden="true"></span><div><h2 id="engineTitle">—</h2><p id="engineRuntime" class="mono">—</p></div></div>
-                    <span id="engineState" class="badge">—</span>
-                  </header>
-                  <dl id="engineFacts" class="fact-grid"></dl>
-                  <div id="engineLastRun" class="last-run"></div>
-                  <div id="quotaSection" class="quota-section">
-                    <div class="subhead"><h3 data-i18n="usageWindow">Codex 用量</h3><span id="quotaUpdated" class="muted small-text">—</span></div>
-                    <div id="quotaOverview" class="quota-list"></div>
-                  </div>
-                </section>
                 <section class="card ov-persona">
                   <header class="card-head">
-                    <div><h2 data-i18n="overviewPersona">Bot 此刻</h2><p data-i18n="overviewPersonaHint">心情、作息与最亲近的人</p></div>
+                    <div><h2 class="panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="4"/><path d="M12 3v4m-3 5v2m6-2v2M2 12v3m20-3v3"/></svg><span data-i18n="overviewPersona">Bot 此刻</span></h2><p data-i18n="overviewPersonaHint">心情、作息与最亲近的人</p></div>
                     <button class="button small ghost" type="button" data-go-view="persona" data-i18n="openPersona">打开人格</button>
                   </header>
                   <div id="overviewPersona" class="overview-persona"></div>
                 </section>
                 <section class="card ov-latency">
                   <header class="card-head">
-                    <div><h2 data-i18n="latencyTitle">接口响应</h2><p id="pulseSampleLabel" data-i18n="waitingSamples">等待首个样本</p></div>
+                    <div><h2 class="panel-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l5-6 4 3 5-7"/></svg><span data-i18n="latencyTitle">接口响应</span></h2><p id="pulseSampleLabel" data-i18n="waitingSamples">等待首个样本</p></div>
                     <strong id="pulseLiveStatus" class="mono pulse-value">—</strong>
                   </header>
                   <div id="pulseChart" class="pulse-chart">
@@ -197,11 +216,22 @@
               </section>
             </div>
 
-            <section class="card">
+            <section class="card events-card">
               <header class="card-head">
                 <div><h2 data-i18n="qqRecent">QQ 最近事件</h2><p data-i18n="qqRecentHint">最近 30 条进入 Hub 的 QQ 消息</p></div>
-                <span id="qqEventCount" class="badge">0</span>
+                <span id="qqEventCount" class="badge" aria-live="polite">0</span>
               </header>
+              <div class="toolbar">
+                <label class="search-field grow">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+                  <input id="eventSearch" type="search" data-i18n-placeholder="searchEvents" data-i18n-aria-label="searchEvents" />
+                </label>
+                <select id="eventFilter" data-i18n-aria-label="colState">
+                  <option value="all" data-i18n="allEvents">全部状态</option>
+                  <option value="replied" data-i18n="replied">已回复</option>
+                  <option value="ignored" data-i18n="ignored">未回复</option>
+                </select>
+              </div>
               <div class="table-wrap">
                 <div class="event-table-head" aria-hidden="true"><span data-i18n="colTime">时间</span><span data-i18n="colScope">来源</span><span data-i18n="colSender">发送者</span><span data-i18n="colState">状态</span><span data-i18n="colMessage">消息</span></div>
                 <div id="qqEvents" class="event-list"></div>
@@ -221,7 +251,7 @@
                 <button type="button" role="tab" data-persona-tab="behavior" data-i18n="personaTabBehavior">行为</button>
               </div>
               <div class="persona-toolbar-actions">
-                <span id="personaSaveState" class="save-state" data-i18n="settingsSynced">设置已同步</span>
+                <span id="personaSaveState" class="save-state" data-persona-form-action data-i18n="settingsSynced">设置已同步</span>
                 <button id="resetPersonaForm" class="button small ghost" type="button" data-persona-form-action data-i18n="revertChanges">撤销修改</button>
                 <button id="savePersona" class="button small primary" type="submit" form="personaForm" data-persona-form-action data-i18n="savePersona">保存人格</button>
               </div>
@@ -559,7 +589,7 @@
               <div id="knowledgeWorkspace" class="knowledge-workspace">
                 <aside id="knowledgeIndex" class="knowledge-index"></aside>
                 <section id="knowledgeList" class="knowledge-list" aria-live="polite"></section>
-                <aside id="knowledgeInspector" class="knowledge-inspector"></aside>
+                <aside id="knowledgeInspector" class="knowledge-inspector" tabindex="-1"></aside>
               </div>
             </section>
           </section>
@@ -600,7 +630,14 @@
 
           <!-- Settings -->
           <section class="view" id="view-settings" data-view-panel="settings" hidden>
-            <div class="grid settings-grid">
+            <div id="settingsTabs" class="segmented" role="tablist" data-i18n-aria-label="settingsTitle">
+              <button type="button" role="tab" aria-selected="true" aria-controls="settingsGeneral" data-i18n="generalSettings">常规</button>
+              <button type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="settingsNetwork" data-i18n="networkSettings">网络访问</button>
+              <button type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="settingsModel" data-i18n="aiSettings">主模型</button>
+              <button type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="settingsIdentity" data-i18n="roleSettings">身份与权限</button>
+              <button type="button" role="tab" aria-selected="false" tabindex="-1" aria-controls="settingsCommands" data-i18n="commandSettings">指令开放范围</button>
+            </div>
+            <div id="settingsGeneral" role="tabpanel" data-i18n-aria-label="generalSettings" class="grid">
               <section class="card setting-row">
                 <div class="setting-copy"><h2 data-i18n="appearance">外观</h2><p data-i18n="appearanceHint">跟随系统，或固定使用浅色 / 深色。</p></div>
                 <div id="themeOptions" class="segmented" role="radiogroup" aria-label="主题" data-i18n-aria-label="theme">
@@ -625,6 +662,12 @@
                   </select>
                 </div>
               </section>
+              <section class="card about-card">
+                <header class="card-head"><div><h2>Codex QQ Bot</h2><p data-i18n="aboutBody">把 QQ 接到本机 Codex 或 Claude Code 的本地中枢。</p></div></header>
+                <dl id="runtimeFacts" class="fact-grid"></dl>
+              </section>
+            </div>
+            <div id="settingsNetwork" role="tabpanel" data-i18n-aria-label="networkSettings" class="grid" hidden>
               <section class="card setting-row">
                 <div class="setting-copy"><h2 data-i18n="hubEndpoint">Hub 地址</h2><p data-i18n="hubEndpointHint">当前页面连接的 Hub 地址。</p><code id="hubEndpointValue" class="code-line">http://127.0.0.1:3789</code></div>
                 <div class="setting-controls">
@@ -648,71 +691,65 @@
                 </div>
               </section>
             </div>
-            <div class="grid settings-grid admin-grid">
-              <section class="card">
-                <header class="card-head">
-                  <div><h2 data-i18n="aiSettings">主模型</h2><p id="aiSettingsHint" data-i18n="aiSettingsHint">QQ 回复使用的模型与推理参数，保存后下一轮生效。</p></div>
-                  <button id="refreshModels" class="button small ghost" type="button" data-i18n="refreshModels">刷新模型列表</button>
-                </header>
-                <form id="aiSettingsForm" class="form-grid">
-                  <div id="aiClaudeGroup" class="form-grid span-2 ai-engine-group" data-engine="claude">
-                    <div class="subhead span-2"><h3 data-i18n="aiClaudeGroup">Claude Code</h3><span id="aiClaudeBadge" class="badge off"></span></div>
-                    <p id="aiClaudeNote" class="ai-engine-note span-2"></p>
-                    <label class="field"><span data-i18n="engineModel">模型</span><select id="aiClaudeModel"></select></label>
-                    <label class="field"><span data-i18n="engineEffort">思考强度</span><select id="aiClaudeEffort"></select></label>
-                    <label id="aiClaudeModelCustomField" class="field span-2" hidden><span data-i18n="claudeModelCustom">自定义模型名</span><input id="aiClaudeModelCustom" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="claudeModelCustomPlaceholder" placeholder="例如 claude-opus-5-5 或 opus[1m]" /></label>
+            <section id="settingsModel" role="tabpanel" data-i18n-aria-label="aiSettings" class="card" hidden>
+              <header class="card-head">
+                <div><h2 data-i18n="aiSettings">主模型</h2><p id="aiSettingsHint" data-i18n="aiSettingsHint">QQ 回复使用的模型与推理参数，保存后下一轮生效。</p></div>
+                <button id="refreshModels" class="button small ghost" type="button" data-i18n="refreshModels">刷新模型列表</button>
+              </header>
+              <form id="aiSettingsForm" class="form-grid">
+                <div id="aiClaudeGroup" class="form-grid span-2 ai-engine-group" data-engine="claude">
+                  <div class="subhead span-2"><h3 data-i18n="aiClaudeGroup">Claude Code</h3><span id="aiClaudeBadge" class="badge off"></span></div>
+                  <p id="aiClaudeNote" class="ai-engine-note span-2"></p>
+                  <label class="field"><span data-i18n="engineModel">模型</span><select id="aiClaudeModel"></select></label>
+                  <label class="field"><span data-i18n="engineEffort">思考强度</span><select id="aiClaudeEffort"></select></label>
+                  <label id="aiClaudeModelCustomField" class="field span-2" hidden><span data-i18n="claudeModelCustom">自定义模型名</span><input id="aiClaudeModelCustom" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="claudeModelCustomPlaceholder" placeholder="例如 claude-opus-5-5 或 opus[1m]" /></label>
+                </div>
+                <div id="aiCodexGroup" class="form-grid span-2 ai-engine-group" data-engine="codex">
+                  <div class="subhead span-2"><h3 data-i18n="aiCodexGroup">Codex</h3><span id="aiCodexBadge" class="badge off"></span></div>
+                  <p id="aiCodexNote" class="ai-engine-note span-2"></p>
+                  <label class="field span-2"><span data-i18n="engineModel">模型</span><select id="aiModel"></select></label>
+                  <label class="field"><span data-i18n="engineEffort">思考强度</span><select id="aiEffort"></select></label>
+                  <label class="field"><span data-i18n="reasoningSummary">推理摘要</span><select id="aiSummary"><option value="auto">auto</option><option value="concise">concise</option><option value="detailed">detailed</option><option value="none">none</option></select></label>
+                  <label class="field"><span data-i18n="codexPersonality">Codex 人格</span><select id="aiPersonality"><option value="none">none</option><option value="friendly">friendly</option><option value="pragmatic">pragmatic</option></select></label>
+                  <label class="field"><span data-i18n="serviceTier">服务档位</span><select id="aiServiceTier"></select></label>
+                </div>
+                <div id="aiRoutingGroup" class="form-grid span-2 ai-engine-group">
+                  <div class="subhead span-2">
+                    <h3 data-i18n="aiRoutingGroup">闲聊路由</h3>
+                    <label class="switch-label"><span class="switch"><input id="aiRoutingEnabled" type="checkbox" /><span aria-hidden="true"></span></span><em data-i18n="personaEnabled">启用</em></label>
                   </div>
-                  <div id="aiCodexGroup" class="form-grid span-2 ai-engine-group" data-engine="codex">
-                    <div class="subhead span-2"><h3 data-i18n="aiCodexGroup">Codex</h3><span id="aiCodexBadge" class="badge off"></span></div>
-                    <p id="aiCodexNote" class="ai-engine-note span-2"></p>
-                    <label class="field span-2"><span data-i18n="engineModel">模型</span><select id="aiModel"></select></label>
-                    <label class="field"><span data-i18n="engineEffort">思考强度</span><select id="aiEffort"></select></label>
-                    <label class="field"><span data-i18n="reasoningSummary">推理摘要</span><select id="aiSummary"><option value="auto">auto</option><option value="concise">concise</option><option value="detailed">detailed</option><option value="none">none</option></select></label>
-                    <label class="field"><span data-i18n="codexPersonality">Codex 人格</span><select id="aiPersonality"><option value="none">none</option><option value="friendly">friendly</option><option value="pragmatic">pragmatic</option></select></label>
-                    <label class="field"><span data-i18n="serviceTier">服务档位</span><select id="aiServiceTier"></select></label>
-                  </div>
-                  <div id="aiRoutingGroup" class="form-grid span-2 ai-engine-group">
-                    <div class="subhead span-2">
-                      <h3 data-i18n="aiRoutingGroup">闲聊路由</h3>
-                      <label class="switch-label"><span class="switch"><input id="aiRoutingEnabled" type="checkbox" /><span aria-hidden="true"></span></span><em data-i18n="personaEnabled">启用</em></label>
-                    </div>
-                    <p class="ai-engine-note span-2" data-i18n="aiRoutingNote">由已配置的兴趣模型判断文字消息。明确的闲聊用下方设置，复杂问题、附件和判断失败时用上方主模型。留空跟随主模型。</p>
-                    <label class="field"><span data-i18n="aiBackgroundClaudeModel">Claude 模型</span><select id="aiRoutingClaudeModel"></select></label>
-                    <label class="field"><span data-i18n="aiBackgroundCodexModel">Codex 模型</span><select id="aiRoutingCodexModel"></select></label>
-                    <label id="aiRoutingCustomField" class="field span-2" hidden><span data-i18n="claudeModelCustom">自定义模型名</span><input id="aiRoutingCustom" maxlength="120" autocomplete="off" spellcheck="false" placeholder="sonnet" /></label>
-                    <label class="field"><span data-i18n="engineEffort">思考强度</span><select id="aiRoutingEffort"></select></label>
-                  </div>
-                  <div id="aiBackgroundGroup" class="form-grid span-2 ai-engine-group" data-engine="background">
-                    <div class="subhead span-2"><h3 data-i18n="aiBackgroundGroup">后台任务</h3></div>
-                    <p class="ai-engine-note span-2" data-i18n="aiBackgroundNote">人设与群聊总结、风格复盘、作息规划、头像描述和 Bot 自己的日常活动用这一档；留空跟随回复设置，换小模型或降低思考强度能明显省额度。</p>
-                    <label class="field"><span data-i18n="aiBackgroundClaudeModel">Claude 模型</span><select id="aiBackgroundClaudeModel"></select></label>
-                    <label class="field"><span data-i18n="aiBackgroundCodexModel">Codex 模型</span><select id="aiBackgroundCodexModel"></select></label>
-                    <label class="field"><span data-i18n="engineEffort">思考强度</span><select id="aiBackgroundEffort"></select></label>
-                  </div>
-                  <div class="form-actions span-2"><button class="button primary" type="submit" data-i18n="saveAiSettings">保存模型设置</button></div>
-                </form>
-              </section>
-              <section class="card">
-                <header class="card-head"><div><h2 data-i18n="identitySettings">身份与权限</h2><p data-i18n="identitySettingsHint">名字、称呼和谁能管理 Bot；仅本机可修改。</p></div></header>
-                <form id="identityForm" class="form-grid">
-                  <label class="field"><span data-i18n="assistantName">Bot 名字</span><input id="identityAssistantName" maxlength="40" required /></label>
-                  <label class="field"><span data-i18n="ownerLabel">对主人的称呼</span><input id="identityOwnerLabel" maxlength="20" required /></label>
-                  <label class="field span-2"><span data-i18n="assistantMentions">唤醒别名</span><input id="identityMentions" placeholder="用逗号分隔，例如：小助手, bot" data-i18n-placeholder="commaSeparated" /></label>
-                  <label class="field"><span data-i18n="ownerIds">主人 QQ</span><textarea id="identityOwners" rows="2" placeholder="空格或逗号分隔" data-i18n-placeholder="idListHint"></textarea></label>
-                  <label class="field"><span data-i18n="adminIds">管理员 QQ</span><textarea id="identityAdmins" rows="2" placeholder="空格或逗号分隔" data-i18n-placeholder="idListHint"></textarea></label>
-                  <div class="form-actions span-2"><button class="button primary" type="submit" data-i18n="saveIdentity">保存身份设置</button></div>
-                </form>
-                <div class="subhead ban-head"><h3 data-i18n="bannedUsers">封禁名单</h3><span id="banCount" class="badge">0</span></div>
-                <div id="banList" class="token-list"></div>
-              </section>
-              <section class="card span-all">
-                <header class="card-head"><div><h2 data-i18n="commandPermissions">指令开放范围</h2><p data-i18n="commandPermissionsHint">打开后普通群友也能使用该指令；主人和管理员始终可用。</p></div></header>
-                <div id="commandPermissionList" class="command-permission-list"></div>
-              </section>
-            </div>
-            <section class="card about-card">
-              <header class="card-head"><div><h2>Codex QQ Bot</h2><p data-i18n="aboutBody">把 QQ 接到本机 Codex 或 Claude Code 的本地中枢。</p></div></header>
-              <dl id="runtimeFacts" class="fact-grid"></dl>
+                  <p class="ai-engine-note span-2" data-i18n="aiRoutingNote">由已配置的兴趣模型判断文字消息。明确的闲聊用下方设置，复杂问题、附件和判断失败时用上方主模型。留空跟随主模型。</p>
+                  <label class="field"><span data-i18n="aiBackgroundClaudeModel">Claude 模型</span><select id="aiRoutingClaudeModel"></select></label>
+                  <label class="field"><span data-i18n="aiBackgroundCodexModel">Codex 模型</span><select id="aiRoutingCodexModel"></select></label>
+                  <label id="aiRoutingCustomField" class="field span-2" hidden><span data-i18n="claudeModelCustom">自定义模型名</span><input id="aiRoutingCustom" maxlength="120" autocomplete="off" spellcheck="false" placeholder="sonnet" /></label>
+                  <label class="field"><span data-i18n="engineEffort">思考强度</span><select id="aiRoutingEffort"></select></label>
+                </div>
+                <div id="aiBackgroundGroup" class="form-grid span-2 ai-engine-group" data-engine="background">
+                  <div class="subhead span-2"><h3 data-i18n="aiBackgroundGroup">后台任务</h3></div>
+                  <p class="ai-engine-note span-2" data-i18n="aiBackgroundNote">人设与群聊总结、风格复盘、作息规划、头像描述和 Bot 自己的日常活动用这一档；留空跟随回复设置，换小模型或降低思考强度能明显省额度。</p>
+                  <label class="field"><span data-i18n="aiBackgroundClaudeModel">Claude 模型</span><select id="aiBackgroundClaudeModel"></select></label>
+                  <label class="field"><span data-i18n="aiBackgroundCodexModel">Codex 模型</span><select id="aiBackgroundCodexModel"></select></label>
+                  <label class="field"><span data-i18n="engineEffort">思考强度</span><select id="aiBackgroundEffort"></select></label>
+                </div>
+                <div class="form-actions span-2"><button class="button primary" type="submit" data-i18n="saveAiSettings">保存模型设置</button></div>
+              </form>
+            </section>
+            <section id="settingsIdentity" role="tabpanel" data-i18n-aria-label="identitySettings" class="card" hidden>
+              <header class="card-head"><div><h2 data-i18n="identitySettings">身份与权限</h2><p data-i18n="identitySettingsHint">名字、称呼和谁能管理 Bot；仅本机可修改。</p></div></header>
+              <form id="identityForm" class="form-grid">
+                <label class="field"><span data-i18n="assistantName">Bot 名字</span><input id="identityAssistantName" maxlength="40" required /></label>
+                <label class="field"><span data-i18n="ownerLabel">对主人的称呼</span><input id="identityOwnerLabel" maxlength="20" required /></label>
+                <label class="field span-2"><span data-i18n="assistantMentions">唤醒别名</span><input id="identityMentions" placeholder="用逗号分隔，例如：小助手, bot" data-i18n-placeholder="commaSeparated" /></label>
+                <label class="field"><span data-i18n="ownerIds">主人 QQ</span><textarea id="identityOwners" rows="2" placeholder="空格或逗号分隔" data-i18n-placeholder="idListHint"></textarea></label>
+                <label class="field"><span data-i18n="adminIds">管理员 QQ</span><textarea id="identityAdmins" rows="2" placeholder="空格或逗号分隔" data-i18n-placeholder="idListHint"></textarea></label>
+                <div class="form-actions span-2"><button class="button primary" type="submit" data-i18n="saveIdentity">保存身份设置</button></div>
+              </form>
+              <div class="subhead ban-head"><h3 data-i18n="bannedUsers">封禁名单</h3><span id="banCount" class="badge">0</span></div>
+              <div id="banList" class="token-list"></div>
+            </section>
+            <section id="settingsCommands" role="tabpanel" data-i18n-aria-label="commandPermissions" class="card" hidden>
+              <header class="card-head"><div><h2 data-i18n="commandPermissions">指令开放范围</h2><p data-i18n="commandPermissionsHint">打开后普通群友也能使用该指令；主人和管理员始终可用。</p></div></header>
+              <div id="commandPermissionList" class="command-permission-list"></div>
             </section>
           </section>
         </main>

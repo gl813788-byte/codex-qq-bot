@@ -11,6 +11,10 @@
 ![macOS](https://img.shields.io/badge/macOS-supported-blue)
 ![Windows / WSL](https://img.shields.io/badge/Windows-WSL%20recommended-blue)
 
+![本地控制台的运行总览，显示服务状态、任务队列和 Codex 用量](docs/images/dashboard-zh.png)
+
+<sub>运行总览 · 浅色主题 · 使用模拟数据</sub>
+
 </div>
 
 ---
