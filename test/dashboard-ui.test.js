@@ -193,6 +193,50 @@ test("buttons with light text keep a solid background where color-mix is unsuppo
   }
 });
 
+test("interest triggers keep drafts through polling and only clear them after a successful save", async () => {
+  const script = personaScript.slice(personaScript.indexOf("function renderWakeWords("), personaScript.indexOf("function renderInterestPreset("));
+  const nodes = Object.fromEntries(["wakeNicknameLabel", "wakeActiveWords", "wakeFollowNickname", "wakeCustom", "wakeIgnored", "wakeWordsStatus", "wakeWordsForm"].map((id) => [id, {}]));
+  nodes.wakeWordsForm.elements = [nodes.wakeCustom, nodes.wakeIgnored, nodes.wakeFollowNickname];
+  const summary = { account: { nickname: "小星" }, persona: { interestKeywords: ["小星"] },
+    wakeWords: { followNickname: true, custom: [], ignored: [] } };
+  const app = { state: { qq: { selfPersona: summary } }, busyKeys: new Set() };
+  const personaUi = { wakeWordsDirty: false };
+  let posted;
+  let fail = true;
+  const context = {
+    app, personaUi, $: (id) => nodes[id.slice(1)], t: (key, values) => values?.name || key,
+    setHtml: (node, value) => { node.html = value; }, escapeHtml: String, updateSaveSyncButton() {},
+    mutate: (action) => action(), renderState: () => context.renderWakeWords(),
+    api: (path, options) => {
+      posted = { path, body: JSON.parse(options.body) };
+      if (fail) throw new Error("offline");
+      summary.wakeWords = posted.body;
+      return app.state;
+    }
+  };
+  vm.runInNewContext(script, context, { timeout: 100 });
+  context.renderWakeWords();
+  assert.equal(nodes.wakeFollowNickname.checked, true);
+  assert.equal(nodes.wakeNicknameLabel.textContent, "小星");
+  nodes.wakeFollowNickname.checked = false;
+  nodes.wakeCustom.value = " 星星 \n小月";
+  nodes.wakeIgnored.value = "音乐";
+  personaUi.wakeWordsDirty = true;
+  summary.account.nickname = "小太阳";
+  context.renderWakeWords();
+  assert.equal(nodes.wakeNicknameLabel.textContent, "小太阳");
+  assert.equal(await context.saveWakeWords(), false);
+  assert.equal(personaUi.wakeWordsDirty, true);
+  assert.equal(nodes.wakeCustom.disabled, false);
+  fail = false;
+  assert.equal(await context.saveWakeWords(), true);
+  assert.deepEqual(posted, { path: "/api/qq/interest-keywords", body: {
+    followNickname: false, custom: ["星星", "小月"], ignored: ["音乐"]
+  } });
+  assert.equal(personaUi.wakeWordsDirty, false);
+  assert.equal(nodes.wakeCustom.value, "星星\n小月");
+});
+
 test("the main-model card puts the active engine's group first and saves Claude settings", async () => {
   const pick = (name) => {
     const start = personaScript.indexOf(`function ${name}(`);

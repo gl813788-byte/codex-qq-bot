@@ -393,6 +393,7 @@ import {
   applyQqSelfPersonaScopeSummary,
   buildQqSelfPersonaGenerationPrompt,
   buildQqSelfPersonaScopeSummaryPrompt,
+  configureQqWakeWords,
   createEmptyQqSelfPersona,
   formatQqSelfPersonaContext,
   formatQqSelfPersonaScopeTopicContext,
@@ -17354,6 +17355,25 @@ async function handleApi(req, res) {
       judgeMaxRecentMessages: change.settings.judgeMaxRecentMessages
     }), "web");
     if (change.settings.proactiveEnabled) wakeQqPeriodicScheduler("proactive-settings-enabled");
+    return sendJson(res, 200, buildPublicState());
+  }
+
+  if (req.method === "POST" && requestUrl.pathname === "/api/qq/interest-keywords") {
+    const body = await readBody(req, { requireJson: true });
+    let wakeWords;
+    try {
+      wakeWords = configureQqWakeWords(body);
+    } catch (error) {
+      return sendJson(res, 400, { error: error.message });
+    }
+    const previous = state.qq.selfPersona.wakeWords;
+    state.qq.selfPersona = { ...state.qq.selfPersona, wakeWords };
+    try {
+      await saveQqSelfPersona();
+    } catch (error) {
+      if (state.qq.selfPersona.wakeWords === wakeWords) state.qq.selfPersona.wakeWords = previous;
+      throw error;
+    }
     return sendJson(res, 200, buildPublicState());
   }
 

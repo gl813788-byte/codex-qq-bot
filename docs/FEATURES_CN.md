@@ -180,6 +180,8 @@ Codex 时限按任务类型选择，而不是所有工作共用一个常量。`l
 
 兴趣模型也可以直接用订阅：厂商选 `codex` 或 `claude` 时，每次判断会在 `runtime/interest-agent/` 的临时目录里通过本机 CLI 跑一次无工具、只读、临时线程的结构化轮次（Codex 使用精简的单线程配置；Claude 沿用 `--restricted` 等全部隔离参数），消耗本机登录账号的订阅额度。判断使用独立的单槽位队列（默认 1 个并发、3 个排队位），既不占用也不阻塞 QQ 回复队列；超时是整轮超时（默认 90 秒，包含 Codex 约 10 秒、Claude 约 7–20 秒的冷启动）。同样的 Schema、格式重试与图片拒收回退都适用，严格 Schema 会去掉 Agent 结构化输出不接受的长度关键字。
 
+**兴趣唤醒词。** 在「人格 → 学习 → 兴趣唤醒词」查看生效中的词。默认跟随当前登录的 QQ 昵称，协议端确认新昵称后会替换旧名。最近 32 个旧名不会因重新生成人设而自动恢复。想继续使用旧称呼，可以把它加入自定义词。关闭跟随可单独指定称呼。自定义词和忽略的自动学习词各限 32 个，每行一个，最多 64 字。保存后立即生效，人设刷新时保留。命中只会提前判断是否接话，仍可能保持沉默。「系统设置 → 身份与权限」中的唤醒别名则会直接触发回复。
+
 普通群聊 judge 使用流式兼容请求：OpenRouter 使用严格 JSON Schema，DeepSeek 和自定义 OpenAI 兼容厂商使用 JSON Object 模式；普通结果包含 `shouldReply`、`interest` 与 `reason`，需要选档时还会返回 `tier`。只有前两项影响是否接话。它不再输出分析过程、语义总结、回复草稿或风格建议。冷群/私聊启动闸门会额外安全归一化含义明确的 JSON 模式偏差：`0.85`、布尔值或 low/medium/high 形式的兴趣值，以及缺失的诊断理由；布尔启动开关和允许的 mode 仍保持严格校验，避免有效决策仅因 JSON Object 厂商写分数方式不同而整轮丢弃。原消息、引用和最近上下文直接交给获准后的主模型理解，兴趣模型的理由不能覆盖原始语境。普通群判断温度为 `0.65`，冷群和私聊启动判断为 `0.8`，让兴趣出现适度波动；复杂删除审核的兴趣初筛使用 `0.15`。实际温度和模型原始结构化输出写入详细日志。无效决策最多重试一次；超时、HTTP 错误和限流不会盲目重试。
 
 兴趣模型是后台轻量判断与杂项初筛层：普通主动回复闸门、冷群/私聊启动、短小分类、风险标注和复杂任务的第一轮有界初筛走同一个已配置通道。它不生成面向群友的聊天内容，也不承担聊天总结、群/人物印象总结、人格总结或知识内容提取。主模型是聊天、总结和复杂任务层，负责正式回复、语境理解、工具检索、选题表达、所有总结/知识提取，以及长上下文或多证据任务的最终处理。
@@ -324,6 +326,7 @@ POST /api/qq/personality/account    # 本机 { enabled, ownerEnabled?, nicknames
 POST /api/qq/personality/person     # { userId, affinity?, nickname?, tags?, note?, locked? } 或 { userId, action: "remove" }
 GET /api/qq/personality/card?spec=v2  # 把人设导出为 Character Card V2（或 v3）JSON
 POST /api/qq/personality/card       # { data: base64 或 text, fileName?, mode: "replace"|"merge", action: "preview"|"import" }
+POST /api/qq/interest-keywords      # { followNickname, custom: [], ignored: [] }
 POST /api/qq/language-habits        # { action: "add", term, kind, scope: "global"|群号|"private:QQ", usage? } 或 { action: "remove", id }
 POST /api/qq/bot-state              # set-mood / clear-mood / regenerate-routine（作息仅本机）
 GET /api/qq/interest-models

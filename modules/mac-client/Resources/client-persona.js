@@ -85,6 +85,8 @@ const personaTranslations = {
     interestTestOk: "{provider} · {model} · {duration}", interestTestReply: "会接话", interestTestSilent: "不接话", interestTestFailed: "测试失败：{reason}",
     interestTestDirty: "先保存设置，测试使用已保存的配置。", interestScore: "兴趣 {value}",
     interestPresetHeading: "兴趣偏好", interestPresetHint: "人设学习完成前，兴趣模型按这里判断 Bot 喜欢和不喜欢什么；每行一条。",
+    wakeWordsTitle: "兴趣唤醒词", wakeWordsHint: "群聊命中时立即判断是否接话。每行一个词，每栏最多 32 个，更新人设时保留设置。",
+    wakeFollow: "跟随 QQ 昵称（{name}）", wakeCustom: "自定义唤醒词", wakeIgnored: "忽略自动学到的词", wakeActive: "查看生效中的词", wakeSave: "保存唤醒词",
     presetLikes: "感兴趣", presetDislikes: "不感兴趣", presetStyle: "接话风格提示", savePreset: "保存兴趣偏好", presetSaved: "兴趣偏好已保存",
     aiSettings: "主模型", aiSettingsHint: "QQ 回复使用的模型与推理参数，保存后下一轮生效。", refreshModels: "刷新模型列表", reasoningSummary: "推理摘要",
     codexPersonality: "Codex 人格", serviceTier: "服务档位", saveAiSettings: "保存模型设置", aiSettingsSaved: "模型设置已保存", defaultTier: "默认",
@@ -194,6 +196,8 @@ const personaTranslations = {
     interestTestOk: "{provider} · {model} · {duration}", interestTestReply: "would reply", interestTestSilent: "would stay quiet", interestTestFailed: "Test failed: {reason}",
     interestTestDirty: "Save first; the test uses the saved settings.", interestScore: "Interest {value}",
     interestPresetHeading: "Interest preferences", interestPresetHint: "Until the persona is learned, the interest model uses these likes and dislikes. One per line.",
+    wakeWordsTitle: "Interest triggers", wakeWordsHint: "A match prompts a group interest check. Enter one term per line, up to 32 per list. Persona refreshes preserve these settings.",
+    wakeFollow: "Follow QQ nickname ({name})", wakeCustom: "Custom triggers", wakeIgnored: "Ignore learned terms", wakeActive: "Show active triggers", wakeSave: "Save triggers",
     presetLikes: "Interested in", presetDislikes: "Not interested in", presetStyle: "Chiming-in style hints", savePreset: "Save preferences", presetSaved: "Preferences saved",
     aiSettings: "Main model", aiSettingsHint: "Model and reasoning settings for QQ replies; applies from the next turn.", refreshModels: "Refresh models", reasoningSummary: "Reasoning summary",
     codexPersonality: "Codex personality", serviceTier: "Service tier", saveAiSettings: "Save model settings", aiSettingsSaved: "Model settings saved", defaultTier: "Default",
@@ -232,6 +236,7 @@ const personaUi = {
   dirty: false,
   accountDirty: false,
   presetDirty: false,
+  wakeWordsDirty: false,
   lastFetch: { persona: 0, admin: 0, models: 0 },
   peopleQuery: "",
   peopleLevel: "all",
@@ -345,10 +350,12 @@ function personaRenderAll() {
   renderOverviewPersona();
   renderAdminSettings();
   renderInterestPreset();
+  renderWakeWords();
 }
 
 function personaRenderFromState() {
   renderInterestPreset();
+  renderWakeWords();
 }
 
 function renderPersona() {
@@ -1136,6 +1143,47 @@ async function testInterestModel(control) {
   }
 }
 
+function renderWakeWords() {
+  const summary = app.state?.qq?.selfPersona;
+  if (!summary?.wakeWords) return;
+  $("#wakeNicknameLabel").textContent = t("wakeFollow", { name: summary.account?.nickname || summary.persona?.name || "—" });
+  const words = summary.persona?.interestKeywords || [];
+  setHtml($("#wakeActiveWords"), words.map((word) => `<span class="chip">${escapeHtml(word)}</span>`).join("") || "—");
+  if (personaUi.wakeWordsDirty) return;
+  $("#wakeFollowNickname").checked = summary.wakeWords.followNickname;
+  $("#wakeCustom").value = summary.wakeWords.custom.join("\n");
+  $("#wakeIgnored").value = summary.wakeWords.ignored.join("\n");
+  setWakeWordsState("ok", "settingsSynced");
+}
+
+function setWakeWordsState(status, key) {
+  const node = $("#wakeWordsStatus");
+  node.className = "save-state " + status;
+  node.textContent = t(key);
+  updateSaveSyncButton();
+}
+
+async function saveWakeWords({ announce = true } = {}) {
+  const form = $("#wakeWordsForm");
+  if (app.busyKeys.has("wake-words")) return false;
+  const lines = (id) => $(id).value.split(/\n/).map((word) => word.trim()).filter(Boolean);
+  const body = { followNickname: $("#wakeFollowNickname").checked, custom: lines("#wakeCustom"), ignored: lines("#wakeIgnored") };
+  setWakeWordsState("saving", "settingsSaving");
+  for (const control of form.elements) control.disabled = true;
+  try {
+    app.state = await mutate(() => api("/api/qq/interest-keywords", { method: "POST", body: JSON.stringify(body) }),
+      { busyKey: "wake-words", success: announce ? t("saved") : "" });
+    personaUi.wakeWordsDirty = false;
+    renderState();
+    return true;
+  } catch {
+    setWakeWordsState("error", "settingsSaveFailed");
+    return false;
+  } finally {
+    for (const control of form.elements) control.disabled = false;
+  }
+}
+
 function renderInterestPreset() {
   const preset = app.state?.qq?.interestSettings?.preset;
   const form = $("#interestPresetForm");
@@ -1172,6 +1220,7 @@ async function saveInterestPreset(control, { announce = true } = {}) {
 // Unsaved edits the top-bar save-and-sync button saves, in this order.
 function personaPendingSaves() {
   const saves = [];
+  if (personaUi.wakeWordsDirty) saves.push({ label: t("wakeWordsTitle"), save: () => saveWakeWords({ announce: false }) });
   if (personaUi.dirty && personaUi.data) saves.push({ label: t("saveSectionPersona"), save: () => savePersona($("#savePersona"), { announce: false }) });
   if (personaUi.presetDirty) saves.push({ label: t("saveSectionPreset"), save: () => saveInterestPreset($("#saveInterestPreset"), { announce: false }) });
   if (personaUi.admin && $("#aiSettingsForm").dataset.dirty === "1") saves.push({ label: t("saveSectionAi"), save: () => saveAiSettings(null, { announce: false }) });
@@ -1643,6 +1692,8 @@ function personaInit() {
   $("#testInterestModel").addEventListener("click", (event) => { void testInterestModel(event.currentTarget); });
   $("#botJudgeModelPick").addEventListener("change", pickJudgeModel);
   $("#botJudgeModel").addEventListener("change", () => syncJudgeEffortOptions());
+  $("#wakeWordsForm").addEventListener("input", () => { personaUi.wakeWordsDirty = true; setWakeWordsState("dirty", "settingsUnsaved"); });
+  $("#wakeWordsForm").addEventListener("submit", (event) => { event.preventDefault(); void saveWakeWords(); });
   $("#interestPresetForm").addEventListener("input", () => { personaUi.presetDirty = true; setPresetState("dirty", "settingsUnsaved"); });
   $("#interestPresetForm").addEventListener("submit", (event) => { event.preventDefault(); void saveInterestPreset($("#saveInterestPreset")); });
 
