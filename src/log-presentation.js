@@ -996,6 +996,7 @@ const detailValuesZh = Object.freeze({
   },
   storage: { account: "QQ 账号收藏", local: "本地表情库" },
   outcome: {
+    combined: "沿用接话判断", local: "本地选择", main_only: "直接使用主模型", manual: "手动选择",
     saved: "已保存", loaded: "已加载", created: "已新建", updated: "已更新", rejected: "已拒绝", unchanged: "无变化", recorded: "已记录",
     duplicate: "重复记录", "no-match": "没有命中", completed: "已完成", kept: "已保留", deleted: "已删除",
     failed: "失败", blocked: "已进入只读保护", persisted: "已保存", cleared: "已清除", submitted: "已提交",

@@ -218,7 +218,9 @@ Hub 会先识别 Codex 任务类型，再把上表的任务基础时限按当前
 {"routing":{"enabled":true,"claudeModel":"sonnet","codexModel":"","reasoningEffort":"medium"}}
 ```
 
-开启后，Hub 使用当前兴趣模型单独判断文字消息的复杂度。它会收到当前正文、引用片段以及同一会话内同一发送者最近一轮对话的节选。选用外部 API 时，这些文字会发送到该服务。此判断独立于是否主动接话，每次多一次模型判断。订阅模型最多等待 30 秒，HTTP 最多等待 15 秒。只有明确判为闲聊才用轻量模型。含媒体、链接、合并消息、判断超时和失败都使用主模型。闲聊期间到达的追问留给主模型合并处理。日志 `interest.reply_route` 记录判断结果，`agent.turn` 记录实际的 `modelTier`、`model` 和 `reasoningEffort`。后台模型设置独立。
+Hub 会先比较当前引擎实际使用的模型和思考强度。两项都相同就跳过自动选档。两档有区别时，普通群聊和续聊的兴趣判断会为符合条件的单条文字同时返回 `tier`（`casual` 或 `main`）。只有明确返回 `casual` 才用闲聊档。缺失或无效的档位不会触发重试，也不会改变是否接话的决定。私聊、直接 @ 等无需兴趣判断的消息只在本地识别明确的问候、致谢等简短互动，选档不会向兴趣服务发送消息。
+
+附件、链接、合并消息和不确定的情况使用主模型。闲聊期间到达的追问留给主模型合并处理。日志 `interest.reply_route` 中的 `combined` 表示复用了接话判断，`local` 表示本地选择。实际档位、模型和思考强度见 `agent.turn` 的 `modelTier`、`model` 和 `reasoningEffort`。后台模型设置独立。
 
 [单次路由](FEATURES_CN.md#codex-agent-回复链) 使用独立的 `route` 指令权限。即使 `ai.routing.enabled` 为 `false`，`/路由 闲聊` 也会读取已保存的闲聊档。直接指定模型名或序号时沿用主模型的思考强度，Codex 模型不支持时改用该模型的默认强度。日志中该轮的 `modelTier` 为 `manual`。
 

@@ -134,7 +134,7 @@ import {
 import { createQqVideoSession } from "./app/qq-video-input.js";
 import { canAttachQqVoice, prepareQqNativeVoice } from "./app/qq-native-audio.js";
 import { buildQqRouteAction, parseQqRouteCommand, resolveQqModelAlias } from "./qq-route-command.js";
-import { routeQqReply } from "./qq-reply-model-router.js";
+import { isQqReplyRoutingActive, routeQqReply } from "./qq-reply-model-router.js";
 import { AGENT_BACKGROUND_REASONING_EFFORTS, normalizeAgentBackgroundSettings, normalizeAgentRoutingSettings } from "./infrastructure/agent/agent-background-settings.js";
 import { createQqRequestStore, formatQqRequestEntry, isQqRequestGoneFailure, parseQqRequestDecision } from "./qq-request-store.js";
 import {
@@ -5278,6 +5278,7 @@ async function judgeQqProactiveEvent(event, { triggerMode = "message", countMess
   const proactiveDecision = await Promise.resolve(shouldProactivelyReplyToQq(event, state.qq, {
     stripMentionText,
     recentMessages,
+    routeReply: isQqReplyRoutingActive(agentEngine, resolveAgentEngineSettings()),
     humanStyle: adaptive.style,
     judgeEveryMessages: adaptive.proactiveIntervals.judgeEveryMessages,
     judgeEveryMinutes: adaptive.proactiveIntervals.judgeEveryMinutes,
@@ -11765,19 +11766,15 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       taskType,
       replyScope?.manualRoute?.reasoningEffort || state.ai.reasoningEffort
     );
-    const interest = getActiveQqInterestModelConfig();
-    const route = await routeQqReply({
-      enabled: state.ai.routing.enabled, manualRoute: replyScope?.manualRoute, event, text, intent: conversationIntent,
-      workloadMessageCount: replyWorkloadMessageCount, imagePaths: currentImagePaths,
-      exchanges: state.qq.memory.entries[scopeId], interest,
-      timeoutMs: state.qq.proactive.judge.timeoutMs, runTask: runQqInterestModelStructuredTask,
-      signal: replyScope?.signal
+    const route = routeQqReply({
+      enabled: isQqReplyRoutingActive(agentEngine, resolveAgentEngineSettings()),
+      manualRoute: replyScope?.manualRoute, event, text, intent: conversationIntent,
+      workloadMessageCount: replyWorkloadMessageCount, imagePaths: currentImagePaths
     });
-    assertQqReplyScopeActive(replyScope);
     if (route.outcome !== "disabled") {
       logger.info("QQ reply model routing finished", {
         operation: "interest.reply_route", outcome: route.outcome,
-        provider: route.manualRoute ? null : interest.provider, model: route.manualRoute?.model || interest.model,
+        model: route.manualRoute?.model,
         modelTier: route.manualRoute ? "manual" : route.casual ? "casual" : "main", durationMs: Date.now() - turnStartedAt
       }, "interest", qqLogContext(event));
     }

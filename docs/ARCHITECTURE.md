@@ -127,7 +127,7 @@ environment + runtime paths
 | `src/qq-manual-ai-task-runner.js` | Manual AI task lifecycle | Foreground results/background acceptance, task locks, bounded job history; background work keeps the existing model limiter |
 | `src/infrastructure/agent/agent-process-gate.js` | Host capacity gate before agent CLI starts | Count live processes against the Android phantom limit and available memory, reserve room for just-started turns, wait or refuse with `CODEX_HOST_BUSY` |
 | `src/qq-route-command.js` | Per-message routing | Resolve a model ID, number or tier, preserve quotes and keep each selection on its own queued reply |
-| `src/qq-reply-model-router.js` | Small talk routing | Request a structured decision from the interest model. Only clear small talk uses the light tier. Errors use main |
+| `src/qq-reply-model-router.js` | Small talk routing | Compare effective model and effort for the active engine. Reuse the tier from ordinary group interest checks and recognize direct greetings locally |
 | `src/app/qq-native-audio.js`, `src/app/qq-video-input.js` | Multimodal input | Check voice capabilities and prepare Codex video input with a local storyboard fallback |
 | `src/infrastructure/codex/codex-video-reader.js` | Video Understanding | Verify the thread’s connector and file upload support, check the current input file and prepare the app mention and viewing instructions |
 | `src/infrastructure/agent/agent-background-settings.js` | Background-task model tier | Validate `ai.background` and pick the model/effort of a turn that passes `modelTier: "background"`; empty fields follow the reply settings |

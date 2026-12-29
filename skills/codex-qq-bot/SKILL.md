@@ -875,10 +875,12 @@ Claude invariants that must not be weakened:
   the model and effort. Keep manual turns separate in steering, send-time
   fusion and dequeue, including when automatic routing is disabled. Verify
   `agent.turn` has `modelTier: "manual"` and the next reply uses normal routing.
-- Optional dashboard small talk routing (`ai.routing`, off by default) uses
-  `src/qq-reply-model-router.js` to ask the active interest provider for a
-  structured tier decision. Errors, timeouts and media stay on main.
-  The runner selects the active engine's casual model and effort for them.
+- Optional dashboard small talk routing (`ai.routing`, off by default) skips
+  routing when the active engine's effective model and effort match. When
+  tiers differ, the ordinary group interest check also returns `tier` for
+  eligible text. Direct chats and mentions use conservative local greeting
+  detection. Never start a separate model call for routing. Missing or invalid
+  tiers, media and batches use main. See `src/qq-reply-model-router.js`.
   Check `agent.turn` fields `modelTier` (casual/main), `model` and
   `reasoningEffort`. Follow-ups to a casual turn wait for send-boundary
   fusion on the main model. The background tier is independent.
