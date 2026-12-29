@@ -204,6 +204,8 @@ export function createEmptyQqSelfPersona() {
       nickname: "",
       updatedAt: null
     },
+    retiredNicknames: [],
+    wakeWords: { followNickname: true, custom: [], ignored: [] },
     persona: emptyPersona(),
     languageHabits: createEmptyQqLanguageHabits(),
     scopes: {},
@@ -232,7 +234,13 @@ export function normalizeQqSelfPersona(value) {
     nickname: compactText(source.account?.nickname, 80),
     updatedAt: validIsoDate(source.account?.updatedAt)
   };
-  base.persona = normalizePersona(source.persona, { name: base.account.nickname });
+  base.retiredNicknames = normalizeStringList(source.retiredNicknames, 32, 64);
+  base.wakeWords = {
+    followNickname: source.wakeWords?.followNickname !== false,
+    custom: normalizeStringList(source.wakeWords?.custom, 32, 64),
+    ignored: normalizeStringList(source.wakeWords?.ignored, 32, 64)
+  };
+  base.persona = normalizePersona(source.persona, { name: base.account.nickname, retired: base.retiredNicknames });
   base.languageHabits = normalizeQqLanguageHabits(source.languageHabits);
   const scopes = source.scopes && typeof source.scopes === "object" && !Array.isArray(source.scopes)
     ? source.scopes
@@ -257,7 +265,15 @@ export function normalizeQqSelfPersona(value) {
 export function updateQqSelfPersonaAccount(store, { userId, nickname, at = Date.now() } = {}) {
   const normalized = normalizeQqSelfPersona(store);
   const nextUserId = normalizeId(userId);
-  const nextNickname = compactText(nickname, 80);
+  // A partial health response for the same login is not a rename.
+  const sameLogin = nextUserId === normalized.account.userId;
+  const nextNickname = compactText(nickname, 80) || (sameLogin ? normalized.account.nickname : "");
+  const oldName = compactText(normalized.account.nickname || normalized.persona.name, 64);
+  const nextName = compactText(nextNickname, 64);
+  if (oldName && oldName.toLowerCase() !== nextName.toLowerCase()) {
+    normalized.retiredNicknames = normalizeStringList([oldName, ...normalized.retiredNicknames], 32, 64);
+  }
+  normalized.retiredNicknames = normalized.retiredNicknames.filter((word) => word.toLowerCase() !== nextName.toLowerCase());
   const changed = normalized.account.userId !== nextUserId
     || normalized.account.nickname !== nextNickname;
   normalized.account = {
@@ -265,12 +281,8 @@ export function updateQqSelfPersonaAccount(store, { userId, nickname, at = Date.
     nickname: nextNickname,
     updatedAt: changed ? toIsoDate(at) : normalized.account.updatedAt
   };
-  if (nextNickname && (!normalized.persona.name || normalized.persona.name !== nextNickname)) {
-    normalized.persona.name = nextNickname;
-  }
-  if (nextNickname) {
-    normalized.persona.interestKeywords = withFixedNameKeyword(normalized.persona.interestKeywords, nextNickname);
-  }
+  normalized.persona.name = nextNickname;
+  normalized.persona.interestKeywords = withFixedNameKeyword(normalized.persona.interestKeywords, nextNickname, normalized.retiredNicknames);
   return { store: normalized, changed };
 }
 
@@ -436,15 +448,9 @@ export function shouldRegenerateQqSelfPersona(store, {
 export function applyGeneratedQqSelfPersona(store, persona, { at = Date.now() } = {}) {
   const normalized = normalizeQqSelfPersona(store);
   normalized.persona = normalizePersona(persona, {
-    name: normalized.account.nickname || normalized.persona.name
+    name: normalized.account.nickname || normalized.persona.name,
+    retired: normalized.retiredNicknames
   });
-  if (normalized.account.nickname) {
-    normalized.persona.name = normalized.account.nickname;
-    normalized.persona.interestKeywords = withFixedNameKeyword(
-      normalized.persona.interestKeywords,
-      normalized.account.nickname
-    );
-  }
   normalized.persona.updatedAt = toIsoDate(at);
   if (persona?.botLanguageHabits) {
     normalized.languageHabits = applyQqLanguageHabitProposals(normalized.languageHabits, persona.botLanguageHabits, {
@@ -630,7 +636,7 @@ export function parseQqSelfPersonaJson(value) {
 
 export function formatQqSelfPersonaContext(store, { interestOnly = false, reply = false } = {}) {
   const normalized = normalizeQqSelfPersona(store);
-  const persona = normalized.persona;
+  const persona = effectivePersona(normalized);
   if (normalized.generation.revision <= 0 || (!persona.selfDescription && persona.interests.length === 0)) return "";
   // Leave topic pitches, scores and overlapping accounts of the same
   // hobbies to the interest judge and scheduled outreach.
@@ -696,12 +702,47 @@ export function formatQqSelfPersonaScopeTopicContext(store, scopeId) {
   ].filter(Boolean).join("\n");
 }
 
+// Operator preferences live outside the generated persona so a refresh cannot
+// turn a custom trigger into a learned keyword or overwrite an exclusion.
+export function configureQqWakeWords(input) {
+  if (typeof input?.followNickname !== "boolean") throw new TypeError("请选择是否跟随 QQ 昵称");
+  const readList = (items) => {
+    if (!Array.isArray(items) || items.length > 32 || items.some((word) =>
+      typeof word !== "string" || !word.trim() || word.trim().length > 64 || /[\x00-\x1f\x7f]/u.test(word))) {
+      throw new TypeError("每组最多 32 个词，每个词限 1–64 字，不能含控制字符");
+    }
+    return normalizeStringList(items, 32, 64);
+  };
+  const custom = readList(input.custom);
+  const ignored = readList(input.ignored);
+  const blocked = new Set(ignored.map((word) => word.toLowerCase()));
+  if (custom.some((word) => blocked.has(word.toLowerCase()))) throw new TypeError("同一个词不能同时添加和忽略");
+  return { followNickname: input.followNickname, custom, ignored };
+}
+
+function effectivePersona({ persona, wakeWords }) {
+  const name = compactText(persona.name, 64);
+  const seen = new Set();
+  const interestKeywords = [];
+  function add(word) {
+    if (!word || seen.has(word.toLowerCase())) return;
+    seen.add(word.toLowerCase());
+    interestKeywords.push(word);
+  }
+  if (wakeWords.followNickname) add(name);
+  wakeWords.custom.forEach(add);
+  seen.add(name.toLowerCase());
+  for (const word of wakeWords.ignored) seen.add(word.toLowerCase());
+  persona.interestKeywords.forEach(add);
+  return { ...persona, interestKeywords };
+}
+
 export function matchQqSelfPersonaInterestKeywords(store, text) {
   const normalized = normalizeQqSelfPersona(store);
   const source = String(text || "").toLocaleLowerCase();
   if (!source.trim()) return { matched: false, keywords: [], nameMatched: false };
-  const fixedName = normalized.account.nickname || normalized.persona.name || "";
-  const keywords = withFixedNameKeyword(normalized.persona.interestKeywords, fixedName);
+  const fixedName = normalized.wakeWords.followNickname && compactText(normalized.persona.name, 64);
+  const keywords = effectivePersona(normalized).interestKeywords;
   const matched = keywords.filter((keyword) => source.includes(keyword.toLocaleLowerCase())).slice(0, 8);
   return {
     matched: matched.length > 0,
@@ -714,7 +755,8 @@ export function summarizeQqSelfPersona(store) {
   const normalized = normalizeQqSelfPersona(store);
   return {
     account: normalized.account,
-    persona: normalized.persona,
+    wakeWords: normalized.wakeWords,
+    persona: effectivePersona(normalized),
     totals: normalized.totals,
     generation: normalized.generation,
     summarizedScopes: Object.values(normalized.scopes).filter((scope) => scope.summary).length,
@@ -843,7 +885,7 @@ function normalizeScope(scopeId, value) {
   };
 }
 
-function normalizePersona(value, { name = "" } = {}) {
+function normalizePersona(value, { name = "", retired = [] } = {}) {
   const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
   const resolvedName = compactText(name || source.name, 80);
   return {
@@ -851,7 +893,7 @@ function normalizePersona(value, { name = "" } = {}) {
     selfDescription: compactText(source.selfDescription, 300),
     traits: normalizeStringList(source.traits, 8, 80),
     quirks: normalizeStringList(source.quirks, 6, 60),
-    interestKeywords: withFixedNameKeyword(normalizeStringList(source.interestKeywords, 32, 64), resolvedName),
+    interestKeywords: withFixedNameKeyword(source.interestKeywords, resolvedName, retired),
     interestParagraph: compactText(source.interestParagraph, 800),
     interests: (Array.isArray(source.interests) ? source.interests : [])
       .map((item) => ({
@@ -868,11 +910,11 @@ function normalizePersona(value, { name = "" } = {}) {
   };
 }
 
-function withFixedNameKeyword(value, name) {
-  const keywords = normalizeStringList(value, 32, 64);
+function withFixedNameKeyword(value, name, retired) {
   const fixedName = compactText(name, 64);
-  if (!fixedName) return keywords;
-  return [fixedName, ...keywords.filter((keyword) => keyword.toLocaleLowerCase() !== fixedName.toLocaleLowerCase())].slice(0, 32);
+  const excluded = new Set([fixedName, ...retired].map((word) => word.toLowerCase()));
+  const keywords = normalizeStringList(value, 32, 64).filter((word) => !excluded.has(word.toLowerCase()));
+  return fixedName ? [fixedName, ...keywords].slice(0, 32) : keywords;
 }
 
 function emptyPersona() {

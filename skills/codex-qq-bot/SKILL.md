@@ -625,6 +625,11 @@ refactor with a behavior change.
 - The interest model is a bounded background gate. It decides whether to start;
   the main model reads the original message, quote, latest context, images,
   memory, and persona and writes any visible content.
+- Persona → Learning → Interest triggers controls QQ nickname following,
+  custom triggers and ignored learned terms. Use the effective list for
+  matching, the dashboard and the judge. Confirmed renames retire the old
+  keyword, even across persona regeneration. Explicit mention aliases stay
+  separate. Test with synthetic names and never rename a live account to test.
 - Ordinary unmentioned messages share a persisted per-group pending cycle.
   Message-count and non-empty minute thresholds are alternative triggers for
   the same cycle; empty cycles never call the provider.

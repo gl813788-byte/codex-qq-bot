@@ -414,6 +414,23 @@
                 <div class="behavior-column behavior-column-main">
                   <section class="card">
                     <header class="card-head">
+                      <div><h2 data-i18n="wakeWordsTitle">兴趣唤醒词</h2><p data-i18n="wakeWordsHint">群聊命中时立即判断是否接话。每行一个词，每栏最多 32 个，更新人设时保留设置。</p></div>
+                      <span id="wakeWordsStatus" class="save-state" role="status"></span>
+                    </header>
+                    <form id="wakeWordsForm" class="persona-form">
+                      <label class="switch-label"><span class="switch"><input id="wakeFollowNickname" type="checkbox" /><span aria-hidden="true"></span></span><em id="wakeNicknameLabel"></em></label>
+                      <div class="form-grid">
+                        <label class="field"><span data-i18n="wakeCustom">自定义唤醒词</span><textarea id="wakeCustom" rows="3"></textarea></label>
+                        <label class="field"><span data-i18n="wakeIgnored">忽略自动学到的词</span><textarea id="wakeIgnored" rows="3"></textarea></label>
+                      </div>
+                      <div class="form-actions split">
+                        <details><summary data-i18n="wakeActive">查看生效中的词</summary><div id="wakeActiveWords" class="chip-row"></div></details>
+                        <button id="saveWakeWords" class="button small primary" type="submit" data-i18n="wakeSave">保存唤醒词</button>
+                      </div>
+                    </form>
+                  </section>
+                  <section class="card">
+                    <header class="card-head">
                       <div><h2 data-i18n="selfPersona">Bot 全局人设</h2><p data-i18n="selfPersonaHint">从各群和私聊的匿名摘要生成；QQ 昵称固定作为名字。</p><p class="muted small-text"><span data-i18n="learnedPersonaCoreNote">它只补充核心人格没写到的部分。</span> <button type="button" class="link-button" data-persona-goto="profile" data-i18n="editInPersona">去人设里改</button></p></div>
                       <button class="button small ghost" type="button" data-open-feature-logs="learning" data-log-query="self persona" data-i18n="viewDetailedLogs">查看日志</button>
                     </header>

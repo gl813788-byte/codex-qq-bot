@@ -5,16 +5,19 @@ import {
   applyQqSelfPersonaScopeSummary,
   buildQqSelfPersonaGenerationPrompt,
   buildQqSelfPersonaScopeSummaryPrompt,
+  configureQqWakeWords,
   createEmptyQqSelfPersona,
   formatQqSelfPersonaContext,
   formatQqSelfPersonaScopeTopicContext,
   getDueQqSelfPersonaScopes,
   matchQqSelfPersonaInterestKeywords,
+  normalizeQqSelfPersona,
   parseQqSelfPersonaJson,
   qqSelfPersonaGlobalOutputSchema,
   qqSelfPersonaScopeOutputSchema,
   recordQqSelfPersonaActivity,
   shouldRegenerateQqSelfPersona,
+  summarizeQqSelfPersona,
   updateQqSelfPersonaAccount
 } from "../src/qq-self-persona.js";
 
@@ -102,6 +105,54 @@ test("QQ nickname is a fixed interest keyword across generated persona updates",
   assert.match(formatQqSelfPersonaContext(store), /全局稳定角色内核/);
   assert.match(formatQqSelfPersonaContext(store), /角色扮演原则/);
   assert.match(formatQqSelfPersonaContext(store), /别人眼里的你：喜欢研究技术/);
+});
+
+test("renaming replaces the fixed trigger without dropping a learned keyword or reviving old names", () => {
+  const rename = (store, nickname) => updateQqSelfPersonaAccount(store, { userId: "12345", nickname }).store;
+  const topics = Array.from({ length: 31 }, (_, i) => "话题" + i);
+  const first = applyGeneratedQqSelfPersona(rename(null, "旧名"), { interestKeywords: topics });
+  const renamed = rename(first, "新名");
+  assert.deepEqual(renamed.persona.interestKeywords, ["新名", ...topics]);
+  assert.equal(matchQqSelfPersonaInterestKeywords(renamed, "旧名在吗").matched, false);
+  assert.equal(matchQqSelfPersonaInterestKeywords(renamed, "新名在吗").nameMatched, true);
+  const restored = normalizeQqSelfPersona(JSON.parse(JSON.stringify(renamed)));
+  assert.equal(rename(restored, "").account.nickname, "新名");
+  const refreshed = applyGeneratedQqSelfPersona(rename(restored, "第三个名字"), {
+    name: "旧名", interestKeywords: ["旧名", "新名", "新名字生成器", "绘画"]
+  });
+  assert.deepEqual(refreshed.persona.interestKeywords, ["第三个名字", "新名字生成器", "绘画"]);
+  const back = rename(refreshed, "旧名");
+  assert.deepEqual(back.persona.interestKeywords, ["旧名", "新名字生成器", "绘画"]);
+  assert.equal(matchQqSelfPersonaInterestKeywords(back, "第三个名字").matched, false);
+});
+
+test("wake word edits survive learning and reload, and match the dashboard and interest prompt", () => {
+  let store = updateQqSelfPersonaAccount(null, { nickname: "Nova" }).store;
+  store.wakeWords = configureQqWakeWords({ followNickname: false, custom: [" 小星 ", "小星"], ignored: ["Music"] });
+  store = applyGeneratedQqSelfPersona(store, {
+    selfDescription: "喜欢甜点", interestKeywords: ["NOVA", "甜点", "music"]
+  });
+  store = normalizeQqSelfPersona(JSON.parse(JSON.stringify(store)));
+  assert.deepEqual(summarizeQqSelfPersona(store).persona.interestKeywords, ["小星", "甜点"]);
+  assert.equal(matchQqSelfPersonaInterestKeywords(store, "nova MUSIC").matched, false);
+  assert.deepEqual(matchQqSelfPersonaInterestKeywords(store, "小星说甜点"), {
+    matched: true, nameMatched: false, keywords: ["小星", "甜点"]
+  });
+  assert.match(formatQqSelfPersonaContext(store, { interestOnly: true }), /^兴趣关键词：小星、甜点$/m);
+  store.wakeWords = configureQqWakeWords({ followNickname: true, custom: [], ignored: [] });
+  assert.deepEqual(summarizeQqSelfPersona(store).persona.interestKeywords, ["Nova", "甜点", "music"]);
+  assert.equal(matchQqSelfPersonaInterestKeywords(store, "小星").matched, false);
+  assert.equal(matchQqSelfPersonaInterestKeywords(store, "nova").nameMatched, true);
+});
+
+test("wake words reject malformed, conflicting and oversized lists", () => {
+  const defaults = { followNickname: true, custom: [], ignored: [] };
+  assert.deepEqual(normalizeQqSelfPersona({}).wakeWords, defaults);
+  for (const fields of [{ followNickname: "false" }, { custom: "a" }, { ignored: [null] },
+    { custom: ["a\nb"] }, { ignored: Array(33).fill("a") }, { custom: ["x".repeat(65)] },
+    { custom: ["Bot"], ignored: ["bot"] }]) {
+    assert.throws(() => configureQqWakeWords({ ...defaults, ...fields }), TypeError);
+  }
 });
 
 test("scope topic context gives the main model evolving summary-derived knowledge topics", () => {
