@@ -33,6 +33,13 @@ test("imaginary actions, remarks and look-alikes stay text", () => {
   }
 });
 
+test("a QQ profile change needs a receipt for the corresponding public field", () => {
+  const claims = findQqBracketActionClaims("（换了头像）（改好 QQ 昵称）（修改个性签名）");
+  const evidence = new Set(["qq_self.persona:adjust", "qq_self.account:avatar"]);
+  assert.deepEqual(findUnbackedQqActionClaims(claims, { evidence }).map((claim) => claim.kind), ["account_nickname", "account_signature"]);
+  assert.deepEqual(kinds("（画了个头像）（想换个头像）"), []);
+});
+
 test("a claim is backed by a successful matching tool or by what the message carries", () => {
   const claims = findQqBracketActionClaims("（甩出一张表情包）（撤回）（戳戳）（点赞）");
   const evidence = new Set([qqActionEvidenceKey({ namespace: "qq_message", tool: "act", toolAction: "recall" })]);

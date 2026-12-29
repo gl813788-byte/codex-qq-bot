@@ -245,6 +245,10 @@ const QQ_TOOL_DESCRIBERS = Object.freeze({
     target: ""
   }),
   "qq_self.state": () => ({ verb: "看自己的状态", target: "" }),
+  "qq_self.account": (args) => ({
+    verb: "修改 QQ 公开资料",
+    target: args.action === "nickname" ? "昵称" : args.action === "signature" ? "签名" : args.action === "avatar" ? "头像" : ""
+  }),
   "qq_self.language_habit": (args) => ({
     verb: `语言习惯·${actionLabel(args.action) || "查看"}`,
     target: join([args.kind, args.scope === "global" ? "全局" : args.scope ? "本会话" : "", args.onBehalfOfOwner ? "替主人改" : ""])

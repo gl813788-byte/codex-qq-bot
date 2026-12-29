@@ -93,7 +93,7 @@
 | `src/qq-bot-expression.js` | 这一轮的情绪和用词怎么表现 | 心情 → 情绪与强弱、本轮打字建议（标点连打、纯标点气泡、括号动作、多拆或少说）、从 Bot 最近消息统计用多了的词/开头/结尾，以及轮换的可替换说法；只给建议 |
 | `src/qq-bot-life-state.js` + `src/qq-bot-daily-routine.js` | Bot 的连续状态 | 跨会话延续的心情、来自结构化输出的分会话第一人称内心OS、每日作息（每个作息日一次无工具任务，05:00 换日），以及它们在提示词和工具里的呈现 |
 | `src/qq-opinions.js` + `src/app/qq-chat-growth.js` | 按会话记录观点与聊天微调 | 只在真人触发且完整送达后应用，沿用人格锁与每日上限 |
-| `src/qq-account-policy.js` + `src/app/qq-account-update.js` | 公开资料 | 账号绑定、候选、冷却、作息画作校验与 QQ 平台写入 |
+| `src/qq-account-policy.js` + `src/app/qq-account-update.js` + `src/app/qq-account-tool.js` | 公开资料 | 登录绑定、复盘候选和冷却、主人专用的 `qq_self.account`、会话图片校验、写前持久化与串行 QQ 平台写入 |
 | `src/qq-bot-personality.js` + `src/qq-affinity-command.js` | 核心人格与关系 | 部署者设定的基本资料、性格维度、说话方式滑块、待人方式、角色资料、世界书与预设；角色卡映射与导出；有界的自主调整（工具与周期复盘）、经核实的主人指令修改、改动历史与撤销；真人化规划使用的表达偏置；每人的好感、熟悉度、称呼与历史，带每轮/每日截断、主人下限、半衰期淡化和同会话理由；回复、世界书与兴趣判断的提示词片段；`/好感度` 解析 |
 | `src/qq-character-card.js` | 角色卡格式 | 纯函数解析 Character Card V1/V2/V3、Pygmalion 与 Agnai JSON、PNG 文本块、`.charx` 压缩包和纯文字；导出 V2/V3 |
 | `src/qq-bot-language-habits.js` | Bot 自己的语言习惯 | 由总结、人设刷新和 `qq_self.language_habit` 选出的分范围/通用黑话、符号、颜文字与说法；数量上限、模型每日收取上限、按已送达回复计数、复盘视图与提示词片段；从已审定知识选出本范围黑话 |
@@ -127,7 +127,7 @@
 | `src/qq-manual-ai-task-runner.js` | 手动 AI 任务生命周期 | 前台结果/后台受理、同任务锁、有界状态历史；后台工作保留原模型限流 |
 | `src/infrastructure/agent/agent-process-gate.js` | Agent CLI 启动前的本机余量闸门 | 按 Android 幻影进程上限统计存活进程并检查可用内存，为刚启动的回合预留余量，排队等待或以 `CODEX_HOST_BUSY` 拒绝 |
 | `src/qq-route-command.js` | 单次手动路由 | 解析模型名、序号或档位，保留引用并把选定模型限定在当前回复，单独排队 |
-| `src/qq-reply-model-router.js` | 闲聊路由 | 用兴趣模型做结构化分类，只有明确的闲聊走轻量档，出错使用主模型 |
+| `src/qq-reply-model-router.js` | 闲聊路由 | 对比当前引擎两档的实际模型和思考强度。复用群聊兴趣判断中的档位，直接触发的消息在本地识别寒暄 |
 | `src/app/qq-native-audio.js`、`src/app/qq-video-input.js` | 多模态输入 | 按模型能力验证语音，为 Codex 准备视频输入和本地分镜回退 |
 | `src/infrastructure/codex/codex-video-reader.js` | 官方视频工具 | 按线程核实连接器和文件上传能力，校验本轮输入文件，生成应用引用及观看指引 |
 | `src/infrastructure/agent/agent-background-settings.js` | 后台任务模型档 | 校验 `ai.background`，为带 `modelTier: "background"` 的轮次选模型和强度；留空字段跟随回复设置 |

@@ -42,7 +42,7 @@ npm run ncc -- setup
 
 Do not copy the example over an existing settings file.
 
-The personality store `data/qq-bot-personality.json` keeps scoped `opinions` and a login-bound `accountPolicy`. Public updates default to off. Save them separately on the local dashboard. Supply up to 20 nickname and bio choices each, limited to 12 and 48 characters respectively. Empty lists disable that field. The self-adjustment switch and individual locks also apply.
+The personality store `data/qq-bot-personality.json` keeps scoped `opinions` and a login-bound `accountPolicy`. Save it separately on the local dashboard. Both `enabled` for scheduled reviews and `ownerEnabled` for direct verified owner requests in QQ chat default to off. Disable both before binding another login. Nicknames and bios are limited to 12 and 48 characters respectively. Supply up to 20 choices per list for automatic reviews. Empty lists disable automatic updates to that field. Persona and self-adjustment switches and individual locks also apply.
 
 ## Persistent settings
 
@@ -216,7 +216,9 @@ The Hub stores `ai.routing` in `data/settings.json`. Routing defaults to off wit
 {"routing":{"enabled":true,"claudeModel":"sonnet","codexModel":"","reasoningEffort":"medium"}}
 ```
 
-When enabled, the configured interest model makes an extra classification for text replies. It sees the current text, a quote excerpt and excerpts from the same sender’s last exchange in this conversation. An external API provider receives those excerpts when configured. This decision is separate from proactive interest. The wait is capped at 30 seconds for a subscription and 15 seconds for HTTP. Only explicit small talk decisions select the lighter tier. Media, links, batches, timeouts and errors use the main model. Follow-ups during a casual turn wait for fusion on the main model. See `interest.reply_route` for the decision and `agent.turn` for the actual `modelTier`, `model` and `reasoningEffort`. Background settings are independent.
+The Hub skips automatic routing when the active engine resolves both tiers to the same model and reasoning effort. When the tiers differ, the ordinary group interest check, including follow-ups, also returns `tier` (`casual` or `main`) for eligible single text messages. Only an explicit `casual` selects the lighter tier. Missing or invalid tiers never trigger a retry or change approval. For direct chats, mentions and other messages without an interest check, the Hub recognizes clear greetings and thanks locally. Routing sends none of those messages to the interest provider.
+
+Media, links, batches and uncertain cases use the main model. Follow-ups during a casual turn wait for fusion on the main model. In `interest.reply_route`, `combined` means the group check supplied the tier and `local` means the Hub chose locally. See `agent.turn` for the actual `modelTier`, `model` and `reasoningEffort`. Background settings are independent.
 
 [Per-message routing](FEATURES.md#codex-agent-reply-path) has its own `route` command permission. Even with `ai.routing.enabled` set to `false`, `/route casual` uses the saved small talk settings. Choosing by name or number uses the main reasoning effort when supported, otherwise the selected Codex model's default. The turn log shows `modelTier` as `manual`.
 

@@ -83,6 +83,7 @@ import {
 import { createSubscriptionModelTaskRunner } from "./infrastructure/agent/subscription-model-task.js";
 import { accountReviewOptions, configureAccountPolicy, defaultAccountChoices, normalizeAccountPolicy } from "./qq-account-policy.js";
 import { applyQqAccountUpdate } from "./app/qq-account-update.js";
+import { canRequestQqAccountUpdate, executeQqAccountTool } from "./app/qq-account-tool.js";
 import { applyQqChatGrowth, formatQqGrowthContext } from "./app/qq-chat-growth.js";
 import { isQqAffinityCommand, parseQqAffinityCommand } from "./qq-affinity-command.js";
 import {
@@ -134,7 +135,7 @@ import {
 import { createQqVideoSession } from "./app/qq-video-input.js";
 import { canAttachQqVoice, prepareQqNativeVoice } from "./app/qq-native-audio.js";
 import { buildQqRouteAction, parseQqRouteCommand, resolveQqModelAlias } from "./qq-route-command.js";
-import { routeQqReply } from "./qq-reply-model-router.js";
+import { isQqReplyRoutingActive, routeQqReply } from "./qq-reply-model-router.js";
 import { AGENT_BACKGROUND_REASONING_EFFORTS, normalizeAgentBackgroundSettings, normalizeAgentRoutingSettings } from "./infrastructure/agent/agent-background-settings.js";
 import { createQqRequestStore, formatQqRequestEntry, isQqRequestGoneFailure, parseQqRequestDecision } from "./qq-request-store.js";
 import {
@@ -3000,6 +3001,15 @@ async function saveAccountPolicy(accountPolicy) {
   }
 }
 
+function qqAccountUpdateDependencies() {
+  return {
+    getPersonality: () => state.qq.personality,
+    getDrawings: () => state.qq.botLife.drawings,
+    getLogin: () => shuttingDown ? null : state.maintenance.oneBot,
+    savePolicy: saveAccountPolicy, callQqPlatform, directory: qqBotDrawingsDir
+  };
+}
+
 function canLearnQqHabits() {
   const profile = state.qq.personality.profile;
   return profile.enabled && profile.selfEdit.enabled && !profile.selfEdit.locked.includes("habits");
@@ -3255,9 +3265,7 @@ async function runQqGlobalSelfPersonaGeneration({ force = false, source = "perio
     };
     if (accountOptions.length && !shuttingDown) {
       const outcome = await applyQqAccountUpdate(persona.accountUpdate, {
-        offered: accountOptions, getPersonality: () => state.qq.personality, getDrawings: () => state.qq.botLife.drawings,
-        getLogin: () => shuttingDown ? null : state.maintenance.oneBot,
-        savePolicy: saveAccountPolicy, callQqPlatform, directory: qqBotDrawingsDir
+        offered: accountOptions, ...qqAccountUpdateDependencies()
       }).catch(() => "failed");
       if (outcome !== "skipped") logger.info("QQ account update reviewed", {
         operation: "learning.account_update", outcome
@@ -5278,6 +5286,7 @@ async function judgeQqProactiveEvent(event, { triggerMode = "message", countMess
   const proactiveDecision = await Promise.resolve(shouldProactivelyReplyToQq(event, state.qq, {
     stripMentionText,
     recentMessages,
+    routeReply: isQqReplyRoutingActive(agentEngine, resolveAgentEngineSettings()),
     humanStyle: adaptive.style,
     judgeEveryMessages: adaptive.proactiveIntervals.judgeEveryMessages,
     judgeEveryMinutes: adaptive.proactiveIntervals.judgeEveryMinutes,
@@ -8562,6 +8571,17 @@ async function executeQqStructuredNativeTool(call, event, context = {}) {
   if (call?.namespace === "qq_self" && call?.tool === "persona") {
     return executeQqPersonaSelfEditTool(call.arguments || {}, context.rootEvent || event);
   }
+  if (call?.namespace === "qq_self" && call?.tool === "account") {
+    const root = context.rootEvent || event;
+    return executeQqAccountTool(call.arguments, {
+      ...qqAccountUpdateDependencies(),
+      event: root, scopeId: getQqMemoryScopeId(root),
+      isActive: () => isQqToolReplyScopeActive(root, context.replyScope) && state.qq.ownerUserIds.includes(root.senderId),
+      supports: (operation) => qqPlatform.supports(operation),
+      currentImages: () => prepareQqCurrentImages(root, { single: true }),
+      importGenerated: () => importQqTurnDrawings(root, 1)
+    });
+  }
   if (call?.namespace === "qq_memory" && call?.tool === "avatar") {
     return executeQqAvatarNativeTool(call, context.rootEvent || event, context.replyScope);
   }
@@ -9778,7 +9798,7 @@ async function executeQqZoneCommand(command, event) {
         return { ok: false, command, reply: "图片只能取自当前/引用消息（图片=当前）或你这一轮自己画的、下载的图（图片=输出）。" };
       }
       const imagePaths = [
-        ...(publishCommand.useCurrentImages ? await prepareQqZonePublishImages(event) : []),
+        ...(publishCommand.useCurrentImages ? await prepareQqCurrentImages(event) : []),
         ...(publishCommand.useOutputImages ? await prepareQqZoneOwnImages(event) : [])
       ].slice(0, 9);
       if (publishCommand.useCurrentImages && !publishCommand.useOutputImages && imagePaths.length === 0) {
@@ -9829,21 +9849,25 @@ async function executeQqZoneCommand(command, event) {
   }
 }
 
-// The Bot's own pictures for a post: drawn by the native image tool in this
-// turn (imported from the thread's generated-images folder) or already in the
-// turn's output directory; every file is revalidated as a real image there.
-async function prepareQqZoneOwnImages(event) {
+async function importQqTurnDrawings(event, limit) {
   const outputDir = event?.qqTaskWorkspace?.outputDir;
   if (!outputDir) return [];
   const generation = getActiveQqGenerationForEvent(event);
-  await importRecentCodexGeneratedImages({
+  return importRecentCodexGeneratedImages({
     threadId: generation?.threadId || event.qqCodexSessionThreadId || "",
     generatedImagesDir: codexGeneratedImagesDir,
     outputDir,
     generatedAfterMs: Number(event.qqReplyTurnStartedAt || 0),
     maxImageBytes: qqImageMaxBytes,
-    limit: 4
+    limit
   }).catch(() => []);
+}
+
+// The Bot's own pictures for a post include this turn's native drawings.
+async function prepareQqZoneOwnImages(event) {
+  const outputDir = event?.qqTaskWorkspace?.outputDir;
+  if (!outputDir) return [];
+  await importQqTurnDrawings(event, 4);
   let root;
   try {
     root = await realpath(outputDir);
@@ -9872,12 +9896,12 @@ async function prepareQqZoneOwnImages(event) {
   return accepted;
 }
 
-async function prepareQqZonePublishImages(event) {
+async function prepareQqCurrentImages(event, { single = false } = {}) {
   const images = dedupeQqImages([
     ...(Array.isArray(event.images) ? event.images : []),
     ...(Array.isArray(event.replyContext?.images) ? event.replyContext.images : [])
   ]).slice(0, 9);
-  if (images.length === 0) return [];
+  if (!images.length || (single && images.length !== 1)) return [];
   if (!event.qqTaskWorkspace) {
     event.qqTaskWorkspace = await createQqTaskWorkspace("qzone-publish", crypto.randomUUID());
   }
@@ -11390,6 +11414,7 @@ async function buildAssistantInstructions(event) {
     assistantName: state.qq.selfPersona.account.nickname || state.qq.selfPersona.persona.name || assistantName,
     ownerLabel,
     isOwner: Boolean(event.isOwner),
+    canUpdateAccount: canRequestQqAccountUpdate(event),
     isAdministrator: Boolean(event.isBotAdmin),
     enhancerEnabled: Boolean(state.qq.enhancer.enabled),
     toolsEnabled: qqTurnToolsEnabled(event),
@@ -11686,6 +11711,7 @@ async function buildModelReply(event, { replyScope = null } = {}) {
   const botToolContext = event.qqPrivateProactive ? "" : formatQqBotInternalToolContext(event);
   const nativeToolSpecs = buildQqNativeToolSpecs({
     isOwner: hasQqPrivilegedAccess(event),
+    canUpdateAccount: canRequestQqAccountUpdate(event),
     toolsEnabled: qqTurnToolsEnabled(event),
     canUseSubagents: subagentMaxConcurrency > 0 && !event.qqColdProactive && !event.qqSubagentReport,
     hasStickerCandidates: replyStickerCandidates.length > 0 || stickerCatalog.length > 0,
@@ -11765,19 +11791,15 @@ async function buildModelReply(event, { replyScope = null } = {}) {
       taskType,
       replyScope?.manualRoute?.reasoningEffort || state.ai.reasoningEffort
     );
-    const interest = getActiveQqInterestModelConfig();
-    const route = await routeQqReply({
-      enabled: state.ai.routing.enabled, manualRoute: replyScope?.manualRoute, event, text, intent: conversationIntent,
-      workloadMessageCount: replyWorkloadMessageCount, imagePaths: currentImagePaths,
-      exchanges: state.qq.memory.entries[scopeId], interest,
-      timeoutMs: state.qq.proactive.judge.timeoutMs, runTask: runQqInterestModelStructuredTask,
-      signal: replyScope?.signal
+    const route = routeQqReply({
+      enabled: isQqReplyRoutingActive(agentEngine, resolveAgentEngineSettings()),
+      manualRoute: replyScope?.manualRoute, event, text, intent: conversationIntent,
+      workloadMessageCount: replyWorkloadMessageCount, imagePaths: currentImagePaths
     });
-    assertQqReplyScopeActive(replyScope);
     if (route.outcome !== "disabled") {
       logger.info("QQ reply model routing finished", {
         operation: "interest.reply_route", outcome: route.outcome,
-        provider: route.manualRoute ? null : interest.provider, model: route.manualRoute?.model || interest.model,
+        model: route.manualRoute?.model,
         modelTier: route.manualRoute ? "manual" : route.casual ? "casual" : "main", durationMs: Date.now() - turnStartedAt
       }, "interest", qqLogContext(event));
     }
@@ -12439,8 +12461,10 @@ async function buildQqOwnerFileImageReply(event, { replyScope = null } = {}) {
     : [];
   event.imagePaths = imagePaths;
 
+  event.qqReplyTurnStartedAt = taskStartedAt;
   const nativeTools = buildQqNativeToolSpecs({
     isOwner: isPrivilegedTask,
+    canUpdateAccount: canRequestQqAccountUpdate(event),
     toolsEnabled: true,
     hasStickerCandidates: false,
     hasMemoryPeople: false,
@@ -12459,6 +12483,7 @@ async function buildQqOwnerFileImageReply(event, { replyScope = null } = {}) {
   });
   const turn = buildQqFileAgentTurn({
     isOwner: isOwnerTask,
+    canUpdateAccount: canRequestQqAccountUpdate(event),
     isAdministrator: isAdministratorTask,
     ownerLabel,
     projectDir,
@@ -17353,7 +17378,8 @@ async function handleApi(req, res) {
   if (req.method === "POST" && requestUrl.pathname === "/api/qq/personality/account") {
     if (!trustedLoopbackRequest) return sendJson(res, 403, { error: "QQ account automation is local only" });
     const body = await readBody(req, { requireJson: true });
-    const login = body.enabled === true ? await checkOneBotHealth({ force: true }) : null;
+    const login = body.enabled === true || (body.ownerEnabled ?? state.qq.personality.accountPolicy.ownerEnabled) === true
+      ? await checkOneBotHealth({ force: true }) : null;
     let policy;
     try {
       policy = configureAccountPolicy(state.qq.personality.accountPolicy, body, login);

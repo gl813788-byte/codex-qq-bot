@@ -1,5 +1,5 @@
-// Public text is selected from a local list, never copied from a chat,
-// summary or model-generated string. Authorisation is bound to one login.
+// Automatic reviews only select local choices. Direct owner requests have
+// a separate local opt-in. Both permissions are bound to one login.
 export const accountFields = ["nickname", "signature", "avatar"];
 const day = 86_400_000;
 const cooldown = { nickname: 7 * day, signature: day, avatar: 7 * day };
@@ -18,28 +18,39 @@ export function defaultAccountChoices(name) {
   };
 }
 
+export function validateAccountText(field, value) {
+  if (field !== "nickname" && field !== "signature") return "";
+  return choices([value], field === "nickname" ? 12 : 48)[0] || "";
+}
+
 export function normalizeAccountPolicy(value) {
   const id = String(value?.userId ?? "");
   const userId = /^[1-9]\d{4,12}$/.test(id) ? id : "";
   const history = (Array.isArray(value?.history) ? value.history : []).slice(-16)
     .filter((entry) => accountFields.includes(entry?.field) && statuses.has(entry.status) && Number.isFinite(Date.parse(entry.at)))
-    .map(({ at, field, status, choice }) => ({ at, field, status, choice: String(choice || "").slice(0, 96) }));
+    .map(({ at, field, status, choice, source }) => ({
+      at, field, status, choice: String(choice || "").slice(0, 96), source: source === "owner" ? "owner" : "review"
+    }));
   return {
-    enabled: Boolean(userId && value?.enabled === true), userId,
+    enabled: Boolean(userId && value?.enabled === true), ownerEnabled: Boolean(userId && value?.ownerEnabled === true), userId,
     nicknames: choices(value?.nicknames, 12), signatures: choices(value?.signatures, 48), history
   };
 }
 
 export function configureAccountPolicy(previous, input, login) {
   const old = normalizeAccountPolicy(previous);
-  if (input?.enabled === false) return { ...old, enabled: false };
+  if (typeof input?.enabled !== "boolean" || (input.ownerEnabled !== undefined && typeof input.ownerEnabled !== "boolean")) {
+    throw new Error("请检查 QQ 资料更新开关");
+  }
+  const ownerEnabled = input.ownerEnabled ?? old.ownerEnabled;
+  if (!input.enabled && !ownerEnabled) return { ...old, enabled: false, ownerEnabled: false };
   const id = String(login?.selfId || "");
-  if (input?.enabled !== true || !login?.ok || !/^[1-9]\d{4,12}$/.test(id) || !login.nickname) throw new Error("QQ 登录不可用");
-  if (old.enabled && old.userId !== id) throw new Error("登录账号已变化，请先关闭旧账号的自动更新");
+  if (!login?.ok || !/^[1-9]\d{4,12}$/.test(id) || !login.nickname) throw new Error("QQ 登录不可用");
+  if ((old.enabled || old.ownerEnabled) && old.userId !== id) throw new Error("登录账号已变化，请先关闭旧账号的两项资料更新权限");
   const same = old.userId === id;
   const options = same ? old : defaultAccountChoices(login.nickname);
   const next = normalizeAccountPolicy({
-    enabled: true, userId: id, history: old.history,
+    enabled: input.enabled, ownerEnabled, userId: id, history: same ? old.history : [],
     nicknames: input.nicknames ?? options.nicknames, signatures: input.signatures ?? options.signatures
   });
   for (const key of ["nicknames", "signatures"]) {
