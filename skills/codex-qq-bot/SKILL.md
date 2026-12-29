@@ -811,11 +811,16 @@ simple; `memory.persona_self_edit` logs field/op/outcome only.
 Both response schemas carry private `growth`. Only a delivered reply to a
 human commits a scoped opinion and up to one change via
 `src/app/qq-chat-growth.js`. The global review can also change role details.
-The independent login-bound public profile switch is local-only under
-Persona → Profile. Scheduled reviews can select local nickname/bio choices
-or routine drawings. Keep the pre-write cooldown reservation, never retry
-ambiguous writes and never post test profiles to QQ. See
-`src/qq-account-policy.js` and `src/app/qq-account-update.js`.
+The login-bound public profile permissions are local-only under Persona →
+Profile. Scheduled reviews (`enabled`) can select local nickname/bio choices
+or routine drawings. Direct owner requests (`ownerEnabled`, separate and
+off by default) use `qq_self.account` in an active trusted owner turn,
+including image tasks. They can specify validated text or use a visible
+drawing or a validated current-turn picture once per field per turn,
+independently of review cooldowns. Both paths honor field locks, serialize
+writes and reserve the attempt durably before submitting. Never retry
+ambiguous writes or post test profiles to QQ. See `src/qq-account-policy.js`,
+`src/app/qq-account-tool.js` and `src/app/qq-account-update.js`.
 
 
 Manual AI tasks support independent `--force`, `--full`, and `--background` options (QQ: `/AI任务 强制 后台 全部`; local API: `background: true`). Background acceptance returns a job id and is never completion. Inspect `jobs` in `/api/qq/ai-tasks` or `ncc ai-tasks`; bounded job history lasts only for the current Hub process. Native runtime tools always submit AI tasks in the background. Both engines reject synchronous nested model calls from dynamic tools with `CODEX_NESTED_TURN_BLOCKED`; never raise global concurrency to hide that deadlock. Background work retains the normal limiter, task locks, permissions, and deadlines.

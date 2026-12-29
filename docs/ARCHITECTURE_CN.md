@@ -93,7 +93,7 @@
 | `src/qq-bot-expression.js` | 这一轮的情绪和用词怎么表现 | 心情 → 情绪与强弱、本轮打字建议（标点连打、纯标点气泡、括号动作、多拆或少说）、从 Bot 最近消息统计用多了的词/开头/结尾，以及轮换的可替换说法；只给建议 |
 | `src/qq-bot-life-state.js` + `src/qq-bot-daily-routine.js` | Bot 的连续状态 | 跨会话延续的心情、来自结构化输出的分会话第一人称内心OS、每日作息（每个作息日一次无工具任务，05:00 换日），以及它们在提示词和工具里的呈现 |
 | `src/qq-opinions.js` + `src/app/qq-chat-growth.js` | 按会话记录观点与聊天微调 | 只在真人触发且完整送达后应用，沿用人格锁与每日上限 |
-| `src/qq-account-policy.js` + `src/app/qq-account-update.js` | 公开资料 | 账号绑定、候选、冷却、作息画作校验与 QQ 平台写入 |
+| `src/qq-account-policy.js` + `src/app/qq-account-update.js` + `src/app/qq-account-tool.js` | 公开资料 | 登录绑定、复盘候选和冷却、主人专用的 `qq_self.account`、会话图片校验、写前持久化与串行 QQ 平台写入 |
 | `src/qq-bot-personality.js` + `src/qq-affinity-command.js` | 核心人格与关系 | 部署者设定的基本资料、性格维度、说话方式滑块、待人方式、角色资料、世界书与预设；角色卡映射与导出；有界的自主调整（工具与周期复盘）、经核实的主人指令修改、改动历史与撤销；真人化规划使用的表达偏置；每人的好感、熟悉度、称呼与历史，带每轮/每日截断、主人下限、半衰期淡化和同会话理由；回复、世界书与兴趣判断的提示词片段；`/好感度` 解析 |
 | `src/qq-character-card.js` | 角色卡格式 | 纯函数解析 Character Card V1/V2/V3、Pygmalion 与 Agnai JSON、PNG 文本块、`.charx` 压缩包和纯文字；导出 V2/V3 |
 | `src/qq-bot-language-habits.js` | Bot 自己的语言习惯 | 由总结、人设刷新和 `qq_self.language_habit` 选出的分范围/通用黑话、符号、颜文字与说法；数量上限、模型每日收取上限、按已送达回复计数、复盘视图与提示词片段；从已审定知识选出本范围黑话 |

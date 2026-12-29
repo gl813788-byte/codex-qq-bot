@@ -94,6 +94,13 @@ export const QQ_BRACKET_ACTION_KINDS = Object.freeze([
     evidence: ["qq_social.act:qzone_publish"],
     howTo: "qq_social.act qzone_publish"
   },
+  ...[["avatar", "头像"], ["nickname", "昵称"], ["signature", "个性签名"]].map(([action, label]) => ({
+    kind: "account_" + action,
+    label: "修改 QQ " + label,
+    inner: new RegExp(`^(?:已|已经|顺手)?(?:换|改|修改|更换)(?:了|好|好了|上|上了)?(?:个|新)?\\s*(?:QQ\\s*)?${action === "signature" ? "(?:个性)?签名" : label}(?:了)?$`, "iu"),
+    evidence: ["qq_self.account:" + action],
+    howTo: "仅主人明确要求时用 qq_self.account " + action
+  })),
   {
     kind: "moderation",
     label: "禁言/踢人",

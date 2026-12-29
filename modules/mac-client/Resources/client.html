@@ -367,8 +367,9 @@
               <details class="card collapsible-card">
                 <summary><span><strong data-i18n="accountAutomation">QQ 公开资料</strong><small id="accountAutomationStatus"></small></span></summary>
                 <form id="accountAutomationForm" class="persona-form">
+                  <label class="switch-label"><span class="switch"><input id="accountOwnerEnabled" type="checkbox" /><span aria-hidden="true"></span></span><em data-i18n="accountOwnerAllow">允许主人在 QQ 中直接修改 Bot 的昵称、签名和头像</em></label>
                   <label class="switch-label"><span class="switch"><input id="accountAutomationEnabled" type="checkbox" /><span aria-hidden="true"></span></span><em data-i18n="accountAutomationAllow">允许后台复盘更新本机登录账号的资料</em></label>
-                  <p class="muted" data-i18n="accountAutomationLimits">每 24 小时最多一次。昵称和头像各隔 7 天，头像只用作息画作。每行一个候选，留空禁用该项。</p>
+                  <p class="muted" data-i18n="accountAutomationLimits">两项权限均绑定本机登录账号，受自主调整开关和分项锁控制。主人可以直接指定文字或图片。后台复盘每 24 小时最多尝试一次，昵称和头像各隔 7 天，头像只用作息画作。下方候选仅供复盘，每行一项，留空停用该项。</p>
                   <div class="form-grid">
                     <label class="field"><span data-i18n="accountNicknames">昵称候选（最多 12 字）</span><textarea id="accountNicknames" rows="4"></textarea></label>
                     <label class="field"><span data-i18n="accountSignatures">签名候选（最多 48 字）</span><textarea id="accountSignatures" rows="4"></textarea></label>

@@ -49,7 +49,8 @@ const personaTranslations = {
     addPerson: "添加人物", personaAllLevels: "全部等级", personaNoPeople: "还没有关系记录。Bot 和人聊过之后会自动出现在这里。", noPeopleMatch: "没有匹配的人。",
     personaStatHabits: "语言习惯", personaStatHabitsHint: "其中通用 {count} 条", personaStatEdits: "自主调整 {count} 次",
     growthOpinions: "我的看法", growthScope: "每段聊天单独记忆，最多保留 12 条。", growthForget: "忘记", growthWas: "以前", growthEmpty: "还没有记下观点。",
-    accountAutomation: "QQ 公开资料", accountAutomationAllow: "允许后台复盘更新本机登录账号的资料", accountAutomationLimits: "每 24 小时最多尝试一次。昵称和头像分别间隔 7 天，头像只用作息画作。每行一个候选，最多 20 行，留空禁用该项。仅本机可保存，保存时不会立即修改 QQ。",
+    accountAutomation: "QQ 公开资料", accountOwnerAllow: "允许主人在 QQ 中直接修改 Bot 的昵称、签名和头像", accountAutomationAllow: "允许后台复盘更新本机登录账号的资料",
+    accountAutomationLimits: "两项权限均绑定本机登录账号，受自主调整开关和分项锁控制。主人可以直接指定文字或图片。后台复盘每 24 小时最多尝试一次，昵称和头像各隔 7 天，头像只用作息画作。下方候选仅供复盘，每行一项，最多 20 行，留空停用该项。保存时不会修改 QQ。",
     accountNicknames: "昵称候选（最多 12 字）", accountSignatures: "签名候选（最多 48 字）", saveAccountAutomation: "保存资料设置",
     accountField_nickname: "昵称", accountField_signature: "签名", accountField_avatar: "头像",
     accountOffline: "账号未匹配或不在线", accountUnavailable: "当前协议不支持", accountResult_pending: "等待结果", accountResult_accepted: "协议端已接受", accountResult_unknown: "结果未知", accountResult_rejected: "协议端拒绝", accountResult_cancelled: "已取消",
@@ -157,7 +158,8 @@ const personaTranslations = {
     addPerson: "Add person", personaAllLevels: "All levels", personaNoPeople: "No relationships yet. People appear here after the Bot talks with them.", noPeopleMatch: "Nobody matches.",
     personaStatHabits: "Language habits", personaStatHabitsHint: "{count} global", personaStatEdits: "{count} self-adjustments",
     growthOpinions: "My views", growthScope: "Up to 12 per conversation, kept separate.", growthForget: "Forget", growthWas: "Previously", growthEmpty: "No views recorded yet.",
-    accountAutomation: "Public QQ profile", accountAutomationAllow: "Let scheduled reviews update the account signed in here", accountAutomationLimits: "One attempt per 24 hours. Nickname and avatar each have a 7-day cooldown. Only routine drawings can become avatars. Up to 20 choices, one per line. Leave empty to disable. Saving locally makes no immediate QQ change.",
+    accountAutomation: "Public QQ profile", accountOwnerAllow: "Let the owner change the Bot’s nickname, bio and avatar in QQ chat", accountAutomationAllow: "Let scheduled reviews update the account signed in here",
+    accountAutomationLimits: "Both permissions require the bound login and respect self-adjustment and field locks. The owner can specify text or an image. Scheduled reviews allow one attempt per 24 hours, with 7 days between nickname or avatar changes. Reviews only use routine drawings and the lists below. Enter up to 20 choices per list, one per line. Leave a list empty to disable it. Saving makes no immediate QQ change.",
     accountNicknames: "Nicknames (12 characters each)", accountSignatures: "Bios (48 characters each)", saveAccountAutomation: "Save profile settings",
     accountField_nickname: "Nickname", accountField_signature: "Bio", accountField_avatar: "Avatar",
     accountOffline: "Account mismatch or offline", accountUnavailable: "Unsupported backend", accountResult_pending: "Pending", accountResult_accepted: "Accepted by backend", accountResult_unknown: "Unknown", accountResult_rejected: "Rejected", accountResult_cancelled: "Cancelled",
@@ -454,10 +456,12 @@ function renderChatGrowth(data) {
   ).join("") : escapeHtml(t("growthEmpty")));
   const policy = data.accountPolicy || {};
   $("#accountAutomationStatus").textContent = !policy.supported ? t("accountUnavailable")
-    : !policy.enabled ? t("stateOff") : !policy.bound ? t("accountOffline") : t("personaEnabled") + " · " + policy.userId;
+    : !policy.enabled && !policy.ownerEnabled ? t("stateOff") : !policy.bound ? t("accountOffline") : t("personaEnabled") + " · " + policy.userId;
   $("#accountAutomationHistory").textContent = (policy.history || []).slice(-5).reverse()
-    .map((row) => [formatRelative(row.at), t(`accountField_${row.field}`), row.choice, t(`accountResult_${row.status}`)].join(" · ")).join(" / ");
+    .map((row) => [formatRelative(row.at), t(row.source === "owner" ? "selfEditSourceOwner" : "selfEditSourceReview"),
+      t(`accountField_${row.field}`), row.choice, t(`accountResult_${row.status}`)].join(" · ")).join(" / ");
   if (personaUi.accountDirty) return;
+  $("#accountOwnerEnabled").checked = Boolean(policy.ownerEnabled);
   $("#accountAutomationEnabled").checked = Boolean(policy.enabled);
   $("#accountNicknames").value = (policy.nicknames || []).join("\n");
   $("#accountSignatures").value = (policy.signatures || []).join("\n");
@@ -1555,7 +1559,8 @@ function personaInit() {
   $("#accountAutomationForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     const lines = (id) => $(id).value.split(/\n/).map((s) => s.trim()).filter(Boolean);
-    const options = { enabled: $("#accountAutomationEnabled").checked, nicknames: lines("#accountNicknames"), signatures: lines("#accountSignatures") };
+    const options = { enabled: $("#accountAutomationEnabled").checked, ownerEnabled: $("#accountOwnerEnabled").checked,
+      nicknames: lines("#accountNicknames"), signatures: lines("#accountSignatures") };
     try {
       personaUi.data = await mutate(() => api("/api/qq/personality/account", { method: "POST", body: JSON.stringify(options) }),
         { control: event.submitter, success: t("settingsSynced"), busyKey: "persona" });

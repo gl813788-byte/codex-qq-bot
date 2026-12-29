@@ -4,53 +4,71 @@ import { pathToFileURL } from "node:url";
 import { readQqBotDrawingFile } from "../qq-bot-drawings.js";
 import { accountReviewOptions, normalizeAccountPolicy } from "../qq-account-policy.js";
 
-function requestFor(field, choice, avatar) {
-  if (field === "avatar") return ["setAccountAvatar", { file: avatar }];
-  return ["setAccountProfile", field === "nickname" ? { nickname: choice } : { personal_note: choice }];
-}
+export const avatarMaxBytes = 6 * 1024 * 1024;
 
-async function drawingUri(drawings, choice, directory) {
-  const entry = drawings.find((row) => row.id === choice && row.source === "routine" && !row.scopeId);
+export async function verifiedDrawingUri(entry, directory) {
   if (!entry || !/^[a-f0-9]{16}\.(png|jpg|webp)$/.test(entry.file)) return null;
-  const { data } = await readQqBotDrawingFile(entry, { directory, maxBytes: 6 * 1024 * 1024 });
+  const { data, mimeType } = await readQqBotDrawingFile(entry, { directory, maxBytes: avatarMaxBytes });
   const hash = createHash("sha256").update(data).digest("hex");
-  if (!entry.file.startsWith(hash.slice(0, 16)) || choice !== "d-" + hash.slice(0, 8)) return null;
+  if (mimeType === "image/gif" || !entry.file.startsWith(hash.slice(0, 16)) || entry.id !== "d-" + hash.slice(0, 8)) return null;
   return pathToFileURL(join(directory, entry.file)).href;
 }
 
-// Only the scheduled global review has this callback. The model never
-// supplies a file, user id, arbitrary public text, rate or endpoint.
-export async function applyQqAccountUpdate(proposal, {
-  offered, getPersonality, getDrawings, getLogin, savePolicy, callQqPlatform, directory, now = Date.now()
-}) {
+// Only a scheduled review can submit a proposal from its local shortlist.
+export async function applyQqAccountUpdate(proposal, deps) {
+  const { offered, getPersonality, getDrawings, getLogin, directory, now = Date.now() } = deps;
   const { field, choice } = proposal || {};
   const selected = (item) => item.field === field && item.choice === choice;
   if (!offered.some(selected)) return "skipped";
-  const allowed = () => accountReviewOptions(getPersonality(), getDrawings(), getLogin(), now).some(selected);
+  const userId = getPersonality().accountPolicy.userId;
+  const allowed = () => getPersonality().accountPolicy.userId === userId
+    && accountReviewOptions(getPersonality(), getDrawings(), getLogin(), now).some(selected);
+  if (!allowed()) return "skipped";
+  const drawing = () => getDrawings().find((row) => row.id === choice && row.source === "routine" && !row.scopeId);
+  const avatar = field === "avatar" ? await verifiedDrawingUri(drawing(), directory) : null;
+  if (field === "avatar" && !avatar) return "invalid-drawing";
+  return submitAccountUpdate({
+    field, choice, avatar, source: "review", allowed,
+    stillAllowed: (policy) => policy.enabled && (field === "avatar" ? Boolean(drawing())
+      : policy[field === "nickname" ? "nicknames" : "signatures"].includes(choice))
+  }, deps);
+}
+
+// One Hub serves one login. Serialize writes across chat turns and reviews so
+// two fields requested together cannot displace each other's reservation.
+let pending = Promise.resolve();
+export function submitAccountUpdate(update, deps) {
+  const task = pending.then(() => commitUpdate(update, deps));
+  pending = task.catch(() => undefined);
+  return task;
+}
+
+async function commitUpdate({ field, choice, avatar, source, allowed, stillAllowed, onReserve }, {
+  getPersonality, getLogin, savePolicy, callQqPlatform, now = Date.now()
+}) {
   if (!allowed()) return "skipped";
   const userId = getPersonality().accountPolicy.userId;
-  const avatar = field === "avatar" ? await drawingUri(getDrawings(), choice, directory) : null;
-  if (field === "avatar" && !avatar) return "invalid-drawing";
   const live = await callQqPlatform("getLoginInfo", {}, { timeoutMs: 4000 });
   if (!live.ok || String(live.body?.data?.user_id) !== userId || !allowed() || getPersonality().accountPolicy.userId !== userId) return "skipped";
   if (field === "nickname" && live.body.data.nickname === choice) return "unchanged";
-  // Durably reserve the attempt before the network write, including
-  // ambiguous timeouts. A concurrent review sees the same cooldown.
   const at = new Date(now).toISOString();
-  const entry = { field, choice, at, status: "pending" };
+  const entry = { field, choice, at, status: "pending", source };
   const policy = getPersonality().accountPolicy;
+  // The reservation must reach disk before contacting QQ, including when
+  // the process dies or the write times out without an acknowledgement.
   await savePolicy(normalizeAccountPolicy({ ...policy, history: [...policy.history, entry] }));
+  onReserve?.();
   const { accountPolicy: current, profile } = getPersonality();
-  const last = current.history.at(-1);
+  const reserved = (row) => row?.at === at && row.field === field && row.choice === choice && row.status === "pending";
+  const login = getLogin();
   let status = "cancelled";
-  if (current.enabled && current.userId === userId && getLogin()?.ok && String(getLogin().selfId) === userId
+  if (current.userId === userId && login?.ok && String(login.selfId) === userId
       && profile.enabled && profile.selfEdit.enabled && !profile.selfEdit.locked.includes(field)
-      && last?.at === at && last.status === "pending"
-      && (field === "avatar" ? getDrawings().some((d) => d.id === choice && d.source === "routine" && !d.scopeId)
-        : current[field === "nickname" ? "nicknames" : "signatures"].includes(choice))) {
+      && reserved(current.history.at(-1)) && stillAllowed(current)) {
     try {
-      const [op, params] = requestFor(field, choice, avatar);
-      const result = await callQqPlatform(op, params, { timeoutMs: 20_000 });
+      const result = field === "avatar"
+        ? await callQqPlatform("setAccountAvatar", { file: avatar }, { timeoutMs: 20_000 })
+        : await callQqPlatform("setAccountProfile", field === "nickname" ? { nickname: choice } : { personal_note: choice }, { timeoutMs: 20_000 });
       status = result.ok && result.body?.status === "ok" && result.body?.retcode === 0
         ? "accepted" : result.body?.status === "failed" || result.unsupported ? "rejected" : "unknown";
     } catch {
@@ -58,6 +76,6 @@ export async function applyQqAccountUpdate(proposal, {
     }
   }
   const latest = getPersonality().accountPolicy;
-  await savePolicy({ ...latest, history: latest.history.map((item) => item.at === at ? { ...item, status } : item) });
+  await savePolicy({ ...latest, history: latest.history.map((item) => reserved(item) ? { ...item, status } : item) });
   return status;
 }
