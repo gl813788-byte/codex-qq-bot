@@ -24,7 +24,12 @@ test("outreach rotates perspectives, avoids recent openings and never expands a 
   assert.equal(formatQqProactiveTopicGuide({ event: {} }), "");
   assert.equal(formatQqProactiveTopicGuide({ event: { ...event, proactiveDecision: { coldTopicStart: { mode: "chatter" } } } }), "");
   const priv = { qqPrivateProactive: true };
-  assert.match(formatQqProactiveTopicGuide({ event: priv }), /两三句/);
+  for (const input of [options, { event: priv }]) {
+    const guide = formatQqProactiveTopicGuide(input);
+    assert.match(guide, /分享一个好笑的细节.*带头接龙/);
+    assert.match(guide, /别编造线下生活或把假设当回忆/);
+    assert.doesNotMatch(guide, /只接有本群|一般两三句|不要为了开场去找笑点/);
+  }
   const plan = buildQqHumanBehaviorPlan(priv);
   assert.ok(plan.openEnded && !plan.compact && plan.maxSentences >= 3);
   const body = "有一件事想不通。要是我忘了比赛的胜负，还记得怎么玩，算重新开始吗？";

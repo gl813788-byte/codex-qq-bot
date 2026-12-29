@@ -253,7 +253,8 @@ test("formats anonymous evidence and recognizes proactive silence", () => {
   }, { proactive: true, stickerSuggestions: "手边可直接发的表情包：\n  #abcdef 狗头：狗头" });
   assert.match(context, /匿名统计/);
   assert.match(context, /实质任务.*闲聊长度与句数建议自动失效/);
-  assert.match(context, /分开发（2 条/);
+  assert.match(context, /有兴致就展开.*顺着语气分开发/);
+  assert.doesNotMatch(context, /字以内|最多 \d+ 条|别补第二句/);
   assert.match(context, /表情包规划/);
   assert.match(context, /#编号 填进 sticker 字段/);
   assert.match(context, /#abcdef 狗头/);

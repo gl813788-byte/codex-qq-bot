@@ -979,7 +979,7 @@ function summarizeLearning(learning, currentHour, { confidenceAt }) {
 function deriveStyleGuidance(human, bot) {
   const guidance = [];
   if (bot.averageTextChars > Math.max(human.p90TextChars * 1.25, human.medianTextChars * 2.4)) {
-    guidance.push(`闲聊先压到约 ${Math.max(8, human.p90TextChars)} 字，先说结论，只留一个必要补充`);
+    guidance.push("随口接话可以短些，聊得投机时自然展开");
   }
   if (bot.terminalPeriodRatio > human.terminalPeriodRatio + 0.2) {
     guidance.push("18 字内短回复少用句号，保留自然口语停顿");

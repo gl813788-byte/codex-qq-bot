@@ -30,8 +30,9 @@ test("meme extraction needs actual group text or search evidence and excludes qu
 test("both delivery modes guide natural language without requiring meme metadata to send", () => {
   for (const replyDelivery of ["tool", "final"]) {
     const prompt = formatQqMainModelInstructions({ replyDelivery });
-    assert.match(prompt, /梗只能用网上实际查到的用法.*当前群里真人确实说过/);
-    assert.match(prompt, /没有合适的梗就正常说话/);
+    assert.match(prompt, /即兴接梗.*不用先查出处/);
+    assert.match(prompt, /群内梗只依据本群真人原话留在原群/);
+    assert.doesNotMatch(prompt, /梗只能用网上|别编段子|不创作新台词/);
     assert.doesNotMatch(prompt, /qq_chat\.send 的 meme 字段/);
   }
   const send = buildQqChatSendToolNamespace().tools.find((tool) => tool.name === "send");

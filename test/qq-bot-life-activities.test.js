@@ -10,6 +10,8 @@ import {
 } from "../src/qq-bot-life-activities.js";
 import { normalizeQqBotLifeState, normalizeQqBotRoutine } from "../src/qq-bot-life-state.js";
 import { executeQqCardAction, createNeteaseMusicSearch } from "../src/app/qq-card-tools.js";
+import { buildQqSubagentTurn } from "../src/app/qq-subagent-turn.js";
+import { buildQqNativeToolSpecs, mapQqNativeToolToCommand } from "../src/infrastructure/codex/qq-native-tools.js";
 
 // 2026-11-05 14:40 in Asia/Shanghai.
 const now = Date.parse("2026-11-05T06:40:00Z");
@@ -94,6 +96,34 @@ test("activity tasks describe the real thing to do and the remaining caps", () =
   assert.match(task, /qzone_recent/);
   assert.match(task, /小明（QQ 123456）/);
   assert.match(task, /评论还剩 0 次/);
+});
+
+test("scheduled Qzone posts and comments use the Bot's style without private card material", () => {
+  const profile = { enabled: true, traits: { humor: 90 }, speech: { brevity: 10 },
+    exampleDialogues: "私密样例", social: { ownerRelation: "私密关系" } };
+  const turn = (kind, personalityProfile = profile) => {
+    const segment = { start: "17:00", end: "18:00", activity: "休息", kind, plan: "随兴发挥" };
+    const task = buildQqLifeActivityTask({ segment, now, personalityProfile, limits: { postsLeft: 1, commentsLeft: 0 } });
+    return buildQqSubagentTurn({ job: { task, kind: "life", context: { life: { segment } } } });
+  };
+  const post = turn("post");
+  const comment = turn("qzone");
+  for (const { developerInstructions, prompt } of [post, comment]) {
+    assert.match(developerInstructions, /qq_social.act.*遵守权限和剩余次数.*结果不明不重试.*不发群聊或私聊消息/);
+    assert.match(prompt, /即兴接梗、自嘲和编段子.*喜欢把事情说透/);
+    assert.doesNotMatch(prompt, /私密样例|私密关系/);
+    assert.match(prompt, /发说说还剩 1 次、评论还剩 0 次/);
+  }
+  assert.match(post.prompt, /脑洞.*小故事.*纯文字.*qzone_publish.*target=输出/);
+  assert.match(post.prompt, /别把情节记作亲历/);
+  assert.match(comment.prompt, /qzone_recent.*qzone_comment.*顺着对方的动态接梗/);
+  assert.doesNotMatch(comment.prompt, /qzone_publish/);
+  assert.doesNotMatch(turn("post", { ...profile, enabled: false }).prompt, /即兴接梗、自嘲和编段子/);
+  assert.doesNotMatch(turn("read").prompt, /即兴接梗、自嘲和编段子|qzone_publish/);
+  const tool = buildQqNativeToolSpecs().find((item) => item.name === "qq_social").tools[0];
+  assert.match(tool.description, /clearly fictional stories.*Draft requests stay in chat/);
+  const value = "假如闹钟也能请假，周一谁来叫醒它？";
+  assert.equal(mapQqNativeToolToCommand("qq_social", "act", { action: "qzone_publish", value }), "/发动态 " + value);
 });
 
 test("cards: dice, music search and contact shares are bounded real sends", async () => {

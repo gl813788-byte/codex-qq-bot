@@ -143,7 +143,7 @@ test("fresh expressions rotate per message and skip worn-out and just-used ones"
     overused: { words: [{ term: "在呢" }], openers: [{ term: "那我" }], endings: [] },
     fresh: [{ term: "赤石", note: "吃苦" }]
   });
-  assert.match(context, /用多了，这轮别再用：在呢、开头“那我”/);
+  assert.match(context, /用多了，可以换换说法：在呢、开头“那我”.*有意呼应时照常用/);
   assert.match(context, /可以换着用的说法.*赤石（吃苦）/);
   assert.equal(formatQqBotExpressionContext({ chat: true }, { fresh: [{ term: "啊这" }] }), "");
 });

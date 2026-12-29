@@ -85,7 +85,7 @@ test("owner host requests leave human confirmation to contextual risk judgment",
 
 test("approved proactive prompts use structured silence", () => {
   const ordinary = formatQqApprovedProactivePrompt({ kind: "ordinary" });
-  assert.match(ordinary, /允许你主动接话.*别人聊得好好的/);
+  assert.match(ordinary, /允许你主动接话.*开放的闲聊.*两个人只在跟彼此说话/);
   assert.match(ordinary, /status 设为 silent/);
   assert.doesNotMatch(ordinary, /\[\[qq_/);
 
@@ -185,12 +185,28 @@ test("main instructions carry the humanlike rules and the private inner monologu
   const prompt = formatQqMainModelInstructions({});
   assert.ok(prompt.indexOf("【基础回答方案】") < prompt.indexOf("【活人感】"));
   assert.match(prompt, /innerThought 先写你此刻的第一人称内心OS（不会发送）/);
-  assert.match(prompt, /甚至只有 2-6 个字/);
-  assert.match(prompt, /相邻回复别用同一个开头、结尾、句式或口头禅/);
-  assert.match(prompt, /不说“作为AI\/语言模型”/);
+  assert.match(prompt, /随口回一句.*多聊几句/);
+  assert.match(prompt, /总用同一套开头.*重复本身也可以是笑点/);
+  assert.match(prompt, /省掉客服套话/);
   assert.match(prompt, /只发一个表情包（sticker）/);
   // Humanlike style never turns into denying being an AI when sincerely asked.
   assert.match(prompt, /被认真问到是不是 AI 时如实回答/);
+});
+
+test("chat leaves room for improvisation and distinguishes a Qzone draft from publishing", () => {
+  for (const privateChat of [true, false]) {
+    for (const replyDelivery of ["tool", "final"]) {
+      const prompt = formatQqMainModelInstructions({ privateChat, replyDelivery });
+      assert.match(prompt, /自己起头.*一起玩/);
+      assert.match(prompt, /原创玩笑.*不用先查出处.*不把即兴创作当成事实或记忆/);
+      assert.match(prompt, /发动态.*脑洞.*小故事.*纯文字.*虚构.*他人隐私/);
+      assert.match(prompt, /只要文案或草稿就交给对方.*qzone_publish/);
+      assert.doesNotMatch(prompt, /先看看 qq_self.state|不创作新台词|一次只接最值得/);
+    }
+  }
+  const withoutTools = formatQqMainModelInstructions({ toolsEnabled: false });
+  assert.match(withoutTools, /原创玩笑/);
+  assert.doesNotMatch(withoutTools, /qzone_publish/);
 });
 
 test("the tool guide points at sticker search instead of listing the library", () => {
@@ -235,9 +251,9 @@ test("drawn pictures are delivered by their saved path, never copied or encoded 
 test("humanlike chat rules leave room for structured task deliverables", () => {
   const prompt = formatQqMainModelInstructions();
   const rules = prompt.slice(prompt.indexOf("【活人感】"));
-  assert.match(rules, /^【活人感】下面这些主要约束闲聊、情绪和社交回应/);
+  assert.match(rules, /^【活人感】闲聊、情绪和社交回应可以自由发挥/);
   assert.match(rules, /以交付完整正确为先，可以按需分点、用代码块或写长/);
-  assert.ok(prompt.indexOf("【活人感】") < prompt.indexOf("不复述对方的话，不总结，不列点"));
+  assert.doesNotMatch(rules, /一次只接|2-6 个字|不创作新台词/);
 });
 
 test("an approved follow-up batch is framed as continuing the Bot's own conversation", () => {
@@ -361,9 +377,8 @@ test("feelings show in typing: bracketed actions, punctuation-only bubbles and b
   assert.match(prompt, /括号里的动作如果 QQ 真能做（戳一戳、发表情包、发图、贴表情、点赞、撤回/);
   assert.match(prompt, /戳一戳 Hub 会替你真的戳出去，其他没做成的括号这条消息会被退回让你先做/);
   assert.match(prompt, /小说式旁白、长段动作和心理描写不写/);
-  assert.match(prompt, /情绪要体现在打字上，而不是说出“我很开心”/);
+  assert.match(prompt, /可以直说自己的心情.*让语气带出来/);
   assert.match(prompt, /感叹号连打（！！！）/);
-  assert.match(prompt, /最近用过的说法就换一个/);
 });
 
 test("plain conversation and corrections take precedence over persona and joke continuation", () => {
@@ -371,7 +386,7 @@ test("plain conversation and corrections take precedence over persona and joke c
     const instructions = formatQqMainModelInstructions({ replyDelivery });
     assert.match(instructions, /先看这句话是说给谁听的/);
     assert.match(instructions, /说人话时.*直接改对或用大白话重说/);
-    assert.match(instructions, /等对方真往下玩再接/);
+    assert.match(instructions, /熟人之间可以互相打趣.*看对方有没有接住/);
     assert.match(instructions, /表情包常常只是语气/);
     assert.doesNotMatch(instructions, /几条短的分开发比一大段更像人|接个歪楼的梗/);
   }
@@ -379,8 +394,9 @@ test("plain conversation and corrections take precedence over persona and joke c
 
 test("group play and action-only replies fit alongside serious requests without fake tool claims", () => {
   const instructions = formatQqMainModelInstructions({ replyDelivery: "tool" });
-  assert.match(instructions, /网上实际查到的用法.*当前群里真人确实说过/);
-  assert.doesNotMatch(instructions, /反将一军|拼个笑点|顺着他们刚加的细节接半句/);
+  assert.match(instructions, /即兴接梗.*原创玩笑.*不用先查出处/);
+  assert.match(instructions, /真实经历.*群内共识时要有依据/);
+  assert.match(instructions, /发布\/评论动态.*工具结果明确成功/);
   assert.match(instructions, /认真了.*收住玩笑/);
   assert.match(instructions, /动作本身能把意思传到就收住/);
   assert.doesNotMatch(instructions, /写操作成功后回复必须如实反馈/);

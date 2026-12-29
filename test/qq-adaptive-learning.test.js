@@ -193,7 +193,7 @@ test("periodically compares human and bot language and replaces old improvements
   assert.ok(signals.group.styleGuidance.length > 0);
   assert.ok(signals.group.styleGuidance.length <= 5);
   assert.equal(signals.group.styleGuidance.includes("这是一条应被替换的旧规则"), false);
-  assert.ok(signals.group.styleGuidance.some((item) => item.includes("闲聊先压到")));
+  assert.ok(signals.group.styleGuidance.some((item) => item.includes("聊得投机时自然展开")));
   assert.ok(signals.group.styleGuidance.some((item) => item.includes("模板式开头")));
   assert.equal(
     Date.parse(signals.group.nextStyleReviewAt) - Date.parse(signals.group.lastStyleReviewAt),
