@@ -131,6 +131,7 @@ export function createInitialState({
       startedAt,
       oneBot: {
         ok: false,
+        starting: false,
         lastCheckedAt: null,
         lastError: null,
         selfId: null,

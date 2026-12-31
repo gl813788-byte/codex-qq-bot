@@ -229,6 +229,12 @@ OneBot API:      http://127.0.0.1:3000
 - Hub 没有 token 时只接受真实回环连接；容器跨网络命名空间时应配置 token 和明确地址，不能关闭校验。
 - 扫码完成后必须重新检查 `/get_login_info`，再启用/连接 QQ 通道。
 
+Hub 比 QQ 协议端先启动。首次连接时，端口拒绝连接或发生临时网络错误，仪表盘会显示“正在连接 QQ”，`/api/maintenance` 返回 `oneBot.starting=true`、`ok=false`。Hub 每 3 秒自动复查，最多等到启动后 45 秒。首次上线后不再使用这个等待期。超时或连接重置时，只读检查会再试一次。明确离线、账号无效、认证失败都会立即报告异常。
+
+本项目的 LLBot 扩展通过 `get_remote_contact_status` 读取当前在线状态、账号和协议端保存的昵称，避免每次检查都联网查昵称。外部修改的昵称可能稍后才同步。全局控制器可以用 `node "$HUB_DIR/scripts/onebot-status.mjs" --wait=45` 等待就绪，传入与 Hub 相同的 `ONEBOT_API_BASE`、`CODEX_REMOTE_CONTACT_QQ_PLATFORM` 和访问令牌环境变量。加 `--details` 查看登录账号和版本。若 QQ 提示身份验证失败，需在 LLBot 重新登录。
+
+不同 PRoot 会话可能看不到同一个 screen 套接字或工作目录。本机控制器会核对 Node 入口、父进程 screen 启动参数和项目路径。停止 Hub 后，应确认其 API 已不再监听。
+
 ### 本机 LLBot 自动更新
 
 仅在全局 `ncc help` 列出 `llbot-update` 时使用。控制器通过 `CODEX_REMOTE_CONTACT_LLBOT_UPDATE_CONTROLLER` 接入 Hub 定时任务。首次使用执行 `ncc llbot-update on`，关闭用 `off`。用 `ncc llbot-update status` 查看版本、上次检查、待更新项目和回滚目录。`check` 只查版本，`apply` 立即尝试安装，仍会检查账号和回复队列。

@@ -259,6 +259,7 @@ The QQ bot is also a working Agent, so by default every native Codex feature and
 | `CODEX_REMOTE_CONTACT_LLBOT_UPDATE_CONTROLLER` | empty | Absolute path of a trusted local controller supporting `llbot-update auto`. Only used with an explicit `llbot` backend. The controller stores the on/off switch. |
 | `CODEX_REMOTE_CONTACT_ONEBOT_TOKEN` | empty | Compatible token name |
 | `CODEX_REMOTE_CONTACT_ONEBOT_TIMEOUT_MS` | `10000` | API timeout, bounded 1–30 seconds |
+| `CODEX_REMOTE_CONTACT_ONEBOT_HEALTH_TTL_MS` | `15000` | Cache a successful OneBot check for 5–60 seconds. Pending and failed checks are cached for at most 3 seconds. Manual checks bypass the cache. |
 | `CODEX_REMOTE_CONTACT_ONEBOT_MAX_CONCURRENCY` | `8` | Active webhooks, bounded 1–32; a slot covers parsing and remembering one event, and the judgment and reply continue after the protocol side is answered |
 | `CODEX_REMOTE_CONTACT_ONEBOT_MAX_PENDING` | `32` | Pending webhooks, bounded 0–256 |
 

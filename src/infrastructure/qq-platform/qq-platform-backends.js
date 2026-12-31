@@ -200,6 +200,7 @@ const llbot = Object.freeze({
     fetchCustomFaces: { action: "fetch_custom_face" },
     // Added by this project's LLBot plugin (modules/llbot-extensions); without
     // it LLBot answers 404 and the client reports them as unsupported.
+    getLoginStatus: { action: "get_remote_contact_status" },
     getMiniAppArk: { action: "get_mini_app_ark" },
     addCustomFace: { action: "add_custom_face" },
     getFriendRequests: { action: "get_friend_requests" },

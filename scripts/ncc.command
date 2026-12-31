@@ -247,6 +247,13 @@ search_config() {
   log "Tavily key：$(mask_secret "$tavily_key")"
 }
 
+# These checks can target a newly typed URL. Keep credentials from the
+# current shell out of the unauthenticated setup probe.
+probe_onebot() {
+  ONEBOT_API_BASE="$1" ONEBOT_ACCESS_TOKEN="" CODEX_REMOTE_CONTACT_ONEBOT_TOKEN="" \
+    node "$SCRIPT_DIR/onebot-status.mjs" "${@:2}"
+}
+
 show_status() {
   ensure_settings
   printf '\nCodex QQ Bot 状态\n'
@@ -262,7 +269,7 @@ show_status() {
   local onebot_base
   onebot_base="$(grep '^export ONEBOT_API_BASE=' "$LOCAL_ENV_FILE" 2>/dev/null | tail -n 1 | sed 's/^export ONEBOT_API_BASE=//; s/^'\''//; s/'\''$//' || true)"
   [ -n "$onebot_base" ] || onebot_base="$ONEBOT_API_BASE_DEFAULT"
-  if command -v curl >/dev/null 2>&1 && curl -fsS --max-time 2 "${onebot_base%/}/get_login_info" >/dev/null 2>&1; then
+  if probe_onebot "$onebot_base" >/dev/null 2>&1; then
     printf '可连接（%s）\n' "$onebot_base"
   else
     printf '不可连接（%s）\n' "$onebot_base"
@@ -388,10 +395,10 @@ qq_menu() {
   read -r onebot_base || true
   onebot_base="${onebot_base:-$ONEBOT_API_BASE_DEFAULT}"
   set_env_value "ONEBOT_API_BASE" "$onebot_base"
-  if command -v curl >/dev/null 2>&1 && curl -fsS --max-time 2 "${onebot_base%/}/get_login_info" >/tmp/gpt-qq-bot-onebot.json 2>/dev/null; then
+  local login_status
+  if login_status="$(probe_onebot "$onebot_base" --details 2>/dev/null)"; then
     log "OneBot 可以连接："
-    cat /tmp/gpt-qq-bot-onebot.json
-    rm -f /tmp/gpt-qq-bot-onebot.json
+    printf '%s\n' "$login_status"
   else
     log "暂时连不上 OneBot。请先启动 NapCat/LLBot 并登录 QQ，然后再运行 ncc。"
   fi

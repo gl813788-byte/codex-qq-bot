@@ -3,6 +3,7 @@
 // Adds OneBot 11 actions that LLBot's own OneBot plugin lacks but the Hub
 // uses (with NapCat-compatible names and payloads), built on LLBot's NTQQ
 // protocol services:
+//   get_remote_contact_status  live login state and identity without a profile lookup
 //   get_mini_app_ark       signed Bilibili/Weibo mini-app cards
 //   add_custom_face        add a local picture to the account's favorites
 //   get_friend_requests    pending ordinary friend requests (incoming)
@@ -61,6 +62,13 @@ export function apply(ctx) {
 
 export function createActions(ctx) {
   return [
+    // LLBot's get_login_info refreshes the nickname over the network and
+    // may return a cached UIN after disconnect. Read one protocol snapshot.
+    defineAction("get_remote_contact_status", () => {
+      const self = ctx.qqProtocol.selfInfo;
+      if (self?.online !== true) return { online: false };
+      return { online: true, user_id: qqId(self.uin), nickname: text(self.nick, 80) };
+    }),
     defineAction("get_mini_app_ark", (payload) => getMiniAppArk(ctx, payload)),
     defineAction("add_custom_face", (payload) => addCustomFace(ctx, payload)),
     defineAction("get_friend_requests", (payload) => getFriendRequests(ctx, payload)),

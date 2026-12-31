@@ -225,6 +225,12 @@ Reverse HTTP target: http://127.0.0.1:3789/api/onebot/event
 - Without a token, Hub accepts only actual loopback connections. Cross-namespace containers should use an explicit address and token, not disabled validation.
 - After QR login, check `/get_login_info` again before enabling or connecting the QQ channel.
 
+The Hub starts before the QQ service. On initial connection refusal or a transient transport error, the dashboard shows “Connecting to QQ” and `/api/maintenance` reports `oneBot.starting=true` with `ok=false`. The Hub rechecks every 3 seconds until 45 seconds after startup. This grace period ends at the first successful connection. The read-only probe retries a timeout or dropped socket once. An explicit offline status, invalid account or authentication failure is reported immediately.
+
+The LLBot extension reads current online state, account ID and the protocol's existing nickname through `get_remote_contact_status`, avoiding a remote nickname lookup on every check. Nickname changes made elsewhere may take time to appear. A machine controller can wait for readiness with `node "$HUB_DIR/scripts/onebot-status.mjs" --wait=45` using the Hub's `ONEBOT_API_BASE`, `CODEX_REMOTE_CONTACT_QQ_PLATFORM` and access token environment variables. Add `--details` to show the login and version. If QQ rejects the session, sign in again through LLBot.
+
+When two PRoot sessions cannot see the same screen socket or working directory, the local controller checks the Node entry point and parent screen launch arguments against the project path. After stopping the Hub, confirm that its API is no longer listening.
+
 ### Local LLBot automatic updates
 
 Use this only when the global `ncc help` lists `llbot-update`. The controller connects to the Hub's periodic tasks via `CODEX_REMOTE_CONTACT_LLBOT_UPDATE_CONTROLLER`. Use `ncc llbot-update on` to enable updates and `off` to disable them. Use `ncc llbot-update status` for versions, last check, pending updates and the rollback directory. `check` only checks versions. `apply` attempts installation immediately and still checks the account and reply queue.
