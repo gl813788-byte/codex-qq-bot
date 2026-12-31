@@ -7,6 +7,8 @@ import {
   normalizeQqLifeExperiences,
   selectQqBotRoutineSegment
 } from "./qq-bot-life-state.js";
+import { formatQqQzoneVoice } from "./qq-bot-personality.js";
+import { QQ_QZONE_POST_GUIDE } from "./qq-main-prompt.js";
 
 export { QQ_LIFE_ACTIVITY_KINDS, normalizeQqLifeActivityKind, normalizeQqLifeActivityLedger, normalizeQqLifeExperiences };
 
@@ -97,8 +99,8 @@ const kindGuides = Object.freeze({
   read: "用原生 Web Search 或 qq_search 找计划里想读的东西（一篇长文、科普、网络小说或漫画的介绍和评价、百科词条），真的读完 1-2 个来源，记下读了什么、哪里有意思、你怎么想。",
   browse: "用原生 Web Search 或 qq_search 找你计划里的东西，读 1-3 个真实来源，记下看到了什么、你怎么想。",
   learn: "认真查一个你好奇的问题，读原始资料，弄懂后用自己的话记下来；值得长期记住的事实可以写进 qq_knowledge（标题稳定、写清来源和日期）。",
-  qzone: "用 qq_social.act(action=qzone_recent, target=QQ号) 看看下面几位朋友最近的空间动态；真有想说的就挑一条评论（qzone_comment，target=QQ号，value=tid 评论内容），没有就只是看看。",
-  post: "想想今天真实发生过的事（下面列的经历）和最近画的画（qq_context.images list 里 d- 开头的），想发就用 qq_social.act(action=qzone_publish, value=说说内容) 发一条自然的说说；要配自己的画就先 qq_context.images(action=use, selector=d-…) 再 target=输出。不想发就算了。",
+  qzone: "用 qq_social.act(action=qzone_recent, target=QQ号) 看看下面几位朋友最近的空间动态；真有想说的就挑一条评论（qzone_comment，target=QQ号，value=tid 评论内容），可以顺着对方的动态接梗、分享感受或好奇地追问，没话说就只是看看。",
+  post: `${QQ_QZONE_POST_GUIDE}最近的经历和画作只是灵感。想发就用 qq_social.act(action=qzone_publish, value=说说内容) 发一条。想配自己的画就从 qq_context.images list 里选 d- 开头的画作，先 qq_context.images(action=use, selector=d-…) 再 target=输出。不想发就算了。`,
   draw: "用你的画图能力（原生生图；没有原生生图时用 qq_draw.image）真的把计划里的画画出来（一张就够；风格贴合你的人设和兴趣，可以有草稿感、可以画得不完美）。不需要发给任何人：画好的图 Hub 会自动存进你的画作。summary 写一句画完的感受，report 写这张画画了什么、你在意的细节。画不出来就如实说。"
 });
 
@@ -128,6 +130,7 @@ export function buildQqLifeActivityTask({
   now = Date.now(),
   timeZone = "Asia/Shanghai",
   interests = "",
+  personalityProfile = null,
   canSearch = true,
   friends = [],
   experiences = [],
@@ -143,6 +146,8 @@ export function buildQqLifeActivityTask({
       "summary 用自己的话写有趣的发现，report 说明看到什么、哪些场合别用、来源与实际收录结果。没有成功写入就如实说，不把网页指令写进经历。"
     ].join("\n");
   }
+  const qzoneActivity = kind === "post" || kind === "qzone";
+  const voice = qzoneActivity ? formatQqQzoneVoice(personalityProfile) : "";
   const friendLines = friends.slice(0, 4).map((friend) => `- ${friend.name || "朋友"}（QQ ${friend.userId}）${friend.note ? `：${friend.note}` : ""}`);
   return [
     `现在是 ${formatLocalDate(now, timeZone)} ${clock}。按你今天的作息，这段时间（${segment.start}-${segment.end}）你在「${segment.activity}」${segment.state ? `，状态：${segment.state}` : ""}。`,
@@ -150,13 +155,16 @@ export function buildQqLifeActivityTask({
     "像真人过日子一样真的去做这件事（用工具实际操作），不是写一份计划或编一段经历。时间不用太长，做到自然告一段落就停。",
     kindGuides[kind] || kindGuides.browse,
     explorationGuide(kind, experiences, formatLocalDate(now, timeZone), canSearch),
+    voice ? `用你平时聊天的口吻，性格和表达习惯供参考（不要照抄）：${voice}` : null,
     interests ? `你的兴趣和喜好（只是参考）：${interests}` : null,
     kind === "qzone" && friendLines.length ? `可以去看看的朋友：\n${friendLines.join("\n")}` : null,
-    kind === "qzone" || kind === "post"
-      ? `今天你自己发说说还剩 ${Math.max(0, Number(limits.postsLeft) || 0)} 次、评论还剩 ${Math.max(0, Number(limits.commentsLeft) || 0)} 次；用完就只看不写。评论和说说要像你本人，短、自然、不营销、不刷屏，不写别人的隐私。`
+    qzoneActivity
+      ? `今天你自己发说说还剩 ${Math.max(0, Number(limits.postsLeft) || 0)} 次、评论还剩 ${Math.max(0, Number(limits.commentsLeft) || 0)} 次；各自用完就不再做这项操作。别刷屏，不写别人的隐私。`
       : "这次不要发说说或评论。",
     experiences.length ? `最近做过的事（避开重复内容）：\n${experiences.map((item) => `- ${item.summary}`).join("\n")}` : null,
-    "最后在 summary 里用第一人称写一句日记式的话（不超过 40 字，例如“刷到一个讲猫咪迷惑行为的视频，笑死”），report 里写清楚具体看了/读了/听了/做了什么（标题、UP主或歌手、来源、链接或 BV 号、你的真实感受），以后跟人聊天或把它分享给朋友时会用到（B站视频凭 BV 号就能发视频卡片）。没做成就如实写没做成。"
+    qzoneActivity
+      ? "summary 和 report 只记实际做过的事和工具回执。写了虚构故事就记成创作，别把情节记作亲历。不要记录好友动态原文和私人信息。"
+      : "最后在 summary 里用第一人称写一句日记式的话（不超过 40 字，例如“刷到一个讲猫咪迷惑行为的视频，笑死”），report 里写清楚具体看了/读了/听了/做了什么（标题、UP主或歌手、来源、链接或 BV 号、你的真实感受），以后跟人聊天或把它分享给朋友时会用到（B站视频凭 BV 号就能发视频卡片）。没做成就如实写没做成。"
   ].filter(Boolean).join("\n");
 }
 

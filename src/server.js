@@ -1204,11 +1204,11 @@ function defaultQqProactiveInterestPreset() {
     dislikes: [
       "普通寒暄和短反应",
       "两个人互相聊天",
-      "没有明确问 bot 的生活碎碎念",
+      "已自然收尾的对话",
       "重复道歉、解释自己为什么出现"
     ],
     style: [
-      "像群友自然接话，默认一句话",
+      "像群友自然接话，长短随兴",
       "少叫主人，除非正在直接回应主人或管理命令",
       "不说自己刚探头、醒着、冒泡",
       "不做客服式结尾，不问还能不能帮忙"
@@ -15439,6 +15439,7 @@ async function maybeStartQqLifeActivity() {
       segment: due.segment,
       canSearch: state.qq.webLookup.enabled,
       interests: formatQqSelfPersonaContext(state.qq.selfPersona, { interestOnly: true }).slice(0, 600),
+      personalityProfile: state.qq.personality.profile,
       friends: collectQqLifeQzoneFriends(),
       experiences: state.qq.botLife.experiences.slice(-8),
       limits: {

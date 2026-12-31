@@ -317,7 +317,7 @@ export function formatQqBotExpressionContext(plan = {}, { overused = null, fresh
     ...(overused?.openers || []).map((item) => `开头“${item.term}”`),
     ...(overused?.endings || []).map((item) => `结尾“${item.term}”`)
   ];
-  if (worn.length) lines.push(`- 你最近在这里用多了，这轮别再用：${worn.join("、")}；别只换词又重复同一个梗。`);
+  if (worn.length) lines.push(`- 你最近在这里用多了，可以换换说法：${worn.join("、")}。接龙或有意呼应时照常用。`);
   const freshItems = (Array.isArray(fresh) ? fresh : []).filter((item) => item?.term);
   if (worn.length && freshItems.length) {
     lines.push(`- 可以换着用的说法（语境对得上再用，别硬塞）：${freshItems.map((item) => item.note ? `${item.term}（${item.note}）` : item.term).join("、")}。`);

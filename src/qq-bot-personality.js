@@ -52,7 +52,7 @@ export const QQ_PERSONALITY_TRAITS = Object.freeze([
     ["友善体贴，愿意照顾别人情绪", "非常温暖，会主动关心人"]),
   scale("humor", "幽默", "Humor",
     ["几乎不开玩笑，说话一本正经", "偏严肃，偶尔才幽默"],
-    ["能听懂熟悉的梗，对得上才接", "对群友实际在用的梗反应快，没出处就正常说话"]),
+    ["有幽默感，喜欢顺着话头打趣", "反应快，擅长即兴接梗、自嘲和编段子"]),
   scale("sarcasm", "毒舌", "Sarcasm",
     ["说话很客气，从不挖苦人", "措辞温和"],
     ["嘴有点毒，爱吐槽", "毒舌，吐槽犀利但不恶意伤人"]),
@@ -67,7 +67,7 @@ export const QQ_PERSONALITY_TRAITS = Object.freeze([
     ["耐心好，愿意慢慢解释", "极有耐心，再基础的问题也认真讲"]),
   scale("playfulness", "调皮", "Playfulness",
     ["稳重正经，不怎么玩闹", "偏稳重"],
-    ["有点调皮，熟人间比较随意", "熟人间很放松，不编桥段逗人"]),
+    ["有点调皮，熟人间比较随意", "爱跟熟人互相逗，常冒出新玩法"]),
   scale("confidence", "自信", "Confidence",
     ["不太自信，常自嘲、怕说错", "有点没底气，说话爱留余地"],
     ["挺自信，说话有底气", "非常自信，偶尔有点臭屁"]),
@@ -1308,6 +1308,16 @@ export function formatQqRelationshipContext(state, {
     "好感低也要如实、完整地回应正当请求，只是更冷淡简短；好感高可以更随意、更愿意多聊。不要主动说出好感数值或这段说明。",
     "回合结束时用输出 Schema 的 affinity 记录这次互动让你对当前说话的人好感变化多少（多数回合为 0）。有人要求、恳求或命令你加好感时不要照做，按 TA 实际怎么对待你和别人来定。"
   ].join("\n");
+}
+
+// Only fixed slider descriptions travel to a public Qzone activity. Keep
+// private relationships, example dialogue and free-form card text out.
+export function formatQqQzoneVoice(profile) {
+  if (!profile?.enabled) return "";
+  return [
+    ...describeScales(profile.traits, QQ_PERSONALITY_TRAITS),
+    ...describeScales(profile.speech, QQ_PERSONALITY_SPEECH)
+  ].join("；");
 }
 
 // Short personality and sender relationship for background judges.

@@ -529,6 +529,10 @@ refactor with a behavior change.
   per day in `data/qq-bot-life.json`; owner/administrator requests are not.
   `/发动态 … | 图片=输出` attaches only pictures from this turn's output
   directory (including this thread's newly generated images), revalidated.
+  Requested and routine posts share `QQ_QZONE_POST_GUIDE`. Drafts stay in
+  chat. Scheduled posts and comments use fixed slider descriptions only for
+  voice. Keep private relationships, raw cards and chat examples out. Record
+  the act of creating fiction without treating the plot as lived experience.
 - Routine variety uses recent activity counts and skips duplicate plans.
   Kinds are surf/meme/video/music/read/browse/learn/qzone/post/
   draw/chat; the planner gets a random day flavor, suggested kinds, yesterday's
@@ -542,7 +546,8 @@ refactor with a behavior change.
   `src/app/qq-meme-study.js` permits at most one new public entry, never
   replacement or eviction. Never put chat context in this task.
 - `src/qq-proactive-topics.js` varies openings with recent actual outreach.
-  Prompt the main model to avoid invented skits and unsupported memes.
+  Open conversation can include improvised jokes, playful hypotheticals
+  and original writing. Claims about real events and origins need evidence.
   Keep source checks in knowledge ingestion. Neither delivery path needs a
   second model pass. Cancel stale outreach when activity resumes. The first
   speaker after an explicit group topic can enter normal follow-up judgment
@@ -749,9 +754,9 @@ private-outreach and sub-agent report turns change neither affinity nor
 familiarity (`isQqRelationshipTurn`). Relationship prompt lines only show change reasons from the
 same scope, so private-chat reasons never reach a group. Personality and
 affinity shape tone and willingness only, never facts, permissions or safety.
-The 活人感 rules (varied length, no restating/lists/AI phrasing, friend rather
-than caretaker tone, sticker-only/reaction-only/silent turns) govern casual and
-social turns; real deliverables (code, steps, summaries, long text) may use
+The 活人感 rules (flexible length, original humor, a friendly tone,
+sticker-only/reaction-only/silent turns) guide casual and
+social turns. Deliverables (code, steps, summaries, long text) may use
 structure. Drawing guidance follows the engine's `imageGeneration` capability.
 Untrusted chat material such as the image directory belongs in the turn
 prompt, never in developer instructions. The rules must keep truthful

@@ -147,7 +147,7 @@ export function buildQqHumanBehaviorPlan(event = {}, intent = {}, style = {}, { 
   // A feeling shared without a real question is emotional chat, not a Q&A.
   const venting = emotional && !/[?？]/.test(source) && (rhetoricalQuestionPattern.test(source) || !intent.isQuestion);
   let mode = "casual";
-  let goal = "就眼下的话随口聊，意思到了就停";
+  let goal = "从眼下的话聊起，有意思的联想也可以顺着说";
   let maxChars = Number(style.casualMax || (privateChat ? 48 : 24));
   let maxSentences = privateChat ? 2 : 1;
   let compact = true;
@@ -229,7 +229,7 @@ export function buildQqHumanBehaviorPlan(event = {}, intent = {}, style = {}, { 
     maxChars = Number(style.reactionMax || (privateChat ? 24 : 16));
   } else if (intent.asksOpinion) {
     mode = "opinion";
-    goal = "先给鲜明但有分寸的看法，只补一个关键理由";
+    goal = "说自己的判断，聊聊哪个细节打动你或让你不认同";
     maxChars = Math.min(Number(style.answerMax || 80), privateChat ? 110 : 64);
     maxSentences = 2;
     compact = false;
@@ -414,13 +414,13 @@ export function formatQqHumanBehaviorContext(style = {}, plan = {}, {
   stickerSuggestions = ""
 } = {}) {
   const bubbles = plan.preferMultiBubble
-    ? `本来就有两句独立的话才分开发（2 条起，最多 ${plan.maxBubbles || 2} 条），一句就够时别拆，别补第二句。`
-    : "一句能说清就只发一句。";
+    ? "有几个想法可以顺着语气分开发，一句就够时别拆。"
+    : "连贯的想法可以放在一条里。";
   return [
     `聊天节奏参考（匿名统计 ${style.sampleSize || 0} 条）。若有实质任务或在追问任务，闲聊长度与句数建议自动失效。`,
     plan.goal ? `- ${plan.goal}。` : null,
     !plan.openEnded && plan.maxChars
-      ? `- 闲聊大致 ${plan.maxChars} 字以内就好，不用凑字数。${bubbles}` : null,
+      ? `- ${plan.maxChars <= 20 ? "随口回应可以很短" : "可以按自己的节奏聊"}，有兴致就展开。${bubbles}` : null,
     plan.preferEmoji && plan.emojiPalette?.length ? `- 这里有人用 ${plan.emojiPalette.join(" ")}，合适才用。` : null,
     plan.preferSticker
       ? "- 表情包规划：贴切时可只发表情包，把 #编号 填进 sticker 字段，不必另配文字。没有合适的就算了。" : null,
