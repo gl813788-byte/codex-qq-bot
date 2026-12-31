@@ -463,6 +463,47 @@ input[type="file"]:not([type="checkbox"]) { padding: 6px; }
 input[type="file"]::file-selector-button { margin-right: 10px; padding: 5px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 select { appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 16px) 52%, calc(100% - 11px) 52%; background-size: 5px 5px; background-repeat: no-repeat; cursor: pointer; }
 
+/* Readable values at rest. Only the current field gets a form control. */
+.field.inline-setting {
+  position: relative; align-content: start; gap: 1px; min-width: 0;
+  grid-template-columns: minmax(0, 1fr); touch-action: manipulation;
+}
+.inline-setting > span:first-child { color: var(--muted); font-weight: 500; }
+.inline-setting > .inline-value {
+  display: block; min-width: 0; min-height: 34px; padding: 5px 19px 5px 0;
+  color: var(--text); font-size: 15px; line-height: 24px; font-weight: 550;
+  font-variant-numeric: tabular-nums; white-space: pre-wrap; overflow-wrap: anywhere;
+  border-radius: var(--radius-xs); transition: color .15s, background .15s, box-shadow .15s;
+}
+.inline-setting > textarea + .inline-value { font-size: 14px; font-weight: 450; }
+.inline-setting .inline-value.empty { color: var(--faint); font-weight: 400; }
+.inline-setting:has(.inline-value[aria-disabled="false"]:not([hidden])) {
+  cursor: pointer; -webkit-user-select: none; user-select: none;
+}
+.inline-value[aria-disabled="false"] { position: relative; cursor: pointer; }
+.inline-value[aria-disabled="false"]::after {
+  content: ""; position: absolute; right: 3px; top: 10px; width: 4px; height: 12px;
+  background: linear-gradient(currentColor 0 15%, transparent 15% 25%, currentColor 25%);
+  clip-path: polygon(0 0, 100% 0, 100% 85%, 50% 100%, 0 85%);
+  border-radius: 1px; transform: rotate(42deg); opacity: 0;
+}
+.inline-setting:is(:hover, :focus-within) .inline-value[aria-disabled="false"] {
+  color: var(--accent-text); background: var(--accent-soft); box-shadow: 0 0 0 4px var(--accent-soft);
+}
+.inline-setting:is(:hover, :focus-within) .inline-value::after { opacity: .78; }
+.inline-setting :is(input, textarea, select) { min-height: 34px; padding-block: 5px; font-size: 15px; }
+.inline-setting textarea { field-sizing: content; min-height: 64px; max-height: 55vh; }
+.inline-setting [aria-invalid="true"] { border-color: var(--bad); }
+.tuning-grid .inline-value { font-size: 16px; }
+@media (max-width: 600px) {
+  .tuning-grid .inline-setting, .ai-engine-group .inline-setting {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px; align-items: center;
+  }
+  .tuning-grid .inline-value, .ai-engine-group .inline-value { text-align: right; padding-right: 0; }
+  :is(.tuning-grid, .ai-engine-group) .inline-value::after { display: none; }
+  .inline-setting :is(input, select, textarea) { font-size: 16px; }
+}
+
 .switch { position: relative; display: inline-flex; flex: none; width: 40px; height: 24px; }
 .switch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
 .switch input:disabled { cursor: not-allowed; }
@@ -751,14 +792,20 @@ select { appearance: none; padding-right: 32px; background-image: linear-gradien
 .toggle-card > span:first-child { display: grid; gap: 4px; min-width: 0; }
 .toggle-card strong { font-size: 13.5px; }
 .toggle-card small { color: var(--muted); font-size: 12px; line-height: 1.5; }
-.tuning-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; }
+.tuning-grid { padding-block: 16px; border-block: 1px solid var(--border); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (min-width: 1181px) {
+  .tuning-grid:has([data-judge-subscription]:not([hidden]), [data-judge-custom]:not([hidden]), #botJudgeModelCustomField:not([hidden])) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 .save-state { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.save-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent); }
+.save-state::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent); }
+.save-state.saved { color: var(--ok-text); }
 .save-state.dirty { color: var(--warn-text); }
 .save-state.dirty::before { background: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 20%, transparent); }
 .save-state.saving::before { background: var(--busy); box-shadow: none; animation: blink 1s infinite; }
-.save-state.error { color: var(--bad-text); }
+.save-state.error { color: var(--bad-text); white-space: normal; }
 .save-state.error::before { background: var(--bad); }
 
 .info-block { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); min-width: 0; }

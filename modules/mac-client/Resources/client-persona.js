@@ -42,7 +42,7 @@ const personaTranslations = {
     affinityMaxDelta: "每轮最大变化", affinityDailyCap: "每人每日上限", affinityHalfLife: "淡化半衰期（天，0 不衰减）", affinityOwnerFloor: "主人好感下限",
     affinityReveal: "允许用户查看自己的好感度", affinityRevealHint: "关闭后普通用户发送 /好感度 只会得到一句玩笑。",
     personaPreview: "提示词预览", personaPreviewHint: "保存后主模型实际看到的人格与关系段落（关系示例取好感最高的人）。",
-    revertChanges: "撤销修改", savePersona: "保存人格", personaSaved: "人格已保存", saveSectionPersona: "人格", saveSectionPreset: "兴趣偏好", saveSectionAi: "模型设置", saveSectionIdentity: "身份设置", presetApplied: "已套用预设：{name}", presetCustom: "自定义",
+    personaSaved: "人格已保存", saveSectionPersona: "人格", saveSectionPreset: "兴趣偏好", saveSectionAi: "模型设置", saveSectionIdentity: "身份设置", presetApplied: "已套用预设：{name}", presetCustom: "自定义",
     personaPreviewEmpty: "核心人格未启用或没有任何非中性的设定。",
     relationships: "好感与关系", relationshipsHint: "Bot 对每个人的好感、熟悉度、称呼与印象。点击一行可编辑或锁定。",
     peopleSearch: "搜索名字、QQ 号、称呼或印象", affinityLevel: "好感等级", sortBy: "排序", sortAffinity: "按好感", sortFamiliarity: "按熟悉度", sortRecent: "按最近互动",
@@ -83,13 +83,13 @@ const personaTranslations = {
     diagJudgeSubscription: "订阅凭据：本机 CLI 登录",
     interestTest: "测试兴趣模型", interestTestPlaceholder: "测试消息（可选）", interestTesting: "正在测试…（订阅模型约需 10-20 秒）",
     interestTestOk: "{provider} · {model} · {duration}", interestTestReply: "会接话", interestTestSilent: "不接话", interestTestFailed: "测试失败：{reason}",
-    interestTestDirty: "先保存设置，测试使用已保存的配置。", interestScore: "兴趣 {value}",
+    interestTestDirty: "还有未保存的设置，请先点右上角同步。", interestScore: "兴趣 {value}",
     interestPresetHeading: "兴趣偏好", interestPresetHint: "人设学习完成前，兴趣模型按这里判断 Bot 喜欢和不喜欢什么；每行一条。",
     wakeWordsTitle: "兴趣唤醒词", wakeWordsHint: "群聊命中时立即判断是否接话。每行一个词，每栏最多 32 个，更新人设时保留设置。",
-    wakeFollow: "跟随 QQ 昵称（{name}）", wakeCustom: "自定义唤醒词", wakeIgnored: "忽略自动学到的词", wakeActive: "查看生效中的词", wakeSave: "保存唤醒词",
-    presetLikes: "感兴趣", presetDislikes: "不感兴趣", presetStyle: "接话风格提示", savePreset: "保存兴趣偏好", presetSaved: "兴趣偏好已保存",
+    wakeFollow: "跟随 QQ 昵称（{name}）", wakeCustom: "自定义唤醒词", wakeIgnored: "忽略自动学到的词", wakeActive: "查看生效中的词",
+    presetLikes: "感兴趣", presetDislikes: "不感兴趣", presetStyle: "接话风格提示", presetSaved: "兴趣偏好已保存",
     aiSettings: "主模型", aiSettingsHint: "QQ 回复使用的模型与推理参数，保存后下一轮生效。", refreshModels: "刷新模型列表", reasoningSummary: "推理摘要",
-    codexPersonality: "Codex 人格", serviceTier: "服务档位", saveAiSettings: "保存模型设置", aiSettingsSaved: "模型设置已保存", defaultTier: "默认",
+    codexPersonality: "Codex 人格", serviceTier: "服务档位", aiSettingsSaved: "模型设置已保存", defaultTier: "默认",
     aiClaudeGroup: "Claude Code", aiCodexGroup: "Codex", aiActiveEngine: "当前引擎", aiStandbyEngine: "未使用",
     aiRoutingGroup: "闲聊路由", aiRoutingNote: "留空跟随主模型。模型和思考强度都相同时跳过选档。两档有区别时，群聊主动接话同时选档，私聊和 @ 消息在本地识别寒暄。拿不准时用主模型。",
     aiBackgroundGroup: "后台任务", aiBackgroundClaudeModel: "Claude 模型", aiBackgroundCodexModel: "Codex 模型",
@@ -106,7 +106,7 @@ const personaTranslations = {
     modelsUnavailable: "读取模型列表失败：{error}",
     identitySettings: "身份与权限", identitySettingsHint: "名字、称呼和谁能管理 Bot；仅本机可修改。", assistantName: "Bot 名字", ownerLabel: "对主人的称呼",
     assistantMentions: "唤醒别名", commaSeparated: "用逗号分隔", ownerIds: "主人 QQ", adminIds: "管理员 QQ", idListHint: "空格或逗号分隔",
-    saveIdentity: "保存身份设置", identitySaved: "身份设置已保存", identityRemoteOnly: "身份与权限只能在运行 Hub 的这台设备上修改。",
+    identitySaved: "身份设置已保存", identityRemoteOnly: "身份与权限只能在运行 Hub 的这台设备上修改。",
     bannedUsers: "封禁名单", noBans: "没有被封禁的人。", unban: "解除封禁", unbanned: "已解除封禁", bannedUntil: "到 {time}",
     commandPermissions: "指令开放范围", commandPermissionsHint: "打开后普通群友也能使用该指令；主人和管理员始终可用。", commandFixed: "固定",
     commandUsers: "另有 {count} 人单独授权", commandSaved: "指令权限已更新",
@@ -153,7 +153,7 @@ const personaTranslations = {
     affinityMaxDelta: "Max change per turn", affinityDailyCap: "Daily cap per person", affinityHalfLife: "Fade half-life (days, 0 = never)", affinityOwnerFloor: "Owner floor",
     affinityReveal: "Users may see their own affinity", affinityRevealHint: "When off, /好感度 only gets a joke from ordinary users.",
     personaPreview: "Prompt preview", personaPreviewHint: "What the main model sees after saving (the relationship example uses the top person).",
-    revertChanges: "Revert", savePersona: "Save persona", personaSaved: "Persona saved", saveSectionPersona: "persona", saveSectionPreset: "interest preferences", saveSectionAi: "model settings", saveSectionIdentity: "identity settings", presetApplied: "Applied preset: {name}", presetCustom: "Custom",
+    personaSaved: "Persona saved", saveSectionPersona: "persona", saveSectionPreset: "interest preferences", saveSectionAi: "model settings", saveSectionIdentity: "identity settings", presetApplied: "Applied preset: {name}", presetCustom: "Custom",
     personaPreviewEmpty: "The core personality is off or has no non-neutral settings.",
     relationships: "Affinity & relationships", relationshipsHint: "How the Bot feels about each person. Click a row to edit or lock it.",
     peopleSearch: "Search name, QQ, nickname or tags", affinityLevel: "Affinity level", sortBy: "Sort", sortAffinity: "By affinity", sortFamiliarity: "By familiarity", sortRecent: "By recent contact",
@@ -194,13 +194,13 @@ const personaTranslations = {
     diagJudgeSubscription: "Credential: local CLI login",
     interestTest: "Test interest model", interestTestPlaceholder: "Test message (optional)", interestTesting: "Testing… (subscription models take 10-20 s)",
     interestTestOk: "{provider} · {model} · {duration}", interestTestReply: "would reply", interestTestSilent: "would stay quiet", interestTestFailed: "Test failed: {reason}",
-    interestTestDirty: "Save first; the test uses the saved settings.", interestScore: "Interest {value}",
+    interestTestDirty: "Use Sync at the top right to save pending changes before testing.", interestScore: "Interest {value}",
     interestPresetHeading: "Interest preferences", interestPresetHint: "Until the persona is learned, the interest model uses these likes and dislikes. One per line.",
     wakeWordsTitle: "Interest triggers", wakeWordsHint: "A match prompts a group interest check. Enter one term per line, up to 32 per list. Persona refreshes preserve these settings.",
-    wakeFollow: "Follow QQ nickname ({name})", wakeCustom: "Custom triggers", wakeIgnored: "Ignore learned terms", wakeActive: "Show active triggers", wakeSave: "Save triggers",
-    presetLikes: "Interested in", presetDislikes: "Not interested in", presetStyle: "Chiming-in style hints", savePreset: "Save preferences", presetSaved: "Preferences saved",
+    wakeFollow: "Follow QQ nickname ({name})", wakeCustom: "Custom triggers", wakeIgnored: "Ignore learned terms", wakeActive: "Show active triggers",
+    presetLikes: "Interested in", presetDislikes: "Not interested in", presetStyle: "Chiming-in style hints", presetSaved: "Preferences saved",
     aiSettings: "Main model", aiSettingsHint: "Model and reasoning settings for QQ replies; applies from the next turn.", refreshModels: "Refresh models", reasoningSummary: "Reasoning summary",
-    codexPersonality: "Codex personality", serviceTier: "Service tier", saveAiSettings: "Save model settings", aiSettingsSaved: "Model settings saved", defaultTier: "Default",
+    codexPersonality: "Codex personality", serviceTier: "Service tier", aiSettingsSaved: "Model settings saved", defaultTier: "Default",
     aiClaudeGroup: "Claude Code", aiCodexGroup: "Codex", aiActiveEngine: "Active engine", aiStandbyEngine: "Not in use",
     aiRoutingGroup: "Small talk routing", aiRoutingNote: "Blank fields follow the main settings. Matching model and effort skip routing. Otherwise the group interest check also picks a tier, and direct chats and mentions use local greeting detection. Unclear requests use the main model.",
     aiBackgroundGroup: "Background tasks", aiBackgroundClaudeModel: "Claude model", aiBackgroundCodexModel: "Codex model",
@@ -217,7 +217,7 @@ const personaTranslations = {
     modelsUnavailable: "Could not load models: {error}",
     identitySettings: "Identity & roles", identitySettingsHint: "Names and who controls the Bot; editable only on this machine.", assistantName: "Bot name", ownerLabel: "Owner title",
     assistantMentions: "Wake aliases", commaSeparated: "Comma separated", ownerIds: "Owner QQ", adminIds: "Admin QQ", idListHint: "Space or comma separated",
-    saveIdentity: "Save identity", identitySaved: "Identity saved", identityRemoteOnly: "Identity and roles can only be changed on the device running the Hub.",
+    identitySaved: "Identity saved", identityRemoteOnly: "Identity and roles can only be changed on the device running the Hub.",
     bannedUsers: "Banned users", noBans: "Nobody is banned.", unban: "Unban", unbanned: "Unbanned", bannedUntil: "until {time}",
     commandPermissions: "Command access", commandPermissionsHint: "Turn on to let ordinary members use a command; owners and admins always can.", commandFixed: "Fixed",
     commandUsers: "{count} more people granted individually", commandSaved: "Command access updated",
@@ -312,7 +312,10 @@ async function refreshInterestModels({ quiet = true, refresh = false } = {}) {
   try {
     personaUi.interestModels = await api(`/api/qq/interest-models${refresh ? "?refresh=1" : ""}`, {}, { key: "interest-models" });
     personaUi.lastFetch.models = Date.now();
-    personaFillModelOptions($("#botJudgeProvider").value);
+    if (!$("#botSettingsForm").dataset.editing) {
+      personaFillModelOptions($("#botJudgeProvider").value);
+      syncInlineValues($("#botSettingsForm"));
+    }
   } catch (error) {
     if (error.name !== "AbortError" && !quiet) showToast(error.message, "error");
   }
@@ -349,13 +352,14 @@ function personaRenderAll() {
   renderPersona();
   renderOverviewPersona();
   renderAdminSettings();
-  renderInterestPreset();
-  renderWakeWords();
+  personaRenderFromState();
 }
 
 function personaRenderFromState() {
   renderInterestPreset();
   renderWakeWords();
+  syncInlineValues($("#interestPresetForm"));
+  syncInlineValues($("#wakeWordsForm"));
 }
 
 function renderPersona() {
@@ -381,7 +385,7 @@ function renderPersona() {
   renderPersonaState(data);
   renderLanguageHabits(data);
   renderPersonaLinks(data);
-  setPersonaSaveState(personaUi.dirty ? "dirty" : "ok", personaUi.dirty ? "settingsUnsaved" : "settingsSynced");
+  syncInlineValues($("#personaForm"));
 }
 
 function renderPersonaStats(data) {
@@ -414,7 +418,8 @@ function renderPersonaProfile(data) {
   renderCardMeta(profile);
   renderPersonaBadges(profile);
   renderSelfEditLog(data);
-  if (personaUi.dirty || form.contains(document.activeElement)) return;
+  if (personaUi.dirty || form.dataset.editing) return;
+  if (form.contains(document.activeElement) && !document.activeElement.matches(".inline-value")) return;
   const text = (selector, value) => { $(selector).value = value || ""; };
   const lines = (selector, value) => { $(selector).value = (value || []).join("\n"); };
   $("#personaEnabled").checked = profile.enabled;
@@ -768,19 +773,18 @@ async function savePersona(control, { announce = true } = {}) {
   if (!personaUi.data) return false;
   const profile = collectPersonaProfile();
   const body = { profile: { ...profile, preset: presetFieldsChanged(personaUi.data.profile, profile) ? "custom" : personaUi.data.profile.preset } };
-  setPersonaSaveState("saving", "settingsSaving");
   try {
     personaUi.data = await mutate(() => api("/api/qq/personality", { method: "POST", body: JSON.stringify(body) }), { control, success: announce ? t("personaSaved") : "", busyKey: "persona" });
-    personaUi.dirty = false;
+    if (!$("#personaForm").dataset.queued) personaUi.dirty = false;
     renderPersona();
     return true;
   } catch {
-    setPersonaSaveState("error", "settingsSaveFailed");
     return false;
   }
 }
 
 async function applyPersonaPreset(id, control) {
+  await queueSettingsSave.pending($("#personaForm"));
   if (personaUi.dirty && !(await confirmAction(t("personaPreset"), t("settingsUnsaved")))) return;
   try {
     personaUi.data = await mutate(() => api("/api/qq/personality", { method: "POST", body: JSON.stringify({ preset: id }) }), {
@@ -935,13 +939,6 @@ function renderLanguageHabits(data) {
   select.value = scopes.has(current) ? current : "global";
 }
 
-function setPersonaSaveState(status, key) {
-  const node = $("#personaSaveState");
-  node.className = `save-state ${status === "ok" ? "" : status}`;
-  node.textContent = t(key);
-  updateSaveSyncButton();
-}
-
 function levelFor(score, levels = personaUi.data?.levels || []) {
   let level = levels[0] || { id: "neutral", label: "普通", labelEn: "Neutral" };
   for (const item of levels) if (score >= item.min) level = item;
@@ -1093,7 +1090,7 @@ function pickJudgeModel() {
   const picked = $("#botJudgeModelPick").value;
   if (picked) $("#botJudgeModel").value = picked;
   $("#botJudgeModelCustomField").hidden = Boolean(picked);
-  if (!picked) $("#botJudgeModel").focus();
+  if (!picked && !$("#botJudgeModel").hidden) $("#botJudgeModel").focus();
   syncJudgeEffortOptions();
 }
 
@@ -1116,6 +1113,7 @@ function syncJudgeEffortOptions(provider = $("#botJudgeProvider").value) {
 
 async function testInterestModel(control) {
   const result = $("#interestTestResult");
+  await queueSettingsSave.pending($("#botSettingsForm"));
   if (app.dirtyForms.has("botSettingsForm")) {
     result.hidden = false;
     result.className = "test-result warn";
@@ -1149,18 +1147,10 @@ function renderWakeWords() {
   $("#wakeNicknameLabel").textContent = t("wakeFollow", { name: summary.account?.nickname || summary.persona?.name || "—" });
   const words = summary.persona?.interestKeywords || [];
   setHtml($("#wakeActiveWords"), words.map((word) => `<span class="chip">${escapeHtml(word)}</span>`).join("") || "—");
-  if (personaUi.wakeWordsDirty) return;
+  if (personaUi.wakeWordsDirty || $("#wakeWordsForm").dataset.editing) return;
   $("#wakeFollowNickname").checked = summary.wakeWords.followNickname;
   $("#wakeCustom").value = summary.wakeWords.custom.join("\n");
   $("#wakeIgnored").value = summary.wakeWords.ignored.join("\n");
-  setWakeWordsState("ok", "settingsSynced");
-}
-
-function setWakeWordsState(status, key) {
-  const node = $("#wakeWordsStatus");
-  node.className = "save-state " + status;
-  node.textContent = t(key);
-  updateSaveSyncButton();
 }
 
 async function saveWakeWords({ announce = true } = {}) {
@@ -1168,50 +1158,35 @@ async function saveWakeWords({ announce = true } = {}) {
   if (app.busyKeys.has("wake-words")) return false;
   const lines = (id) => $(id).value.split(/\n/).map((word) => word.trim()).filter(Boolean);
   const body = { followNickname: $("#wakeFollowNickname").checked, custom: lines("#wakeCustom"), ignored: lines("#wakeIgnored") };
-  setWakeWordsState("saving", "settingsSaving");
-  for (const control of form.elements) control.disabled = true;
   try {
     app.state = await mutate(() => api("/api/qq/interest-keywords", { method: "POST", body: JSON.stringify(body) }),
       { busyKey: "wake-words", success: announce ? t("saved") : "" });
-    personaUi.wakeWordsDirty = false;
+    if (!form.dataset.queued) personaUi.wakeWordsDirty = false;
     renderState();
     return true;
   } catch {
-    setWakeWordsState("error", "settingsSaveFailed");
     return false;
-  } finally {
-    for (const control of form.elements) control.disabled = false;
   }
 }
 
 function renderInterestPreset() {
   const preset = app.state?.qq?.interestSettings?.preset;
   const form = $("#interestPresetForm");
-  if (!preset || !form || personaUi.presetDirty || form.contains(document.activeElement)) return;
+  if (!preset || !form || personaUi.presetDirty || form.dataset.editing) return;
   $("#presetLikes").value = (preset.likes || []).join("\n");
   $("#presetDislikes").value = (preset.dislikes || []).join("\n");
   $("#presetStyle").value = (preset.style || []).join("\n");
-  setPresetState("ok", "settingsSynced");
-}
-
-function setPresetState(status, key) {
-  const node = $("#interestPresetStatus");
-  node.className = `save-state ${status === "ok" ? "" : status}`;
-  node.textContent = t(key);
-  updateSaveSyncButton();
 }
 
 async function saveInterestPreset(control, { announce = true } = {}) {
   const lines = (selector) => $(selector).value.split(/\n+/).map((item) => item.trim()).filter(Boolean);
   const body = { judgePreset: { likes: lines("#presetLikes"), dislikes: lines("#presetDislikes"), style: lines("#presetStyle") } };
-  setPresetState("saving", "settingsSaving");
   try {
     app.state = await mutate(() => api("/api/qq/bot-settings", { method: "POST", body: JSON.stringify(body) }), { control, success: announce ? t("presetSaved") : "", busyKey: "bot-settings" });
-    personaUi.presetDirty = false;
+    if (!$("#interestPresetForm").dataset.queued) personaUi.presetDirty = false;
     renderState();
     return true;
   } catch {
-    setPresetState("error", "settingsSaveFailed");
     return false;
   }
 }
@@ -1220,12 +1195,12 @@ async function saveInterestPreset(control, { announce = true } = {}) {
 // Unsaved edits the top-bar save-and-sync button saves, in this order.
 function personaPendingSaves() {
   const saves = [];
-  if (personaUi.wakeWordsDirty) saves.push({ label: t("wakeWordsTitle"), save: () => saveWakeWords({ announce: false }) });
-  if (personaUi.dirty && personaUi.data) saves.push({ label: t("saveSectionPersona"), save: () => savePersona($("#savePersona"), { announce: false }) });
-  if (personaUi.presetDirty) saves.push({ label: t("saveSectionPreset"), save: () => saveInterestPreset($("#saveInterestPreset"), { announce: false }) });
-  if (personaUi.admin && $("#aiSettingsForm").dataset.dirty === "1") saves.push({ label: t("saveSectionAi"), save: () => saveAiSettings(null, { announce: false }) });
+  if (personaUi.wakeWordsDirty) saves.push({ form: $("#wakeWordsForm"), label: t("wakeWordsTitle"), save: () => saveWakeWords({ announce: false }) });
+  if (personaUi.dirty && personaUi.data) saves.push({ form: $("#personaForm"), label: t("saveSectionPersona"), save: () => savePersona(null, { announce: false }) });
+  if (personaUi.presetDirty) saves.push({ form: $("#interestPresetForm"), label: t("saveSectionPreset"), save: () => saveInterestPreset(null, { announce: false }) });
+  if (personaUi.admin && $("#aiSettingsForm").dataset.dirty === "1") saves.push({ form: $("#aiSettingsForm"), label: t("saveSectionAi"), save: () => saveAiSettings(null, { announce: false }) });
   // Identity and roles stay loopback-only, exactly like the form itself.
-  if (personaUi.admin && isLoopbackBrowser() && $("#identityForm").dataset.dirty === "1") saves.push({ label: t("saveSectionIdentity"), save: () => saveIdentity(null, { announce: false }) });
+  if (personaUi.admin && isLoopbackBrowser() && $("#identityForm").dataset.dirty === "1") saves.push({ form: $("#identityForm"), label: t("saveSectionIdentity"), save: () => saveIdentity(null, { announce: false }) });
   return saves;
 }
 
@@ -1235,6 +1210,8 @@ function renderAdminSettings() {
   if (!admin || !$("#aiSettingsForm")) return;
   renderAiSettingsForm(admin);
   renderIdentityForm(admin);
+  syncInlineValues($("#aiSettingsForm"));
+  syncInlineValues($("#identityForm"));
   renderBans(admin);
   renderCommandPermissions(admin);
   updateSaveSyncButton();
@@ -1262,7 +1239,7 @@ function renderAiSettingsForm(admin) {
   $("#aiCodexNote").textContent = claudeActive
     ? t(drawsWithCodex ? "aiCodexDrawingNote" : "aiCodexStandbyNote")
     : t("aiCodexActiveNote");
-  if (form.contains(document.activeElement) || form.dataset.dirty === "1") return;
+  if (form.dataset.editing || form.dataset.dirty === "1") return;
   renderClaudeSettingsFields(admin);
   renderTierSettingsFields(admin);
   const models = admin.models?.length ? admin.models : [{ model: admin.ai.model, displayName: admin.ai.model, supportedReasoningEfforts: [admin.ai.reasoningEffort], serviceTiers: [] }];
@@ -1375,7 +1352,7 @@ async function saveAiSettings(control, { announce = true } = {}) {
   };
   try {
     personaUi.admin = await mutate(() => api("/api/settings/ai", { method: "POST", body: JSON.stringify(body) }), { control, success: announce ? t("aiSettingsSaved") : "", busyKey: "admin" });
-    $("#aiSettingsForm").dataset.dirty = "";
+    if (!$("#aiSettingsForm").dataset.queued) $("#aiSettingsForm").dataset.dirty = "";
     renderAdminSettings();
     void refreshState({ quiet: true }).catch(() => undefined);
     void refreshMaintenance({ quiet: true }).catch(() => undefined);
@@ -1391,7 +1368,7 @@ function renderIdentityForm(admin) {
   const local = isLoopbackBrowser();
   $$("input, textarea, button", form).forEach((control) => { control.disabled = !local; });
   form.title = local ? "" : t("identityRemoteOnly");
-  if (form.contains(document.activeElement) || form.dataset.dirty === "1") return;
+  if (form.dataset.editing || form.dataset.dirty === "1") return;
   $("#identityAssistantName").value = admin.identity.assistantName || "";
   $("#identityOwnerLabel").value = admin.identity.ownerLabel || "";
   $("#identityMentions").value = (admin.identity.assistantMentions || []).join(", ");
@@ -1411,7 +1388,7 @@ async function saveIdentity(control, { announce = true } = {}) {
   };
   try {
     personaUi.admin = await mutate(() => api("/api/settings/identity", { method: "POST", body: JSON.stringify(body) }), { control, success: announce ? t("identitySaved") : "", busyKey: "admin" });
-    form.dataset.dirty = "";
+    if (!form.dataset.queued) form.dataset.dirty = "";
     renderAdminSettings();
     return true;
   } catch {
@@ -1507,12 +1484,10 @@ function personaInit() {
   });
 
   const form = $("#personaForm");
-  const markDirty = () => {
-    personaUi.dirty = true;
-    setPersonaSaveState("dirty", "settingsUnsaved");
-  };
+  bindInlineSettings(form, {
+    status: $("#personaSaveState"), ready: () => Boolean(personaUi.data), markDirty: () => { personaUi.dirty = true; }
+  });
   form.addEventListener("input", (event) => {
-    markDirty();
     const slider = event.target.closest("[data-trait], [data-speech]");
     if (slider && personaUi.data) {
       const kind = slider.dataset.trait ? "trait" : "speech";
@@ -1522,23 +1497,24 @@ function personaInit() {
       if (definition) $(`[data-scale-text="${kind}:${id}"]`).textContent = describeTrait(definition, Number(slider.value));
     }
   });
-  form.addEventListener("change", (event) => { if (event.target.closest("[data-social], [data-lore-field]")) markDirty(); });
   $("#addLoreEntry").addEventListener("click", () => {
     personaUi.lore = [...$$(".lore-entry", $("#personaLoreList")).map(readLoreEntry), { keys: [], comment: "", content: "", constant: false, enabled: true }].slice(0, 48);
     renderLoreList();
-    markDirty();
-    $$(".lore-entry", $("#personaLoreList")).at(-1)?.querySelector("[data-lore-field=keys]")?.focus();
+    syncInlineValues(form);
+    inlineForms.get(form).open($$(".lore-entry", $("#personaLoreList")).at(-1)?.querySelector("[data-lore-field=content]"));
   });
-  $("#personaLoreList").addEventListener("click", (event) => {
+  $("#personaLoreList").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-remove-lore]");
     if (!button) return;
     const index = Number(button.dataset.removeLore);
+    const entry = readLoreEntry(button.closest(".lore-entry"));
+    if (entry.content && !await confirmAction(t("loreRemove"), entry.comment || entry.content.slice(0, 160))) return;
     // Keep unsaved edits (including still-empty entries) of the other rows.
     personaUi.lore = $$(".lore-entry", $("#personaLoreList"))
       .filter((_, position) => position !== index)
       .map(readLoreEntry);
     renderLoreList();
-    markDirty();
+    void commitSettings(form);
   });
 
   $("#importCardFile").addEventListener("click", () => $("#cardFileInput").click());
@@ -1582,8 +1558,6 @@ function personaInit() {
       // mutate already showed the error.
     }
   });
-  form.addEventListener("submit", (event) => { event.preventDefault(); void savePersona($("#savePersona")); });
-  $("#resetPersonaForm").addEventListener("click", () => { personaUi.dirty = false; renderPersona(); });
   $("#personaPresets").addEventListener("click", (event) => {
     const chip = event.target.closest("[data-persona-preset]");
     if (chip) void applyPersonaPreset(chip.dataset.personaPreset, chip);
@@ -1683,40 +1657,40 @@ function personaInit() {
   });
 
   // Interest model and preset.
-  $("#botJudgeProvider").addEventListener("change", (event) => {
-    const provider = event.target.value;
-    const definition = (app.state?.qq?.interestSettings?.providers || []).find((item) => item.id === provider);
-    $("#botJudgeModel").value = definition?.defaultModel || "";
-    syncJudgeProviderFields();
-  });
   $("#testInterestModel").addEventListener("click", (event) => { void testInterestModel(event.currentTarget); });
   $("#botJudgeModelPick").addEventListener("change", pickJudgeModel);
   $("#botJudgeModel").addEventListener("change", () => syncJudgeEffortOptions());
-  $("#wakeWordsForm").addEventListener("input", () => { personaUi.wakeWordsDirty = true; setWakeWordsState("dirty", "settingsUnsaved"); });
-  $("#wakeWordsForm").addEventListener("submit", (event) => { event.preventDefault(); void saveWakeWords(); });
-  $("#interestPresetForm").addEventListener("input", () => { personaUi.presetDirty = true; setPresetState("dirty", "settingsUnsaved"); });
-  $("#interestPresetForm").addEventListener("submit", (event) => { event.preventDefault(); void saveInterestPreset($("#saveInterestPreset")); });
+  bindInlineSettings($("#wakeWordsForm"), {
+    status: $("#wakeWordsStatus"), ready: () => Boolean(app.state?.qq?.selfPersona?.wakeWords),
+    markDirty: () => { personaUi.wakeWordsDirty = true; }
+  });
+  bindInlineSettings($("#interestPresetForm"), {
+    status: $("#interestPresetStatus"), ready: () => Boolean(app.state?.qq?.interestSettings?.preset),
+    markDirty: () => { personaUi.presetDirty = true; }
+  });
 
   // Advanced settings.
   $("#aiModel").addEventListener("change", () => fillAiModelDependents($("#aiEffort").value, $("#aiServiceTier").value));
   $("#aiClaudeModel").addEventListener("change", (event) => {
     const custom = !event.currentTarget.value;
     $("#aiClaudeModelCustomField").hidden = !custom;
-    if (custom) $("#aiClaudeModelCustom").focus();
   });
   $("#aiRoutingClaudeModel").addEventListener("change", (event) => {
     const custom = event.currentTarget.value === "__custom";
     $("#aiRoutingCustomField").hidden = !custom;
-    if (custom) $("#aiRoutingCustom").focus();
   });
-  $("#aiSettingsForm").addEventListener("input", (event) => { event.currentTarget.dataset.dirty = "1"; });
-  $("#aiSettingsForm").addEventListener("submit", (event) => { event.preventDefault(); void saveAiSettings(event.submitter); });
+  bindInlineSettings($("#aiSettingsForm"), {
+    status: $("#modelSaveState"), ready: () => Boolean(personaUi.admin),
+    markDirty: () => { $("#aiSettingsForm").dataset.dirty = "1"; }
+  });
   $("#refreshModels").addEventListener("click", (event) => {
     event.currentTarget.disabled = true;
     void refreshAdminSettings({ quiet: false, refresh: true }).finally(() => { event.currentTarget.disabled = false; });
   });
-  $("#identityForm").addEventListener("input", (event) => { event.currentTarget.dataset.dirty = "1"; });
-  $("#identityForm").addEventListener("submit", (event) => { event.preventDefault(); void saveIdentity(event.submitter); });
+  bindInlineSettings($("#identityForm"), {
+    status: $("#identitySaveState"), ready: () => Boolean(personaUi.admin) && isLoopbackBrowser(),
+    markDirty: () => { $("#identityForm").dataset.dirty = "1"; }
+  });
   $("#banList").addEventListener("click", async (event) => {
     const button = event.target.closest("[data-unban]");
     if (!button) return;

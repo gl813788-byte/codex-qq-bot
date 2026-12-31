@@ -250,10 +250,8 @@
                 <button type="button" role="tab" data-persona-tab="learning" data-i18n="personaTabLearning">学习</button>
                 <button type="button" role="tab" data-persona-tab="behavior" data-i18n="personaTabBehavior">行为</button>
               </div>
-              <div class="persona-toolbar-actions">
-                <span id="personaSaveState" class="save-state" data-persona-form-action data-i18n="settingsSynced">设置已同步</span>
-                <button id="resetPersonaForm" class="button small ghost" type="button" data-persona-form-action data-i18n="revertChanges">撤销修改</button>
-                <button id="savePersona" class="button small primary" type="submit" form="personaForm" data-persona-form-action data-i18n="savePersona">保存人格</button>
+              <div class="persona-toolbar-actions" data-persona-form-action>
+                <span id="personaSaveState" class="save-state" role="status" data-i18n="inlineHint">双击编辑，自动保存</span>
               </div>
             </div>
 
@@ -284,7 +282,7 @@
                         <div><h2 data-i18n="characterCard">角色卡</h2><p data-i18n="characterCardHint">导入 SillyTavern、RisuAI、Chub、Agnai 等的角色卡（PNG / JSON / CHARX），或直接粘贴任意格式的设定文字；也可以把当前人设导出成标准角色卡。</p></div>
                       </header>
                       <div class="card-import-actions">
-                        <label class="field compact-field"><span data-i18n="cardImportMode">导入方式</span><select id="cardImportMode"><option value="replace" data-i18n="cardModeReplace">整体替换</option><option value="merge" data-i18n="cardModeMerge">合并补充</option></select></label>
+                        <label class="field compact-field"><span data-i18n="cardImportMode">导入方式</span><select id="cardImportMode" data-manual><option value="replace" data-i18n="cardModeReplace">整体替换</option><option value="merge" data-i18n="cardModeMerge">合并补充</option></select></label>
                         <button id="importCardFile" class="button primary" type="button" data-i18n="cardImportFile">导入文件</button>
                         <input id="cardFileInput" class="sr-only" type="file" accept=".png,.json,.charx,.txt,.md,.yaml,.yml,image/png,application/json,text/plain" tabindex="-1" />
                         <button id="pasteCardText" class="button ghost" type="button" data-i18n="cardPasteText">粘贴文字</button>
@@ -425,7 +423,6 @@
                       </div>
                       <div class="form-actions split">
                         <details><summary data-i18n="wakeActive">查看生效中的词</summary><div id="wakeActiveWords" class="chip-row"></div></details>
-                        <button id="saveWakeWords" class="button small primary" type="submit" data-i18n="wakeSave">保存唤醒词</button>
                       </div>
                     </form>
                   </section>
@@ -471,7 +468,7 @@
             <section class="card bot-control-panel">
               <header class="card-head">
                 <div><h2 data-i18n="botControlHeading">功能开关与调试参数</h2><p data-i18n="botControlBody">开关立即生效；判定参数只影响主动兴趣，不影响直接 @ Bot 的回复。</p></div>
-                <span id="botControlStatus" class="save-state" data-i18n="settingsSynced">设置已同步</span>
+                <span id="botControlStatus" class="save-state" role="status" data-i18n="inlineHint">双击编辑，自动保存</span>
               </header>
               <div id="botDiagnostics" class="chip-row" aria-live="polite"></div>
               <form id="botSettingsForm" class="bot-settings-form">
@@ -495,15 +492,15 @@
                 </div>
                 <div class="tuning-grid">
                   <label class="field"><span data-i18n="judgeProvider">模型服务</span><select id="botJudgeProvider"><optgroup label="订阅（本机 CLI 登录）" data-i18n-label="judgeProviderGroupSubscription"><option value="codex" data-i18n="judgeProviderCodex">Codex 订阅</option><option value="claude" data-i18n="judgeProviderClaude">Claude 订阅</option></optgroup><optgroup label="API Key" data-i18n-label="judgeProviderGroupApi"><option value="openrouter">OpenRouter</option><option value="deepseek">DeepSeek</option><option value="custom" data-i18n="judgeProviderCustom">自定义兼容服务</option></optgroup></select></label>
-                  <label class="field"><span data-i18n="judgeModel">判定模型</span><select id="botJudgeModelPick"></select></label>
-                  <label id="botJudgeModelCustomField" class="field" hidden><span data-i18n="judgeModelCustom">自定义判定模型</span><input id="botJudgeModel" maxlength="200" autocomplete="off" spellcheck="false" data-i18n-placeholder="judgeModelCustomPlaceholder" placeholder="这个服务支持的模型名" /></label>
-                  <label class="field" data-judge-http><span data-i18n="judgeTimeout">静默超时（ms）</span><input id="botJudgeTimeout" type="number" min="1500" max="20000" step="100" /></label>
+                  <label class="field"><span data-i18n="judgeModel">判定模型</span><select id="botJudgeModelPick" data-custom-field="botJudgeModel"></select></label>
+                  <label id="botJudgeModelCustomField" class="field" hidden><span data-i18n="judgeModelCustom">自定义判定模型</span><input id="botJudgeModel" maxlength="160" required autocomplete="off" spellcheck="false" data-i18n-placeholder="judgeModelCustomPlaceholder" placeholder="这个服务支持的模型名" /></label>
+                  <label class="field" data-judge-http><span data-i18n="judgeTimeout">静默超时（ms）</span><input id="botJudgeTimeout" type="number" required min="1500" max="20000" step="100" /></label>
                   <label class="field" data-judge-subscription hidden><span data-i18n="judgeEffort">思考强度</span><select id="botJudgeEffort"><option value="minimal">minimal</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select></label>
                   <label class="field" data-judge-subscription hidden><span data-i18n="judgeAgentTimeout">整轮超时（ms）</span><input id="botJudgeAgentTimeout" type="number" min="15000" max="300000" step="1000" /></label>
                   <label class="field" data-judge-custom hidden><span data-i18n="judgeBaseUrl">接口地址</span><input id="botJudgeBaseUrl" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/v1" /></label>
-                  <label class="field"><span data-i18n="judgeEveryMessages">消息间隔</span><input id="botJudgeMessages" type="number" min="1" max="1000" step="1" /></label>
-                  <label class="field"><span data-i18n="judgeEveryMinutes">分钟间隔</span><input id="botJudgeMinutes" type="number" min="0" max="1440" step="1" /></label>
-                  <label class="field"><span data-i18n="judgeRecentMessages">最近上下文</span><input id="botJudgeRecent" type="number" min="1" max="12" step="1" /></label>
+                  <label class="field"><span data-i18n="judgeEveryMessages">消息间隔</span><input id="botJudgeMessages" type="number" required min="1" max="1000" step="1" /></label>
+                  <label class="field"><span data-i18n="judgeEveryMinutes">分钟间隔</span><input id="botJudgeMinutes" type="number" required min="0" max="1440" step="1" /></label>
+                  <label class="field"><span data-i18n="judgeRecentMessages">最近上下文</span><input id="botJudgeRecent" type="number" required min="1" max="12" step="1" /></label>
                 </div>
                 <p id="botJudgeHint" class="field-note judge-hint"></p>
                 <div class="form-actions split">
@@ -511,7 +508,6 @@
                     <input id="interestTestText" maxlength="300" autocomplete="off" placeholder="测试消息（可选）" data-i18n-placeholder="interestTestPlaceholder" />
                     <button id="testInterestModel" class="button ghost" type="button" data-i18n="interestTest">测试兴趣模型</button>
                   </div>
-                  <button id="saveBotSettings" class="button primary" type="submit" data-i18n="saveBotSettings">保存 Bot 设置</button>
                 </div>
                 <div id="interestTestResult" class="test-result" hidden aria-live="polite"></div>
               </form>
@@ -520,14 +516,13 @@
             <section class="card">
               <header class="card-head">
                 <div><h2 data-i18n="interestPresetHeading">兴趣偏好</h2><p data-i18n="interestPresetHint">人设学习完成前，兴趣模型按这里判断 Bot 喜欢和不喜欢什么；每行一条。</p></div>
-                <span id="interestPresetStatus" class="save-state" data-i18n="settingsSynced">设置已同步</span>
+                <span id="interestPresetStatus" class="save-state" role="status" data-i18n="inlineHint">双击编辑，自动保存</span>
               </header>
               <div id="interestPersonaLink" class="link-note chip-row"></div>
               <form id="interestPresetForm" class="preset-grid">
                 <label class="field"><span data-i18n="presetLikes">感兴趣</span><textarea id="presetLikes" rows="5" maxlength="4000"></textarea></label>
                 <label class="field"><span data-i18n="presetDislikes">不感兴趣</span><textarea id="presetDislikes" rows="5" maxlength="4000"></textarea></label>
                 <label class="field"><span data-i18n="presetStyle">接话风格提示</span><textarea id="presetStyle" rows="5" maxlength="4000"></textarea></label>
-                <div class="form-actions span-all"><button id="saveInterestPreset" class="button primary" type="submit" data-i18n="savePreset">保存兴趣偏好</button></div>
               </form>
             </section>
 
@@ -712,13 +707,16 @@
             <section id="settingsModel" role="tabpanel" data-i18n-aria-label="aiSettings" class="card" hidden>
               <header class="card-head">
                 <div><h2 data-i18n="aiSettings">主模型</h2><p id="aiSettingsHint" data-i18n="aiSettingsHint">QQ 回复使用的模型与推理参数，保存后下一轮生效。</p></div>
-                <button id="refreshModels" class="button small ghost" type="button" data-i18n="refreshModels">刷新模型列表</button>
+                <div class="persona-toolbar-actions">
+                  <span id="modelSaveState" class="save-state" role="status"></span>
+                  <button id="refreshModels" class="button small ghost" type="button" data-i18n="refreshModels">刷新模型列表</button>
+                </div>
               </header>
               <form id="aiSettingsForm" class="form-grid">
                 <div id="aiClaudeGroup" class="form-grid span-2 ai-engine-group" data-engine="claude">
                   <div class="subhead span-2"><h3 data-i18n="aiClaudeGroup">Claude Code</h3><span id="aiClaudeBadge" class="badge off"></span></div>
                   <p id="aiClaudeNote" class="ai-engine-note span-2"></p>
-                  <label class="field"><span data-i18n="engineModel">模型</span><select id="aiClaudeModel"></select></label>
+                  <label class="field"><span data-i18n="engineModel">模型</span><select id="aiClaudeModel" data-custom-field="aiClaudeModelCustom"></select></label>
                   <label class="field"><span data-i18n="engineEffort">思考强度</span><select id="aiClaudeEffort"></select></label>
                   <label id="aiClaudeModelCustomField" class="field span-2" hidden><span data-i18n="claudeModelCustom">自定义模型名</span><input id="aiClaudeModelCustom" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-placeholder="claudeModelCustomPlaceholder" placeholder="例如 claude-opus-5-5 或 opus[1m]" /></label>
                 </div>
@@ -737,7 +735,7 @@
                     <label class="switch-label"><span class="switch"><input id="aiRoutingEnabled" type="checkbox" /><span aria-hidden="true"></span></span><em data-i18n="personaEnabled">启用</em></label>
                   </div>
                   <p class="ai-engine-note span-2" data-i18n="aiRoutingNote">留空跟随主模型。模型和思考强度都相同时跳过选档。两档有区别时，群聊主动接话同时选档，私聊和 @ 消息在本地识别寒暄。拿不准时用主模型。</p>
-                  <label class="field"><span data-i18n="aiBackgroundClaudeModel">Claude 模型</span><select id="aiRoutingClaudeModel"></select></label>
+                  <label class="field"><span data-i18n="aiBackgroundClaudeModel">Claude 模型</span><select id="aiRoutingClaudeModel" data-custom-field="aiRoutingCustom" data-custom-value="__custom"></select></label>
                   <label class="field"><span data-i18n="aiBackgroundCodexModel">Codex 模型</span><select id="aiRoutingCodexModel"></select></label>
                   <label id="aiRoutingCustomField" class="field span-2" hidden><span data-i18n="claudeModelCustom">自定义模型名</span><input id="aiRoutingCustom" maxlength="120" autocomplete="off" spellcheck="false" placeholder="sonnet" /></label>
                   <label class="field"><span data-i18n="engineEffort">思考强度</span><select id="aiRoutingEffort"></select></label>
@@ -749,18 +747,16 @@
                   <label class="field"><span data-i18n="aiBackgroundCodexModel">Codex 模型</span><select id="aiBackgroundCodexModel"></select></label>
                   <label class="field"><span data-i18n="engineEffort">思考强度</span><select id="aiBackgroundEffort"></select></label>
                 </div>
-                <div class="form-actions span-2"><button class="button primary" type="submit" data-i18n="saveAiSettings">保存模型设置</button></div>
               </form>
             </section>
             <section id="settingsIdentity" role="tabpanel" data-i18n-aria-label="identitySettings" class="card" hidden>
-              <header class="card-head"><div><h2 data-i18n="identitySettings">身份与权限</h2><p data-i18n="identitySettingsHint">名字、称呼和谁能管理 Bot；仅本机可修改。</p></div></header>
+              <header class="card-head"><div><h2 data-i18n="identitySettings">身份与权限</h2><p data-i18n="identitySettingsHint">名字、称呼和谁能管理 Bot；仅本机可修改。</p></div><span id="identitySaveState" class="save-state" role="status"></span></header>
               <form id="identityForm" class="form-grid">
                 <label class="field"><span data-i18n="assistantName">Bot 名字</span><input id="identityAssistantName" maxlength="40" required /></label>
                 <label class="field"><span data-i18n="ownerLabel">对主人的称呼</span><input id="identityOwnerLabel" maxlength="20" required /></label>
                 <label class="field span-2"><span data-i18n="assistantMentions">唤醒别名</span><input id="identityMentions" placeholder="用逗号分隔，例如：小助手, bot" data-i18n-placeholder="commaSeparated" /></label>
                 <label class="field"><span data-i18n="ownerIds">主人 QQ</span><textarea id="identityOwners" rows="2" placeholder="空格或逗号分隔" data-i18n-placeholder="idListHint"></textarea></label>
                 <label class="field"><span data-i18n="adminIds">管理员 QQ</span><textarea id="identityAdmins" rows="2" placeholder="空格或逗号分隔" data-i18n-placeholder="idListHint"></textarea></label>
-                <div class="form-actions span-2"><button class="button primary" type="submit" data-i18n="saveIdentity">保存身份设置</button></div>
               </form>
               <div class="subhead ban-head"><h3 data-i18n="bannedUsers">封禁名单</h3><span id="banCount" class="badge">0</span></div>
               <div id="banList" class="token-list"></div>

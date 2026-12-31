@@ -983,6 +983,10 @@ diagnosis rather than silently replacing it with empty data.
   group/private cases.
 - **Dashboard/API:** preserve token/origin/loopback/CSP protections, polling
   state, Chinese/English labels, responsive layouts, and registered asset routes.
+  Character, trigger, behavior, interest preference, model and identity fields
+  edit on double-click or double-tap and autosave on blur or confirmation.
+  Check Escape, failed drafts, the Sync retry and rapid successive edits with
+  mock data. Public QQ profile permissions still use an explicit save.
 - **Deployment/control:** distinguish global `ncc` from the repository helper,
   update both language documents, and validate the exact command on this machine.
 
