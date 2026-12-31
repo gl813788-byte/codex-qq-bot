@@ -261,6 +261,7 @@ QQ Bot 同时也是能真正干活的 Agent，所以默认保留 Codex 的全部
 | `CODEX_REMOTE_CONTACT_LLBOT_UPDATE_CONTROLLER` | 空 | 支持 `llbot-update auto` 的可信本机控制器绝对路径。只在明确选择 `llbot` 时生效，自动更新开关由控制器保存。 |
 | `CODEX_REMOTE_CONTACT_ONEBOT_TOKEN` | 空 | OneBot token 兼容名称 |
 | `CODEX_REMOTE_CONTACT_ONEBOT_TIMEOUT_MS` | `10000` | 单次 API 超时，范围 1–30 秒 |
+| `CODEX_REMOTE_CONTACT_ONEBOT_HEALTH_TTL_MS` | `15000` | OneBot 健康检查成功后的缓存时间，范围 5–60 秒。未就绪或失败时最多缓存 3 秒，手动检查跳过缓存。 |
 | `CODEX_REMOTE_CONTACT_ONEBOT_MAX_CONCURRENCY` | `8` | Webhook 并发，范围 1–32；一个名额只覆盖解析并记住一条事件，兴趣判断和回复在答复协议端后继续 |
 | `CODEX_REMOTE_CONTACT_ONEBOT_MAX_PENDING` | `32` | Webhook 等待队列，范围 0–256 |
 

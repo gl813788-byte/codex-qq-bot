@@ -186,6 +186,7 @@ Hub 不直接调用 OneBot 动作。所有发往协议端的请求都经过 `qqP
 - `qq-platform-operations.js` 是契约：Hub 需要的每件事对应一个驼峰命名的操作（`sendGroupMessage`、`getGroupHistory`、`poke`、`shareContact`、`handleRequest`……）。参数和结果沿用 OneBot 11 / go-cqhttp 的结构，调用方照旧读取 `result.body.data`。
 - `qq-platform-backends.js` 把操作映射到各后端的路由：一个 OneBot 动作（可带参数/结果转换）、NapCat 社交桥的一个路由、由 Hub 本地直接给出的结果，或按顺序尝试的回退列表。`false` 表示该后端做不到；调用方不发请求就拿到 `{ ok: false, unsupported: true }`，并如实说明，而不是报出难懂的协议错误。
 - `qq-platform-client.js` 执行路由。回退在桥接结果不确定时停止，抛错的写操作不会换路重试，保证写操作不会发两次。`CODEX_REMOTE_CONTACT_QQ_PLATFORM=auto`（默认）时，首次调用前以及协议端从不可达恢复时，按 `get_version_info` 选择后端。`/api/maintenance` 的 `oneBot.platform` 显示当前后端和它不支持的操作。
+- `src/app/onebot-health.js` 管理 Hub 的检查缓存、并发合并和启动重试。Hub 和 `scripts/onebot-status.mjs` 通过 `qq-login-status.js` 调用只读的 `getLoginStatus`。LLBot 扩展从 `qqProtocol.selfInfo` 同时读取在线状态、账号和昵称。缺少该动作时先用 `getStatus` 确认在线，再读 `getLoginInfo`。其他后端沿用标准登录信息。资料写入前的账号复核仍使用 `getLoginInfo`。
 
 现有后端：`llbot`（LuckyLilliaBot：原生 `contact` 名片段、驼峰写法的历史排序参数，加上本项目 LLBot 插件 `modules/llbot-extensions/` 提供的动作：签名的小程序卡片、收藏表情、普通好友申请列表，以及通过 QQ 旧版 JCE 命令实现的实验性主动加好友/加群）、`napcat`（NapCat 扩展动作加可选社交桥）、`onebot11`（只用标准动作）。协议端对某个动作回 404/1404 时，该次调用按“不支持”报告。
 

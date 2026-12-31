@@ -103,7 +103,7 @@ test("unified memory category counts and contents use the same search results", 
 test("the overview includes Hub and stops reporting healthy services on disconnect", () => {
   const app = { connectionOk: null, maintenance: null };
   const nodes = { "#statusBanner": {}, "#statusTitle": {}, "#statusBody": {} };
-  const { getServices, renderStatusBanner } = dashboardFunctions(["getServices", "getEngineState", "renderStatusBanner"], {
+  const { getServices, renderStatusBanner } = dashboardFunctions(["getServices", "getEngineState", "renderStatusBanner", "serviceName"], {
     app, getEngineInfo: () => ({ name: "Codex" }), $: (selector) => nodes[selector], t: (key) => key
   });
   const status = () => {
@@ -117,6 +117,13 @@ test("the overview includes Hub and stops reporting healthy services on disconne
   assert.deepEqual(Object.fromEntries(getServices().map(({ id, state }) => [id, state])), {
     hub: "ok", onebot: "ok", agent: "ok", qq: "ok", web: "ok"
   });
+  app.maintenance.oneBot = { ok: false, starting: true };
+  assert.equal(status(), "oneBotStarting");
+  assert.deepEqual(Object.fromEntries(getServices().map(({ id, state }) => [id, state])), {
+    hub: "ok", onebot: "pending", agent: "ok", qq: "pending", web: "ok"
+  });
+  app.maintenance.oneBot.starting = false;
+  assert.equal(status(), "systemCritical");
   app.connectionOk = false;
   assert.equal(status(), "hubOffline");
   assert.equal(getServices().some(({ state }) => state === "ok"), false);

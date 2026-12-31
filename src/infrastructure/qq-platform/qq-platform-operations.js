@@ -32,6 +32,8 @@ export const QQ_PLATFORM_OPERATIONS = Object.freeze({
   setAccountProfile: operation("account", null, "Update our own nickname or personal_note.", { write: true }),
   setAccountAvatar: operation("account", null, "Set our avatar from a verified local drawing.", { write: true }),
   getLoginInfo: operation("account", "get_login_info", "Logged-in account: data.user_id, data.nickname."),
+  getLoginStatus: operation("account", "get_login_info", "Read-only health probe: current user_id, nickname and online when available."),
+  getStatus: operation("account", "get_status", "OneBot runtime flags: data.online and data.good."),
   getVersionInfo: operation("account", "get_version_info", "Protocol side name and version: data.app_name, data.app_version."),
   getCredentials: operation("account", "get_credentials", "Cookies for a QQ web domain ({ domain }): data.cookies, data.bkn/csrf_token."),
 

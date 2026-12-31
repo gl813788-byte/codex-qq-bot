@@ -146,6 +146,8 @@ import {
 } from "./qq-social-command.js";
 import { createQqSocialBridgeClient } from "./qq-social-bridge-client.js";
 import { confirmFriendDecision, friendCommandKey, friendOutcome, parseFriendCommand, readFriendship, reconcileFriendRequests, selectPendingQqFriendRequests } from "./qq-friend-requests.js";
+import { createOneBotHealthCheck } from "./app/onebot-health.js";
+import { createOneBotPostAction, mergeAbortSignals } from "./infrastructure/qq-platform/onebot-http.js";
 import { createQqPlatformClient } from "./infrastructure/qq-platform/qq-platform-client.js";
 import { createQqStickerLabelStore, normalizeQqStickerTags } from "./qq-sticker-label-store.js";
 import { createQqStickerInventory } from "./qq-sticker-inventory.js";
@@ -1184,7 +1186,7 @@ const qqSocialBridge = createQqSocialBridgeClient({
 // backend (NapCat, LuckyLilliaBot, plain OneBot 11) owns the protocol details.
 const qqPlatform = createQqPlatformClient({
   backend: qqPlatformBackend,
-  postAction: postOneBotAction,
+  postAction: createOneBotPostAction({ oneBotApiBase, oneBotRequestTimeoutMs, oneBotAccessToken }),
   socialBridge: qqSocialBridge
 });
 
@@ -1278,6 +1280,18 @@ const stoppedQqGenerationIds = new Set();
 const activeCodexChildren = new Set();
 const backgroundTasks = new Set();
 const shutdownController = new AbortController();
+const checkOneBotHealth = createOneBotHealthCheck({
+  maintenance: state.maintenance,
+  platform: qqPlatform,
+  ttlMs: oneBotHealthTtlMs,
+  logger,
+  shutdownSignal: shutdownController.signal,
+  async onIdentity({ selfId, nickname, lastCheckedAt }) {
+    const update = updateQqSelfPersonaAccount(state.qq.selfPersona, { userId: selfId, nickname, at: lastCheckedAt });
+    state.qq.selfPersona = update.store;
+    if (update.changed) await saveQqSelfPersona();
+  }
+});
 const qqReplyScheduler = createScopedReplyScheduler();
 const qqReplySteering = createQqReplySteeringCoordinator({
   delayMs: QQ_FOLLOW_UP_WINDOW_MS,
@@ -4720,72 +4734,6 @@ function normalizeRateLimitWindow(window) {
   };
 }
 
-let oneBotHealthCheckPromise = null;
-
-async function checkOneBotHealth({ force = false } = {}) {
-  const checkedAtMs = Date.parse(state.maintenance.oneBot.lastCheckedAt || "");
-  if (!force && Number.isFinite(checkedAtMs) && Date.now() - checkedAtMs < oneBotHealthTtlMs) {
-    return state.maintenance.oneBot;
-  }
-  if (oneBotHealthCheckPromise) return oneBotHealthCheckPromise;
-  const tracked = performOneBotHealthCheck().finally(() => {
-    if (oneBotHealthCheckPromise === tracked) oneBotHealthCheckPromise = null;
-  });
-  oneBotHealthCheckPromise = tracked;
-  return tracked;
-}
-
-async function performOneBotHealthCheck() {
-  const checkedAt = new Date().toISOString();
-  const previous = state.maintenance.oneBot;
-  try {
-    const result = await callQqPlatform("getLoginInfo", {}, { signal: AbortSignal.timeout(2500) });
-    const body = result.body || {};
-    if (!result.ok) {
-      throw new Error(`HTTP ${result.status}: ${JSON.stringify(body).slice(0, 240)}`);
-    }
-    // A protocol side that just came back may be a different one (NapCat
-    // replaced by LuckyLilliaBot, ...): identify it again in auto mode.
-    if (!previous.ok && qqPlatform.configured === "auto") await qqPlatform.detect({ force: true });
-    state.maintenance.oneBot = {
-      ok: true,
-      lastCheckedAt: checkedAt,
-      lastError: null,
-      selfId: body.data?.user_id == null ? null : String(body.data.user_id),
-      nickname: body.data?.nickname || null,
-      platform: qqPlatform.describe()
-    };
-    const accountUpdate = updateQqSelfPersonaAccount(state.qq.selfPersona, {
-      userId: state.maintenance.oneBot.selfId,
-      nickname: state.maintenance.oneBot.nickname,
-      at: checkedAt
-    });
-    state.qq.selfPersona = accountUpdate.store;
-    if (accountUpdate.changed) await saveQqSelfPersona();
-    if (!previous.ok || previous.selfId !== state.maintenance.oneBot.selfId) {
-      logger.info("OneBot health check succeeded", {
-        selfId: state.maintenance.oneBot.selfId,
-        nickname: state.maintenance.oneBot.nickname,
-        platform: state.maintenance.oneBot.platform.active,
-        appName: state.maintenance.oneBot.platform.appName,
-        appVersion: state.maintenance.oneBot.platform.appVersion
-      }, "onebot");
-    }
-  } catch (error) {
-    state.maintenance.oneBot = {
-      ...state.maintenance.oneBot,
-      ok: false,
-      lastCheckedAt: checkedAt,
-      lastError: error.message,
-      platform: qqPlatform.describe()
-    };
-    if (previous.ok || previous.lastError !== error.message) {
-      logger.warn("OneBot health check failed", { error }, "onebot");
-    }
-  }
-  return state.maintenance.oneBot;
-}
-
 async function fetchOneBotImage(file) {
   const result = await callQqPlatform("getImage", { file: String(file || ""), download: true });
   const body = result.body || {};
@@ -4820,38 +4768,6 @@ function fetchQqInboundFileUrl(url) {
   }, {
     mode: safeFetchMode
   });
-}
-
-function oneBotFetch(endpoint, options = {}) {
-  const { signal, timeoutMs, ...requestOptions } = options;
-  // Uploads pass a longer, size-based timeout; everything else keeps the default.
-  const timeoutSignal = AbortSignal.timeout(Math.max(oneBotRequestTimeoutMs, Number(timeoutMs) || 0));
-  const headers = new Headers(requestOptions.headers || {});
-  if (oneBotAccessToken && !headers.has("authorization")) {
-    headers.set("authorization", `Bearer ${oneBotAccessToken}`);
-  }
-  return fetch(`${oneBotApiBase}/${String(endpoint || "").replace(/^\/+/, "")}`, {
-    ...requestOptions,
-    headers,
-    signal: mergeAbortSignals(signal, timeoutSignal)
-  });
-}
-
-function mergeAbortSignals(...signals) {
-  const activeSignals = signals.filter(Boolean);
-  if (activeSignals.length <= 1) return activeSignals[0];
-  if (typeof AbortSignal.any === "function") return AbortSignal.any(activeSignals);
-
-  const controller = new AbortController();
-  const abort = () => controller.abort();
-  for (const signal of activeSignals) {
-    if (signal.aborted) {
-      controller.abort();
-      break;
-    }
-    signal.addEventListener("abort", abort, { once: true });
-  }
-  return controller.signal;
 }
 
 function extractOneBotImageInputsFallback(payload) {
@@ -16826,26 +16742,6 @@ async function sendOneBotPoke({ groupId, userId }) {
   if (result.ok) return result;
   const attempts = result.attempts || [result];
   return { ...result, ok: false, attempts, error: summarizePokeFailures(attempts) || result.error || "QQ poke failed" };
-}
-
-// The OneBot HTTP transport under the internal QQ platform API. Nothing else
-// posts to the protocol side directly: use callQqPlatform(operation, ...).
-async function postOneBotAction(endpoint, payload, { signal, timeoutMs } = {}) {
-  const response = await oneBotFetch(endpoint, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    signal,
-    timeoutMs,
-    body: JSON.stringify(payload ?? {})
-  });
-  const body = await readResponseJson(response).catch(() => ({}));
-  return {
-    ok: response.ok && (body.status == null || body.status === "ok"),
-    status: response.status,
-    body,
-    endpoint,
-    error: body.message || body.wording || body.error
-  };
 }
 
 function formatOneBotActionFailure(action, result) {

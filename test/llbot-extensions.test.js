@@ -123,6 +123,17 @@ test("the plugin adds only missing actions and removes its own on dispose", () =
   assert.equal(ctx.onebot.actionMap.get("add_custom_face"), native);
 });
 
+test("the local login probe reads the current account, never a stale offline identity or private fields", async () => {
+  const ctx = fakeCtx();
+  const probe = createActions(ctx).find((action) => action.actionName === "get_remote_contact_status");
+  ctx.qqProtocol.selfInfo = { online: false, uin: "12345", nick: "old" };
+  assert.deepEqual((await probe.handle({})).data, { online: false });
+  ctx.qqProtocol.selfInfo = { online: true, uin: 54321, nick: "new", uid: "private" };
+  assert.deepEqual((await probe.handle({})).data, { online: true, user_id: "54321", nickname: "new" });
+  ctx.qqProtocol.selfInfo.online = false;
+  assert.deepEqual((await probe.handle({})).data, { online: false });
+});
+
 test("get_mini_app_ark signs through the protocol connection", async () => {
   const sent = [];
   const ctx = fakeCtx({

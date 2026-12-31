@@ -122,6 +122,15 @@ backend plus controller start/stop functions; callers stay unchanged.
 
 LuckyLilliaBot facts on this machine:
 
+- The Hub and ncc use `probeQqLogin` through the QQ platform API. LLBot's
+  project extension serves `get_remote_contact_status` directly from
+  `qqProtocol.selfInfo`. It avoids network nickname refreshes. Without the
+  action, confirm online status before reading login info. For a shell check
+  use `CODEX_REMOTE_CONTACT_QQ_PLATFORM=llbot node scripts/onebot-status.mjs --details`.
+  During the first 45 seconds of Hub startup, `oneBot.starting=true` means
+  the service is still connecting. It rechecks every 3 seconds. Actual
+  logout and authentication failures still need attention.
+
 - Login needs the Auth Token in
   `bin/llbot/data/plugin-data/@luckylillia-dev+plugin-nt-protocol/auth_token.txt`
   (mode 600; never print or commit it). First-start data migration wiped a
@@ -1032,6 +1041,11 @@ Start/recovery sequence:
    pause for their scan.
 5. After login, run `ncc connect` and repeat acceptance.
 
+Across PRoot sessions, `screen -ls` can omit a live Hub and its process cwd
+can appear as `/`. The local controller checks the exact Node entry point
+and the parent screen launch arguments including the checkout. Confirm a
+stop by checking the Hub endpoint before testing or deploying.
+
 Do not kill QQ, LuckyLilliaBot, NapCat, Node, or screen sessions merely to
 inspect status. After dashboard or Hub code changes, first confirm no active QQ
 generation, then stop and start only the Hub; leave the protocol side running.
@@ -1135,7 +1149,7 @@ ncc status
 curl -fsS --max-time 3 http://127.0.0.1:3789/api/state | jq .
 curl -fsS --max-time 3 http://127.0.0.1:3789/api/maintenance | jq .
 curl -fsS --max-time 3 -o /dev/null -w '%{http_code} %{content_type}\n' http://127.0.0.1:3789/
-curl -fsS --max-time 3 http://127.0.0.1:3000/get_login_info | jq .
+CODEX_REMOTE_CONTACT_QQ_PLATFORM=llbot node scripts/onebot-status.mjs --details
 ```
 
 Report the test suite, Hub, dashboard, OneBot login, QQ channel, and recent

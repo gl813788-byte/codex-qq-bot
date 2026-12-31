@@ -100,3 +100,34 @@ test("startup applies resource budgets and preserves explicit environment overri
 function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+test("ncc probes LLBot once without fetching a nickname and rejects an offline cached account", async () => {
+  const paths = [];
+  let online = true;
+  const server = createServer((req, res) => {
+    paths.push(req.url);
+    const data = req.url === "/get_version_info"
+      ? { app_name: "LLOneBot", app_version: "9" }
+      : { online, user_id: 12345, nickname: "Test", privateField: "omit" };
+    res.writeHead(req.headers.authorization === "Bearer test-token" ? 200 : 401, { "content-type": "application/json" });
+    res.end(JSON.stringify({ status: "ok", retcode: 0, data }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const probe = (token) => promisify(execFile)(process.execPath, [join(projectDir, "scripts/onebot-status.mjs"), "--details"], {
+    cwd: tmpdir(),
+    env: { ...process.env, CODEX_REMOTE_CONTACT_QQ_PLATFORM: "llbot", ONEBOT_ACCESS_TOKEN: token,
+      ONEBOT_API_BASE: `http://127.0.0.1:${server.address().port}` }
+  });
+  try {
+    const { stdout } = await probe("test-token");
+    assert.match(stdout, /"user_id":"12345"/);
+    assert.doesNotMatch(stdout, /omit|test-token/);
+    assert.deepEqual(paths, ["/get_remote_contact_status", "/get_version_info"]);
+    await assert.rejects(probe("wrong-token"), { code: 1, stdout: "" });
+    online = false;
+    await assert.rejects(probe("test-token"), { code: 1, stdout: "" });
+    assert.deepEqual(paths.slice(2), ["/get_remote_contact_status", "/get_remote_contact_status"]);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

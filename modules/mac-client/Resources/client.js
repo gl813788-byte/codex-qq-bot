@@ -27,6 +27,7 @@ const translations = {
     uptime: "运行时长", servicesOnline: "在线服务", activeTasks: "进行中任务", pendingTasks: "排队任务", startedAtHint: "启动于 {time}", queueHint: "上限 {max}",
     serviceHub: "Hub", serviceOneBot: "OneBot", serviceQq: "QQ 通道", serviceWeb: "联网查询",
     stateOk: "正常", stateBusy: "运行中", stateBad: "异常", stateOff: "未启用", statePending: "检查中",
+    oneBotStarting: "正在连接 QQ", oneBotStartingHint: "等待 QQ 协议端启动，连接后会自动更新。",
     hubDetail: "本地接口 {endpoint}", oneBotDetail: "{name} · QQ {id} · {platform}", oneBotDown: "无法连接 OneBot：{error}", qqEnabledDetail: "{groups} 个白名单群 · {events} 条最近事件", qqDisabledDetail: "QQ 通道已关闭", qqBusyDetail: "生成中 {active} · 待回复 {pending}",
     webDetail: "{provider}", webLastQuery: "{provider} · 最近查询：{query}", webDisabled: "联网查询已关闭",
     agentDetail: "{model} · 思考强度 {effort}", agentPathMissing: "找不到 {engine} 命令",
@@ -107,6 +108,7 @@ const translations = {
     uptime: "Uptime", servicesOnline: "Services online", activeTasks: "In progress", pendingTasks: "Queued", startedAtHint: "Started {time}", queueHint: "Limit {max}",
     serviceHub: "Hub", serviceOneBot: "OneBot", serviceQq: "QQ channel", serviceWeb: "Web lookup",
     stateOk: "Healthy", stateBusy: "Running", stateBad: "Problem", stateOff: "Off", statePending: "Checking",
+    oneBotStarting: "Connecting to QQ", oneBotStartingHint: "Waiting for the QQ service to start. This view will update automatically.",
     hubDetail: "Local API {endpoint}", oneBotDetail: "{name} · QQ {id} · {platform}", oneBotDown: "Cannot reach OneBot: {error}", qqEnabledDetail: "{groups} allowlisted groups · {events} recent events", qqDisabledDetail: "QQ channel is off", qqBusyDetail: "Generating {active} · pending {pending}",
     webDetail: "{provider}", webLastQuery: "{provider} · last query: {query}", webDisabled: "Web lookup is off",
     agentDetail: "{model} · effort {effort}", agentPathMissing: "{engine} command not found",
@@ -1074,12 +1076,13 @@ function getServices() {
     return [hub, ...["onebot", "agent", "qq", "web"].map((id) => ({ id, state: "pending" }))];
   }
   const qqEnabled = Boolean(h.channels?.qq);
+  const oneBotState = h.oneBot?.starting ? "pending" : h.oneBot?.ok ? "ok" : "bad";
   const qqBusy = Number(h.qq?.activeGenerations || 0) > 0 || Number(h.qq?.pendingReplies || 0) > 0;
   return [
     hub,
-    { id: "onebot", state: h.oneBot?.ok ? "ok" : "bad" },
+    { id: "onebot", state: oneBotState },
     { id: "agent", state: getEngineState(engine) },
-    { id: "qq", state: !qqEnabled ? "off" : !h.oneBot?.ok ? "bad" : qqBusy ? "busy" : "ok" },
+    { id: "qq", state: !qqEnabled ? "off" : qqBusy && oneBotState === "ok" ? "busy" : oneBotState },
     { id: "web", state: !h.webLookup?.enabled ? "off" : h.webLookup?.lastOk === false ? "bad" : "ok" }
   ];
 }
@@ -1113,6 +1116,12 @@ function renderStatusBanner() {
     return;
   }
   const bad = services.filter((service) => service.state === "bad");
+  if (!bad.length && app.maintenance.oneBot?.starting) {
+    root.className = "status-banner pending";
+    $("#statusTitle").textContent = t("oneBotStarting");
+    $("#statusBody").textContent = t("oneBotStartingHint");
+    return;
+  }
   const off = services.filter((service) => service.state === "off");
   const names = (items) => items.map((service) => serviceName(service.id)).join(app.language === "en" ? ", " : "、");
   const mode = bad.length ? "critical" : off.length ? "attention" : "ready";
@@ -1376,11 +1385,12 @@ function renderChannelSettings() {
   const h = app.maintenance || {};
   $("#qqStatusText").textContent = state.channels?.qq ? t("enabled") : t("disabled");
   const account = state.qq?.selfPersona?.account || {};
+  const bridge = h.oneBot?.starting ? "pending" : h.oneBot?.ok ? "ok" : "bad";
   const queueActive = Number(h.qq?.activeGenerations || 0);
   const queuePending = Number(h.qq?.pendingReplies || 0);
   const rows = [
-    [t("connAccount"), h.oneBot?.nickname || account.nickname || "QQ", h.oneBot?.selfId || account.userId || "—", h.oneBot?.ok ? "ok" : "bad"],
-    [t("connBridge"), h.oneBot?.ok ? t("healthy") : t("attention"), h.oneBot?.lastCheckedAt ? formatClock(h.oneBot.lastCheckedAt) : "—", h.oneBot?.ok ? "ok" : "bad"],
+    [t("connAccount"), bridge === "pending" ? t("oneBotStarting") : h.oneBot?.nickname || account.nickname || "QQ", bridge === "pending" ? "—" : h.oneBot?.selfId || account.userId || "—", bridge],
+    [t("connBridge"), stateLabel(bridge), h.oneBot?.lastCheckedAt ? formatClock(h.oneBot.lastCheckedAt) : "—", bridge],
     [t("connQueue"), `${t("active")} ${queueActive} · ${t("pending")} ${queuePending}`, "", queueActive || queuePending ? "busy" : "ok"]
   ];
   const unavailable = app.connectionOk === false || app.maintenanceError;
