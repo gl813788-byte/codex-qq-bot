@@ -140,6 +140,98 @@ test("dashboard shows raw QQ CQ codes as short readable tags", () => {
   assert.equal(displayQqText("plain text [not a code]"), "plain text [not a code]");
 });
 
+test("inline settings edit on double-click or rapid taps, commit once, and respect text composition", () => {
+  const listeners = {};
+  const form = { dataset: {}, addEventListener: (type, run) => { listeners[type] = run; } };
+  const field = {};
+  const value = { matches: (selector) => selector === ".inline-value", closest: () => field, focus() {}, parentElement: field };
+  const control = {
+    tagName: "INPUT", value: "20", hidden: true, dataset: {}, validity: { valid: true }, parentElement: field,
+    matches: () => false, focus() {}, select() {}, removeAttribute() {}, setAttribute() {}, reportValidity() {}
+  };
+  const writes = [];
+  const { bindInlineSettings } = dashboardFunctions(["bindInlineSettings"], {
+    inlineForms: new Map(), inlineStatus() {}, syncInlineValues() {},
+    $: (selector) => selector === ".inline-value" ? value : control,
+    commitSettings: () => writes.push(control.value)
+  });
+  bindInlineSettings(form, { ready: () => true });
+  const send = (type, target, options) => listeners[type]({ type, target, preventDefault() {}, ...options });
+  const key = (key, isComposing = false) => send("keydown", control, { key, isComposing });
+  send("click", value, { detail: 1, timeStamp: 100 });
+  send("click", value, { detail: 1, timeStamp: 900 });
+  assert.equal(control.hidden, true);
+  send("click", value, { detail: 1, timeStamp: 1100 });
+  assert.equal(control.hidden, false);
+  control.value = "30";
+  key("Enter", true);
+  assert.deepEqual(writes, []);
+  key("Escape");
+  send("focusout", control);
+  assert.equal(control.value, "20");
+  assert.deepEqual(writes, []);
+  send("dblclick", value);
+  control.value = "31";
+  key("Enter");
+  send("focusout", control);
+  assert.deepEqual(writes, ["31"]);
+  send("keydown", value, { key: "F2" });
+  send("focusout", control);
+  assert.deepEqual(writes, ["31"], "unchanged edits do not save");
+  send("dblclick", value);
+  control.validity.valid = false;
+  control.value = "9999";
+  key("Enter");
+  assert.equal(control.hidden, false);
+  control.validity.valid = true;
+  control.value = "32";
+  send("focusout", control);
+  control.tagName = "TEXTAREA";
+  send("dblclick", value);
+  control.value = "a\nb";
+  key("Enter");
+  assert.equal(control.hidden, false);
+  send("keydown", control, { key: "Enter", metaKey: true });
+  assert.deepEqual(writes, ["31", "32", "a\nb"]);
+});
+
+test("autosave joins sync retries, serializes forms and defers an unfinished second edit", async () => {
+  const { createSettingsQueue } = dashboardFunctions(["createSettingsQueue"], {
+    inlineStatus: (form, state) => { form.state = state; }, syncInlineValues() {}
+  });
+  const enqueue = createSettingsQueue();
+  const form = { dataset: {}, value: "first" };
+  const other = { dataset: {} };
+  const writes = [];
+  let finish;
+  const save = () => {
+    writes.push(form.value);
+    return new Promise((resolve) => { finish = resolve; });
+  };
+  const first = enqueue({ form, save }, true);
+  assert.equal(enqueue({ form, save }), first);
+  await Promise.resolve();
+  assert.deepEqual(writes, ["first"]);
+  const second = enqueue({ form, save }, true);
+  assert.notEqual(second, first);
+  assert.equal(enqueue({ form, save }, true), second);
+  const third = enqueue({ form: other, save: () => { writes.push("other"); return false; } });
+  form.value = "unfinished";
+  form.dataset.editing = "1";
+  finish(true);
+  await Promise.all([first, second, third]);
+  assert.deepEqual(writes, ["first", "other"]);
+  assert.equal(other.state, "error");
+  assert.equal(form.state, "dirty");
+  assert.equal(form.dataset.queued, "1");
+  delete form.dataset.editing;
+  form.value = "complete";
+  await enqueue({ form, save: () => { writes.push(form.value); return true; } });
+  assert.deepEqual(writes, ["first", "other", "complete"]);
+  assert.equal(form.state, "saved");
+  assert.equal(form.dataset.queued, undefined);
+});
+
 test("save-and-sync saves dirty forms one at a time, keeps failures and still syncs", async () => {
   const start = javascript.indexOf("async function runSaveSync");
   const end = javascript.indexOf("\nfunction ", start + 1);
@@ -195,7 +287,7 @@ test("buttons with light text keep a solid background where color-mix is unsuppo
 
 test("interest triggers keep drafts through polling and only clear them after a successful save", async () => {
   const script = personaScript.slice(personaScript.indexOf("function renderWakeWords("), personaScript.indexOf("function renderInterestPreset("));
-  const nodes = Object.fromEntries(["wakeNicknameLabel", "wakeActiveWords", "wakeFollowNickname", "wakeCustom", "wakeIgnored", "wakeWordsStatus", "wakeWordsForm"].map((id) => [id, {}]));
+  const nodes = Object.fromEntries(["wakeNicknameLabel", "wakeActiveWords", "wakeFollowNickname", "wakeCustom", "wakeIgnored", "wakeWordsStatus", "wakeWordsForm"].map((id) => [id, { dataset: {}, disabled: false }]));
   nodes.wakeWordsForm.elements = [nodes.wakeCustom, nodes.wakeIgnored, nodes.wakeFollowNickname];
   const summary = { account: { nickname: "小星" }, persona: { interestKeywords: ["小星"] },
     wakeWords: { followNickname: true, custom: [], ignored: [] } };
@@ -218,6 +310,11 @@ test("interest triggers keep drafts through polling and only clear them after a 
   context.renderWakeWords();
   assert.equal(nodes.wakeFollowNickname.checked, true);
   assert.equal(nodes.wakeNicknameLabel.textContent, "小星");
+  nodes.wakeWordsForm.dataset.editing = "1";
+  nodes.wakeCustom.value = "正在输入";
+  context.renderWakeWords();
+  assert.equal(nodes.wakeCustom.value, "正在输入");
+  delete nodes.wakeWordsForm.dataset.editing;
   nodes.wakeFollowNickname.checked = false;
   nodes.wakeCustom.value = " 星星 \n小月";
   nodes.wakeIgnored.value = "音乐";

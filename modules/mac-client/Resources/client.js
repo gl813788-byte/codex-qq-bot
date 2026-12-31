@@ -41,9 +41,10 @@ const translations = {
     replied: "已回复", ignored: "未回复", privateChat: "私聊", groupLabel: "群 {value}", replyLabel: "回复：", noEvents: "还没有事件。", noGroups: "还没有添加白名单群。",
     removeGroupTitle: "移除白名单群", removeGroupMessage: "确定把群 {value} 移出白名单吗？", groupInvalid: "请输入 4–20 位数字群号。", channelUpdated: "通道状态已更新", saved: "已保存",
     botControlHeading: "功能开关与调试参数", botControlBody: "开关立即生效；判定参数只影响主动兴趣，不影响直接 @ Bot 的回复。",
-    settingsSynced: "设置已同步", settingsUnsaved: "有未保存的修改", settingsSaving: "正在保存", settingsSaveFailed: "保存失败",
+    inlineHint: "双击编辑，自动保存", inlineEdit: "编辑", inlineFailed: "未保存，点右上角同步重试",
+    settingsSynced: "设置已同步", settingsUnsaved: "有未保存的修改", settingsSaving: "正在保存",
     qqEnhancerFeature: "QQ 增强能力", qqEnhancerFeatureHint: "图片上下文、自然表达与扩展行为的总开关。", webLookupFeature: "联网查询", webLookupFeatureHint: "允许 Bot 在需要时调用已配置的搜索服务。", proactiveFeature: "主动兴趣", proactiveFeatureHint: "允许普通群消息、冷群和私聊进入主动判断。", interestJudgeFeature: "兴趣模型判定", interestJudgeFeatureHint: "用所选服务的模型判断是否值得自然接话。",
-    judgeEveryMessages: "消息间隔", judgeEveryMinutes: "分钟间隔", judgeProvider: "模型服务", judgeProviderCustom: "自定义兼容服务", judgeModel: "判定模型", judgeTimeout: "静默超时（ms）", judgeRecentMessages: "最近上下文", saveBotSettings: "保存 Bot 设置", botSettingsSaved: "Bot 设置已保存", waitingBotSettings: "等待 Bot 设置",
+    judgeEveryMessages: "消息间隔", judgeEveryMinutes: "分钟间隔", judgeProvider: "模型服务", judgeProviderCustom: "自定义兼容服务", judgeModel: "判定模型", judgeTimeout: "静默超时（ms）", judgeRecentMessages: "最近上下文", botSettingsSaved: "Bot 设置已保存", waitingBotSettings: "等待 Bot 设置",
     diagEngine: "引擎：{value}", diagJudgeProvider: "判定服务：{value}", diagJudgeKeyReady: "判定 Key 已配置", diagJudgeKeyMissing: "判定 Key 未配置", diagSearchProvider: "搜索：{value}", diagSafeFetch: "安全下载：{value}", safeFetchProxy: "代理兼容", safeFetchStrict: "严格", diagActiveGeneration: "生成中：{value}", diagPendingReplies: "待回复：{value}",
     selfPersona: "Bot 全局人设", selfPersonaHint: "从各群和私聊的匿名摘要生成；QQ 昵称固定作为名字。", viewDetailedLogs: "查看日志",
     selfPersonaCollecting: "正在积累会话与 Bot 回复，达到阈值后自动生成人设。", selfPersonaGenerated: "第 {revision} 版 · {time}", selfPersonaProgress: "真人消息 {human} · Bot 回复 {bot} · 已总结 {summaries}/{scopes} 个会话",
@@ -120,9 +121,10 @@ const translations = {
     replied: "Replied", ignored: "No reply", privateChat: "Private", groupLabel: "Group {value}", replyLabel: "Reply: ", noEvents: "No events yet.", noGroups: "No allowlisted groups yet.",
     removeGroupTitle: "Remove group", removeGroupMessage: "Remove group {value} from the allowlist?", groupInvalid: "Enter a 4–20 digit group ID.", channelUpdated: "Channel updated", saved: "Saved",
     botControlHeading: "Feature switches and tuning", botControlBody: "Switches apply immediately; judge settings only affect proactive interest, never direct @Bot replies.",
-    settingsSynced: "Settings synced", settingsUnsaved: "Unsaved changes", settingsSaving: "Saving", settingsSaveFailed: "Save failed",
+    inlineHint: "Double-click to edit · Autosave", inlineEdit: "Edit", inlineFailed: "Unsaved · Retry with Sync",
+    settingsSynced: "Settings synced", settingsUnsaved: "Unsaved changes", settingsSaving: "Saving",
     qqEnhancerFeature: "QQ enhancement", qqEnhancerFeatureHint: "Master switch for image context, natural expression and extended behavior.", webLookupFeature: "Web lookup", webLookupFeatureHint: "Lets the Bot use configured search services when needed.", proactiveFeature: "Proactive interest", proactiveFeatureHint: "Allows ordinary group, cold-group and private proactive candidates.", interestJudgeFeature: "Interest model judge", interestJudgeFeatureHint: "Uses the selected provider to decide whether joining in adds value.",
-    judgeEveryMessages: "Message interval", judgeEveryMinutes: "Minute interval", judgeProvider: "Provider", judgeProviderCustom: "Custom compatible service", judgeModel: "Judge model", judgeTimeout: "Idle timeout (ms)", judgeRecentMessages: "Recent context", saveBotSettings: "Save Bot settings", botSettingsSaved: "Bot settings saved", waitingBotSettings: "Waiting for Bot settings",
+    judgeEveryMessages: "Message interval", judgeEveryMinutes: "Minute interval", judgeProvider: "Provider", judgeProviderCustom: "Custom compatible service", judgeModel: "Judge model", judgeTimeout: "Idle timeout (ms)", judgeRecentMessages: "Recent context", botSettingsSaved: "Bot settings saved", waitingBotSettings: "Waiting for Bot settings",
     diagEngine: "Engine: {value}", diagJudgeProvider: "Judge: {value}", diagJudgeKeyReady: "Judge key configured", diagJudgeKeyMissing: "Judge key missing", diagSearchProvider: "Search: {value}", diagSafeFetch: "Safe downloads: {value}", safeFetchProxy: "proxy-compatible", safeFetchStrict: "strict", diagActiveGeneration: "Generating: {value}", diagPendingReplies: "Pending replies: {value}",
     selfPersona: "Global Bot persona", selfPersonaHint: "Generated from anonymous group and private summaries; the QQ nickname stays the name.", viewDetailedLogs: "View logs",
     selfPersonaCollecting: "Collecting conversations and Bot replies; the persona is generated once the threshold is reached.", selfPersonaGenerated: "Revision {revision} · {time}", selfPersonaProgress: "{human} human messages · {bot} Bot replies · {summaries}/{scopes} scopes summarized",
@@ -356,7 +358,7 @@ function applyBotSettingsDraft(draft) {
   $("#botJudgeTimeout").value = draft.judgeTimeoutMs;
   $("#botJudgeRecent").value = draft.judgeMaxRecentMessages;
   $("#botJudgeEffort").value = draft.judgeReasoningEffort || "low";
-  $("#botJudgeAgentTimeout").value = draft.judgeAgentTimeoutMs || "";
+  $("#botJudgeAgentTimeout").value = draft.judgeAgentTimeoutMs || 90000;
   $("#botJudgeBaseUrl").value = draft.judgeBaseUrl || "";
   syncJudgeProviderFields();
 }
@@ -369,6 +371,7 @@ function syncJudgeProviderFields() {
   $$("[data-judge-subscription]").forEach((node) => { node.hidden = !subscription; });
   $$("[data-judge-http]").forEach((node) => { node.hidden = subscription; });
   $$("[data-judge-custom]").forEach((node) => { node.hidden = provider !== "custom"; });
+  $("#botJudgeAgentTimeout").required = subscription;
   const hint = { codex: "judgeHintCodex", claude: "judgeHintClaude", custom: "judgeHintCustom" }[provider] || "judgeHintApi";
   $("#botJudgeHint").textContent = t(hint);
   runExtensionHook("judgeProviderChanged", provider);
@@ -392,7 +395,8 @@ function persistDashboardUiState() {
     app.groupDraft = $("#groupInput")?.value || "";
     app.logFilters = readLogFilters();
     app.logScrollTop = $("#logStream")?.scrollTop || 0;
-    if (app.dirtyForms.has("botSettingsForm")) app.botSettingsDraft = collectBotSettingsDraft();
+    const botDirty = app.dirtyForms.has("botSettingsForm") || inlineForms.get($("#botSettingsForm"))?.hasDraft();
+    if (botDirty) app.botSettingsDraft = collectBotSettingsDraft();
     sessionStorage.setItem(`${STORAGE_PREFIX}uiState`, JSON.stringify({
       version: 2,
       liveLogs: app.liveLogs,
@@ -409,8 +413,8 @@ function persistDashboardUiState() {
       openMemoryGroups: [...app.openMemoryGroups],
       openAdaptiveLearningGroups: [...app.openAdaptiveLearningGroups],
       groupDraft: app.groupDraft,
-      botSettingsDirty: app.dirtyForms.has("botSettingsForm"),
-      botSettingsDraft: app.dirtyForms.has("botSettingsForm") ? app.botSettingsDraft : null,
+      botSettingsDirty: botDirty,
+      botSettingsDraft: botDirty ? app.botSettingsDraft : null,
       logFilters: app.logFilters,
       logScrollTop: app.logScrollTop
     }));
@@ -443,7 +447,6 @@ function restoreDashboardUiState() {
 function markBotSettingsDirty() {
   app.dirtyForms.add("botSettingsForm");
   app.botSettingsDraft = collectBotSettingsDraft();
-  setBotControlStatus("dirty", "settingsUnsaved");
   persistDashboardUiState();
 }
 
@@ -477,6 +480,10 @@ function applyI18n() {
   app.lastLogSignature = "";
   updatePageIdentity();
   renderAll();
+  for (const [form, { status }] of inlineForms) {
+    syncInlineValues(form);
+    inlineStatus(form, status.dataset.state);
+  }
   if (app.connectionOk === false) renderOverview();
   setLiveLogState(app.liveLogs ? "active" : "paused");
   if ($("#commandDialog").open) renderCommands();
@@ -701,13 +708,202 @@ async function refreshView({ quiet = false } = {}) {
   await Promise.allSettled(tasks);
 }
 
+// ---------- Inline settings ----------
+// Keep the original controls for validation, option lists and API payloads.
+// A value is a plain readout until the user explicitly starts an edit.
+const inlineForms = new Map();
+
+function syncInlineValues(form) {
+  const binding = inlineForms.get(form);
+  if (!binding) return;
+  const ready = binding.ready();
+  form.inert = !ready;
+  for (const control of $$("label.field > :is(input, textarea, select):not([data-manual])", form)) {
+    const field = control.parentElement;
+    let value = $(".inline-value", field);
+    if (!value) {
+      field.classList.add("inline-setting");
+      value = document.createElement("span");
+      value.className = "inline-value";
+      value.setAttribute("role", "button");
+      field.append(value);
+      control.hidden = true;
+    }
+    const text = control.selectedOptions?.[0]?.textContent ?? control.value;
+    const editable = ready && !control.disabled;
+    if (value.textContent !== (text || "—")) value.textContent = text || "—";
+    value.classList.toggle("empty", !text);
+    value.tabIndex = editable ? 0 : -1;
+    value.setAttribute("aria-disabled", String(!editable));
+    value.setAttribute("aria-label", [field.firstElementChild.textContent, text, editable && t("inlineEdit")].filter(Boolean).join(" · "));
+    field.title = editable ? t("inlineHint") : "";
+  }
+  binding.status.hidden = !ready;
+}
+
+function inlineStatus(form, state) {
+  const binding = inlineForms.get(form);
+  const { status } = binding;
+  clearTimeout(binding.resetStatus);
+  const keys = { ok: "inlineHint", saved: "saved", dirty: "settingsUnsaved", saving: "settingsSaving", error: "inlineFailed" };
+  status.className = "save-state " + state;
+  status.textContent = t(keys[state]);
+  status.dataset.state = state;
+  if (state === "saved") binding.resetStatus = setTimeout(() => inlineStatus(form, "ok"), 1600);
+  updateSaveSyncButton();
+}
+
+// Only one settings request at a time. Changes made while a request is in
+// flight get a subsequent save, and the older response must keep the draft.
+function createSettingsQueue() {
+  const pending = new Map();
+  let tail = Promise.resolve();
+  function enqueue({ form, save }, changed = false) {
+    if (pending.has(form) && (!changed || form.dataset.queued)) return pending.get(form);
+    form.dataset.queued = "1";
+    const task = tail.then(async () => {
+      // A second field may be open by now. Resume on its blur or Escape
+      // so an unfinished value never leaks into this whole-form request.
+      if (form.dataset.editing) {
+        inlineStatus(form, "dirty");
+        return false;
+      }
+      delete form.dataset.queued;
+      inlineStatus(form, "saving");
+      let saved = false;
+      try { saved = await save(); } catch { /* The API reports the error. */ }
+      if (!form.dataset.queued) inlineStatus(form, saved ? "saved" : "error");
+      syncInlineValues(form);
+      return saved;
+    }).finally(() => {
+      if (pending.get(form) === task) pending.delete(form);
+    });
+    pending.set(form, task);
+    tail = task.catch(() => false);
+    return task;
+  }
+  enqueue.pending = (form) => pending.get(form);
+  return enqueue;
+}
+
+const queueSettingsSave = createSettingsQueue();
+
+function commitSettings(form, changed = true) {
+  const binding = inlineForms.get(form);
+  if (!binding.ready()) return;
+  if (changed) binding.markDirty();
+  syncInlineValues(form);
+  const item = pendingSettingsSaves().find((entry) => entry.form === form);
+  if (item) return queueSettingsSave(item, changed);
+}
+
+function bindInlineSettings(form, { status, ready, markDirty }) {
+  let editing = null;
+  let lastTap = null;
+
+  function open(control, customFrom = null) {
+    if (editing) {
+      editing.control.focus();
+      return;
+    }
+    if (!control || control.disabled || !control.hidden || !ready()) return;
+    const value = $(".inline-value", control.parentElement);
+    editing = { control, value, original: control.value, customFrom };
+    form.dataset.editing = "1";
+    value.hidden = true;
+    control.hidden = false;
+    control.focus();
+    if (control.tagName === "SELECT") {
+      try { control.showPicker?.(); } catch { /* The focused select still works. */ }
+    } else if (control.tagName === "INPUT") control.select();
+  }
+
+  function finish(cancel = false, restoreFocus = false) {
+    if (!editing) return;
+    const { control, value, original, customFrom } = editing;
+    if (!cancel && !control.validity.valid) {
+      control.setAttribute("aria-invalid", "true");
+      control.reportValidity();
+      return;
+    }
+    editing = null;
+    delete form.dataset.editing;
+    control.removeAttribute("aria-invalid");
+    const changed = !cancel && control.value !== original;
+    if (!changed) {
+      control.value = original;
+      if (customFrom) {
+        customFrom.control.value = customFrom.original;
+        control.parentElement.hidden = true;
+      }
+    }
+    value.hidden = false;
+    control.hidden = true;
+    // Choosing “Custom…” starts one edit spanning the picker and its text field.
+    if (changed && control.dataset.customField && control.value === (control.dataset.customValue || "")) {
+      syncInlineValues(form);
+      open(document.getElementById(control.dataset.customField), { control, original, value });
+      return;
+    }
+    if (restoreFocus) (customFrom && !changed ? customFrom.value : value).focus({ preventScroll: true });
+    if (changed || form.dataset.queued) void commitSettings(form, changed);
+    else syncInlineValues(form);
+  }
+
+  function activate(event) {
+    const field = event.target.closest(".inline-setting");
+    if (!field || $(".inline-value", field).hidden) return;
+    // A label would otherwise forward a single click to its input.
+    event.preventDefault();
+    const twice = lastTap?.field === field && event.timeStamp - lastTap.at <= 350;
+    if (event.type === "dblclick" || event.detail === 0 || twice) {
+      lastTap = null;
+      open($("input, textarea, select", field));
+    } else lastTap = { field, at: event.timeStamp };
+  }
+
+  form.addEventListener("click", activate);
+  form.addEventListener("dblclick", activate);
+  form.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.target.matches(".inline-value") && ["Enter", " ", "F2"].includes(event.key)) {
+      event.preventDefault();
+      open($("input, textarea, select", event.target.parentElement));
+    } else if (event.target === editing?.control) {
+      const enter = event.key === "Enter" && (event.target.tagName !== "TEXTAREA" || event.ctrlKey || event.metaKey);
+      if (enter || event.key === "Escape") {
+        event.preventDefault();
+        finish(!enter, true);
+      }
+    }
+  });
+  form.addEventListener("input", (event) => {
+    if (event.target === editing?.control) event.target.removeAttribute("aria-invalid");
+  });
+  form.addEventListener("focusout", (event) => {
+    if (event.target === editing?.control) finish();
+  });
+  form.addEventListener("change", (event) => {
+    const control = event.target;
+    if (control === editing?.control && control.tagName === "SELECT") finish(false, true);
+    else if (control.matches("input[type=checkbox], input[type=range]")) void commitSettings(form);
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (editing) finish(false, true);
+  });
+  const hasDraft = () => Boolean(editing && editing.control.value !== editing.original);
+  inlineForms.set(form, { status, ready, markDirty, open, hasDraft });
+  syncInlineValues(form);
+  inlineStatus(form, "ok");
+}
+
 // ---------- Save & sync ----------
-// The top-bar refresh button first saves every form with unsaved edits, so a
-// save button scrolled out of view (or hidden on another tab) never loses them.
+// The top bar retries failed or restored drafts and joins in-flight saves.
 function pendingSettingsSaves() {
   const saves = [];
   if (app.dirtyForms.has("botSettingsForm") && app.state?.qq?.botSettings) {
-    saves.push({ label: t("saveSectionBot"), save: () => saveBotSettings(null, { announce: false }) });
+    saves.push({ form: $("#botSettingsForm"), label: t("saveSectionBot"), save: () => saveBotSettings(null, { announce: false }) });
   }
   for (const result of runExtensionHook("pendingSaves")) if (Array.isArray(result)) saves.push(...result);
   return saves;
@@ -746,7 +942,8 @@ async function saveAndSync() {
   button.classList.add("loading");
   updateSaveSyncButton();
   try {
-    const result = await runSaveSync(pendingSettingsSaves(), async () => {
+    const saves = pendingSettingsSaves().map((item) => ({ label: item.label, save: () => queueSettingsSave(item) }));
+    const result = await runSaveSync(saves, async () => {
       await refreshView();
       return app.connectionOk;
     });
@@ -856,6 +1053,7 @@ function renderState() {
   renderRecentTimeline();
   renderSettings();
   runExtensionHook("renderState");
+  updateSaveSyncButton();
 }
 
 function renderMaintenance() {
@@ -1233,14 +1431,14 @@ function renderEvents() {
 function renderBotControls() {
   const form = $("#botSettingsForm");
   const settings = app.state?.qq?.botSettings;
-  const busy = app.busyKeys.has("bot-settings");
   const dirty = app.dirtyForms.has("botSettingsForm");
-  $$("input, select, button", form).forEach((control) => { control.disabled = !settings || busy; });
+  $("#botJudgeBaseUrl").disabled = !isLoopbackBrowser();
   if (!settings) {
+    syncInlineValues(form);
     setHtml($("#botDiagnostics"), `<span class="chip warn">${escapeHtml(t("waitingBotSettings"))}</span>`);
     return;
   }
-  if (!busy && !dirty && !form.contains(document.activeElement)) {
+  if (!dirty && !form.dataset.editing) {
     $("#botEnhancerToggle").checked = settings.enhancerEnabled;
     $("#botWebLookupToggle").checked = settings.webLookupEnabled;
     $("#botProactiveToggle").checked = settings.proactiveEnabled;
@@ -1248,7 +1446,7 @@ function renderBotControls() {
     $("#botJudgeMessages").value = settings.judgeEveryMessages;
     $("#botJudgeMinutes").value = settings.judgeEveryMinutes;
     $("#botJudgeProvider").value = settings.judgeProvider || "openrouter";
-    $("#botJudgeModel").value = settings.judgeModel || "";
+    $("#botJudgeModel").value = settings.judgeModel || settings.judgeProviders?.find((item) => item.id === settings.judgeProvider)?.defaultModel || "";
     $("#botJudgeTimeout").value = settings.judgeTimeoutMs;
     $("#botJudgeRecent").value = settings.judgeMaxRecentMessages;
     const interest = app.state?.qq?.interestSettings;
@@ -1259,7 +1457,7 @@ function renderBotControls() {
     }
     syncJudgeProviderFields();
   }
-  if (dirty && !busy) setBotControlStatus("dirty", "settingsUnsaved");
+  syncInlineValues(form);
   const activeGenerations = sumValues(app.state?.qq?.activeGenerationCounts);
   const pendingReplies = sumValues(app.state?.qq?.pendingReplyCounts);
   const provider = app.maintenance?.webLookup?.effectiveProvider || t("unknown");
@@ -1302,31 +1500,25 @@ function collectBotSettings() {
   }
   const baseUrl = $("#botJudgeBaseUrl").value.trim();
   const currentBaseUrl = app.state?.qq?.interestSettings?.baseUrl || "";
-  if (provider === "custom" && baseUrl !== currentBaseUrl) settings.judgeBaseUrl = baseUrl;
+  if (provider === "custom" && isLoopbackBrowser() && baseUrl !== currentBaseUrl) settings.judgeBaseUrl = baseUrl;
   return settings;
-}
-
-function setBotControlStatus(status, messageKey) {
-  const node = $("#botControlStatus");
-  node.className = `save-state ${status === "ok" ? "" : status}`;
-  node.textContent = t(messageKey);
-  updateSaveSyncButton();
 }
 
 async function saveBotSettings(control, { announce = true } = {}) {
   const form = $("#botSettingsForm");
-  if (!form.reportValidity()) return false;
-  const controls = $$("input, select, button", form);
+  const invalid = $("input:invalid", form);
+  if (invalid) {
+    inlineForms.get(form).open(invalid);
+    invalid.reportValidity();
+    return false;
+  }
   app.busyKeys.add("bot-settings");
   app.botSettingsDraft = collectBotSettingsDraft();
   persistDashboardUiState();
-  controls.forEach((item) => { item.disabled = true; });
-  setBotControlStatus("saving", "settingsSaving");
   try {
     app.state = await api("/api/qq/bot-settings", { method: "POST", body: JSON.stringify(collectBotSettings()) }, { key: "bot-settings" });
     app.lastFetch.state = Date.now();
-    clearBotSettingsDraft();
-    setBotControlStatus("ok", "settingsSynced");
+    if (!form.dataset.queued) clearBotSettingsDraft();
     renderState();
     if (announce) showToast(t("botSettingsSaved"), "success");
     return true;
@@ -1334,14 +1526,11 @@ async function saveBotSettings(control, { announce = true } = {}) {
     app.dirtyForms.add("botSettingsForm");
     app.botSettingsDraft = collectBotSettingsDraft();
     persistDashboardUiState();
-    setBotControlStatus("error", "settingsSaveFailed");
-    document.activeElement?.blur?.();
     showToast(error.message, "error");
     if (control) control.focus();
     return false;
   } finally {
     app.busyKeys.delete("bot-settings");
-    controls.forEach((item) => { item.disabled = !app.state?.qq?.botSettings; });
   }
 }
 
@@ -2772,25 +2961,20 @@ $("#addGroupForm").addEventListener("submit", async (event) => {
   }).catch(() => undefined);
 });
 
-$("#botSettingsForm").addEventListener("input", markBotSettingsDirty);
+bindInlineSettings($("#botSettingsForm"), {
+  status: $("#botControlStatus"), ready: () => Boolean(app.state?.qq?.botSettings), markDirty: markBotSettingsDirty
+});
 $("#botJudgeProvider").addEventListener("change", (event) => {
-  const providers = app.state?.qq?.botSettings?.judgeProviders || [];
-  const selected = providers.find((provider) => provider.id === event.target.value);
-  if (selected?.defaultModel) $("#botJudgeModel").value = selected.defaultModel;
+  const providers = app.state?.qq?.interestSettings?.providers || app.state?.qq?.botSettings?.judgeProviders || [];
+  $("#botJudgeModel").value = providers.find((provider) => provider.id === event.target.value)?.defaultModel || "";
   syncJudgeProviderFields();
-  markBotSettingsDirty();
 });
-$("#botSettingsForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  await saveBotSettings(event.submitter);
+$("#botEnhancerToggle").addEventListener("change", (event) => {
+  if (!event.target.checked) $("#botProactiveToggle").checked = false;
 });
-for (const selector of ["#botEnhancerToggle", "#botWebLookupToggle", "#botProactiveToggle", "#botJudgeToggle"]) {
-  $(selector).addEventListener("change", async (event) => {
-    if (event.target === $("#botEnhancerToggle") && !event.target.checked) $("#botProactiveToggle").checked = false;
-    if (event.target === $("#botProactiveToggle") && event.target.checked) $("#botEnhancerToggle").checked = true;
-    await saveBotSettings(event.target);
-  });
-}
+$("#botProactiveToggle").addEventListener("change", (event) => {
+  if (event.target.checked) $("#botEnhancerToggle").checked = true;
+});
 
 $("#memoryView").addEventListener("click", (event) => {
   const category = event.target.closest("[data-memory-category]");
@@ -3028,6 +3212,6 @@ runExtensionHook("init");
 restoreDashboardUiState();
 setTheme(app.theme);
 applyI18n();
-if (app.dirtyForms.has("botSettingsForm")) setBotControlStatus("dirty", "settingsUnsaved");
+if (app.dirtyForms.has("botSettingsForm")) inlineStatus($("#botSettingsForm"), "dirty");
 renderInitialShell();
 setView(app.view, { updateHash: true, quiet: false });
