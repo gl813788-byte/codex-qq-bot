@@ -13,6 +13,7 @@ import { describeNativeAgentItem, summarizeAgentTurnTools } from "../agent/agent
 import { agentTurnUsageLogFields, createAgentTurnUsageTracker } from "../agent/agent-token-usage.js";
 import { selectAgentTierSettings } from "../agent/agent-background-settings.js";
 import { buildCodexLeanQqConfig } from "./codex-lean-config.js";
+import { createQqShellProbe } from "./qq-shell-probe.js";
 
 // Every difference between the two engines lives in this table (display
 // facts and model selection come from agent-engines.js); the runner below
@@ -21,6 +22,7 @@ const qqAgentEngines = Object.freeze({
   codex: Object.freeze({
     ...getAgentEngine("codex"),
     runTurn: runCodexAppServerTurn,
+    createShellProbe: createQqShellProbe,
     buildEnv: buildIsolatedCodexChildEnv,
     // A Claude session id left in a persistent scope after an engine switch
     // cannot be resumed; Codex starts a fresh thread with full context.
@@ -148,6 +150,7 @@ export function createQqCodexTurnRunner({
   assertFunction(attachSteering, "attachSteering");
   assertFunction(clearGeneration, "clearGeneration");
   const agent = selectQqAgentEngine(engine);
+  const probeShell = agent.createShellProbe?.({ logger });
 
   return function runQqCodexTurn(input, options = {}) {
     try {
@@ -228,6 +231,7 @@ export function createQqCodexTurnRunner({
           webSearchMode: options.webSearchMode || null,
           sandbox: options.sandbox || "read-only",
           sandboxPolicy: options.sandboxPolicy || null,
+          probeShell,
           permissions: options.permissions || null,
           runtimeWorkspaceRoots: options.runtimeWorkspaceRoots || [],
           shellAccess: Boolean(options.shellAccess),

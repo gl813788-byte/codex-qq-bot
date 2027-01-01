@@ -279,14 +279,11 @@ const QQ_TOOL_DESCRIBERS = Object.freeze({
     outcome: result.ok ? firstLine(result.text, 60) : null
   }),
   "qq_runtime.summarize": (args) => ({ verb: "加载历史做总结", target: args.range ? clip(args.range, 20) : "" }),
-  "qq_runtime.host_command": (args, result) => {
-    const exit = String(result.text || result.error || "").match(/(?:退出码|exit(?: code)?)[：:\s]*(-?\d+)/i);
-    return {
-      verb: "执行本机命令",
-      target: "（命令内容按安全规则不记录）",
-      outcome: exit ? `退出码 ${exit[1]}` : null
-    };
-  },
+  "qq_runtime.host_command": (_args, result) => ({
+    verb: "执行本机命令",
+    target: "（命令内容按安全规则不记录）",
+    outcome: hostCommandOutcome(result)
+  }),
   "qq_draw.image": (args, result) => {
     const refs = Array.isArray(args.references) ? args.references.filter(Boolean).length : 0;
     const saved = String(result.text || "").match(/\/[^\s，。；]+\.(?:png|jpe?g|webp)/i);
@@ -318,6 +315,22 @@ function timeRange(args = {}) {
   return args.from || args.to ? `${args.from || "开头"}~${args.to || "结尾"}` : "";
 }
 
+// Never fall back to quoting command output, even on malformed or failed replies.
+function hostCommandOutcome({ ok, text, errorCode }) {
+  if (!ok && errorCode === "PROCESS_TIMEOUT") return "失败，命令超时";
+  if (!ok && errorCode === "PROCESS_OUTPUT_LIMIT") return "失败，输出超限";
+  if (!ok && errorCode === "ABORT_ERR") return "失败，已取消";
+  let code;
+  try {
+    code = JSON.parse(text)?.exitCode;
+  } catch {
+    const legacy = text.match(/^(?:退出码|exit(?: code)?)[：:\s]*(-?\d+)\b/i);
+    if (legacy) code = Number(legacy[1]);
+  }
+  if (Number.isInteger(code)) return `${ok ? "" : "失败，"}退出码 ${code}`;
+  return ok ? "完成" : "失败，命令未完成";
+}
+
 function fallbackOutcome(result) {
   if (!result.ok) return `失败：${firstLine(result.error || result.text, 80) || "未知错误"}`;
   return "完成";
@@ -330,7 +343,7 @@ export function describeQqToolActivity(call = {}, result = {}) {
   const tool = String(call.tool || "").trim();
   const label = namespace ? `${namespace}.${tool}` : tool;
   const args = call.arguments && typeof call.arguments === "object" ? call.arguments : {};
-  const normalized = { ok: result.ok !== false, text: String(result.text ?? ""), error: String(result.error ?? "") };
+  const normalized = { ok: result.ok !== false, text: String(result.text ?? ""), error: String(result.error ?? ""), errorCode: result.errorCode };
   const describer = QQ_TOOL_DESCRIBERS[label];
   let described;
   try {

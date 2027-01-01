@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createProtocolImageBudget } from "./infrastructure/codex/protocol-image-budget.js";
+import { QQ_NO_SHELL_INSTRUCTIONS } from "./infrastructure/codex/qq-shell-probe.js";
 import { createCodexVideoReader, videoAppMention } from "./infrastructure/codex/codex-video-reader.js";
 import {
   QQ_MCP_SERVER_NAME,
@@ -55,6 +56,7 @@ export function runCodexAppServerTurn({
   webSearchMode = null,
   sandbox = "read-only",
   sandboxPolicy = null,
+  probeShell = null,
   permissions = null,
   runtimeWorkspaceRoots = [],
   approvalPolicy = "never",
@@ -521,6 +523,14 @@ export function runCodexAppServerTurn({
           }
         });
         send({ method: "initialized", params: {} });
+        if (probeShell && !permissions && config?.["features.shell_tool"] !== false) {
+          const available = await probeShell(request, { cwd, sandboxPolicy });
+          if (settled) return;
+          if (!available) {
+            config = { ...config, "features.shell_tool": false };
+            developerInstructions = [developerInstructions, QQ_NO_SHELL_INSTRUCTIONS].filter(Boolean).join("\n");
+          }
+        }
         if (mcpTools.length) {
           toolServerDir = mkdtempSync(join(tmpdir(), "cqb-codex-"));
           toolServer = await startToolServer({

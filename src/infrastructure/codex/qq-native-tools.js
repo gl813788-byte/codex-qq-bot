@@ -611,7 +611,10 @@ export function createQqNativeToolDispatcher({
             result.contentItems = structuredResult.contentItems;
             result.success = true;
           }
-          if (!result.ok) errorCode = "structured_tool_failed";
+          if (!result.ok) {
+            errorCode = hostCommandTool && ["PROCESS_EXIT_ERROR", "PROCESS_TIMEOUT", "PROCESS_OUTPUT_LIMIT", "ABORT_ERR"].includes(structuredResult?.errorCode)
+              ? structuredResult.errorCode : "structured_tool_failed";
+          }
         } else if (command) {
           const commandResult = await executeCommand(command, boundEvent);
           result = {
@@ -635,7 +638,7 @@ export function createQqNativeToolDispatcher({
         tool: String(call.tool || ""),
         toolAction: String(call.arguments?.action || "") || null,
         // Raw arguments never leave the dispatcher; only the privacy-filtered summary does.
-        activity: describeQqToolActivity(call, { ok: result.ok !== false, text: result.result, error: result.error }),
+        activity: describeQqToolActivity(call, { ok: result.ok !== false, text: result.result, error: result.error, errorCode }),
         callId: callId || null,
         toolRound,
         durationMs: Math.max(0, Date.now() - startedAt),
@@ -645,7 +648,7 @@ export function createQqNativeToolDispatcher({
         sourceEvent: event,
         targetEvent: boundEvent,
         scopeId: result.scopeId || null,
-        result
+        ...(hostCommandTool ? {} : { result })
       });
       return result;
     })();

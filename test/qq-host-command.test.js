@@ -58,6 +58,39 @@ test("failed and timed-out commands are reported as failures without automatic r
   }
 });
 
+test("host command activity distinguishes failures without logging command output or retrying", async () => {
+  for (const [code, outcome] of [
+    ["PROCESS_EXIT_ERROR", "失败，退出码 1"],
+    ["PROCESS_TIMEOUT", "失败，命令超时"],
+    ["PROCESS_OUTPUT_LIMIT", "失败，输出超限"],
+    ["ABORT_ERR", "失败，已取消"]
+  ]) {
+    const events = [];
+    let calls = 0;
+    const dispatch = createQqNativeToolDispatcher({
+      event: owner,
+      onToolEvent: (event) => events.push(event),
+      executeStructured: (call) => executeQqHostCommand(call.arguments, {
+        event: owner, projectDir: "/tmp", execute: async () => {
+          calls++;
+          if (code !== "PROCESS_EXIT_ERROR") throw Object.assign(new Error("PRIVATE"), { code });
+          return { code: 1, stdout: "PRIVATE stdout 退出码 0", stderr: "PRIVATE stderr" };
+        }
+      })
+    });
+    const call = { namespace: "qq_runtime", tool: "host_command", callId: "host", arguments: { command: "PRIVATE", reason: "PRIVATE" } };
+    const result = await dispatch(call);
+    assert.equal(result.ok, false);
+    if (code === "PROCESS_EXIT_ERROR") assert.match(result.result, /PRIVATE stderr/);
+    assert.deepEqual(await dispatch(call), result);
+    assert.equal(calls, 1);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].errorCode, code);
+    assert.equal(events[0].activity.outcome, outcome);
+    assert.doesNotMatch(JSON.stringify(events), /PRIVATE/);
+  }
+});
+
 test("host commands retain original authority after cross-session focus and deduplicate execution", async () => {
   for (const rootEvent of [owner, { senderId: "20002", isBotAdmin: true }]) {
     let executions = 0;
