@@ -62,6 +62,7 @@ export async function executeQqHostCommand(args, {
     });
     return {
       ok: result.code === 0,
+      ...(result.code !== 0 ? { errorCode: "PROCESS_EXIT_ERROR" } : {}),
       reply: JSON.stringify({
         permission: "owner-host-command",
         exitCode: result.code,
@@ -71,6 +72,7 @@ export async function executeQqHostCommand(args, {
       })
     };
   } catch (error) {
-    return { ok: false, error: `本机命令未完成（${error?.code || "PROCESS_FAILED"}）。可能已有部分操作生效；先检查实际状态，不要盲目重试。` };
+    const errorCode = error?.code || "PROCESS_FAILED";
+    return { ok: false, errorCode, error: `本机命令未完成（${errorCode}）。可能已有部分操作生效；先检查实际状态，不要盲目重试。` };
   }
 }

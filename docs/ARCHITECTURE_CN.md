@@ -66,6 +66,7 @@
 | `src/qq-language-style.js` | QQ 语言统计候选 | 群/成员标点与功能性短语计数及高频候选，不分配任何含义；打字习惯占比（空格断句、句末标点、括号补充语与括号动作、纯标点消息与标点连打、颜文字、波浪号、笑声写法、短反应）及至少两人（私聊为一人）用过的具体写法 |
 | `src/qq-message-run-compaction.js` | 模型上下文连续复读压缩 | 相邻同文消息的语义签名、计数合并和中文条数标注 |
 | `src/codex-app-server-turn.js` | Codex app-server 单轮客户端 | `thread/start`/`thread/resume`、`turn/start`、运行中控制、直接截断续开、inactive turn 竞态恢复、超时和中断 |
+| `src/infrastructure/codex/qq-shell-probe.js` | Android 上的 Codex 沙箱检查 | 通过本轮 App Server 检查受限 Shell，按沙箱类型缓存结果，保留 QQ 工具和原有权限 |
 | `src/infrastructure/codex/qq-turn-runner.js` | QQ App Server 生命周期适配器 | 限流、用一张引擎表集中 Codex/Claude Code 的全部差异、隔离子进程环境、原生轮次参数、诊断、融合恢复、取消和配额刷新 |
 | `src/infrastructure/codex/codex-protocol-quota.js` | 从 App Server 协议读取 Codex 用量 | 稀疏合并每轮 Codex 对话推送的 `account/rateLimits/updated` 和 `thread/tokenUsage/updated` 通知；Hub 没有近期数据时，限频地用短命进程调用一次 `account/rateLimits/read`（不建线程、不跑模型）。新版 Codex 已不再把用量写进 rollout 文件或日志数据库 |
 | `src/infrastructure/agent/agent-turn-process.js` | 引擎无关的轮次底层 | 两个单轮客户端共用：总超时与替代轮空闲超时、带输出上限的 NDJSON 分帧、子进程托管（stderr 尾部、终止、只通知一次退出）、动态工具结果归一化和 `CODEX_*` 错误码 |

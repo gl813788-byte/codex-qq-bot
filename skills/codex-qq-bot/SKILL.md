@@ -291,6 +291,12 @@ refactor with a behavior change.
   separate from verified owner and administrator authority.
 - Owner authority is absolute. Administrators are privileged but are not owners
   and cannot grant administrators or perform ambiguous critical destruction.
+- On Android the Codex QQ runner checks `/bin/true` through the turn's
+  App Server with the exact workspace or read-only sandbox policy. A nonzero
+  exit logs `agent.shell_probe` once per sandbox type and disables the native
+  shell on new and resumed threads of that type until Hub restart. Keep
+  the sandbox in place. Never replay a failed command on the host. Host
+  failures log exit or timeout metadata without command output.
 - Both engines expose `qq_runtime.host_command` for on-demand host execution.
   Only the original verified owner of an active, non-proactive reply may use it;
   each invocation authorizes one command, never a permanent sandbox change.

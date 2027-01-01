@@ -117,6 +117,7 @@ const messageTranslationsZh = Object.freeze({
   "QQ active social request completed": "QQ 主动好友/入群申请完成",
   "QQ native Agent tool completed": "Bot 使用了 QQ 工具",
   "Agent native tool completed": "Bot 使用了引擎工具",
+  "Codex sandbox shell unavailable": "Codex 沙箱无法运行命令，已停用该沙箱的 Shell 工具",
   "Codex drawing finished": "Codex 代画完成",
   "QQ cross-session message completed": "QQ 跨会话消息发送完成",
   "QQ chat-history search completed": "QQ 聊天记录搜索完成",

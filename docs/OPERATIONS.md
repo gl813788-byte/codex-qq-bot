@@ -117,6 +117,10 @@ Administrators receive the full menu and Agent but cannot change the administrat
 
 ### Requesting host access for a command
 
+On Android, the first QQ turn with an explicit workspace or read-only sandbox runs `/bin/true` in that sandbox through its Codex App Server. A nonzero exit logs one `agent.shell_probe` event. New and resumed threads using that sandbox type keep their QQ tools with the native shell disabled. Restarting the Hub resets the check. The check leaves terminal settings alone and never forwards a failed command to the host.
+
+Host command failures log `PROCESS_EXIT_ERROR` with the exit code or `PROCESS_TIMEOUT` for a timeout. Only the tool caller receives command output.
+
 Ordinary replies and file tasks retain their native workspace restrictions. When the owner directly requests program startup (for example, “start my cc”), network execution, or changes outside the project, the Bot can call `qq_runtime.host_command` to request host execution for that specific command. Codex and Claude Code use the same Hub entry point; this does not depend on keyword routing into a file task or permanently unlock the conversation sandbox.
 
 The Hub authorizes only the original verified sender of the turn: owners may execute; Bot administrators retain project capabilities but cannot obtain host access; ordinary users cannot use this entry point. Changing QQ focus, claiming an identity in tool arguments, and proactive chat cannot grant access. The Bot decides whether to ask the human first from the risk, target clarity, and existing authorization. It must wait for a necessary answer, while clearly authorized tasks need no repeated confirmation.

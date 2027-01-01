@@ -46,6 +46,11 @@ test("private material stays out of the activity line", () => {
   assert.equal(host.verb, "执行本机命令");
   assert.doesNotMatch(JSON.stringify(host), /secret|rm -rf|owner asked/);
   assert.equal(host.outcome, "退出码 0");
+  for (const text of ["secret-output", '{"exitCode":null,"stdout":"secret-output"}', '{"exitCode":1,"stderr":"secret-output"}']) {
+    const failed = describe("qq_runtime.host_command", {}, { ok: false, text });
+    assert.match(failed.outcome, /^失败/);
+    assert.doesNotMatch(JSON.stringify(failed), /secret-output/);
+  }
 
   const history = describe("qq_context.history", { query: "他家地址 电话", userId: "10001" }, { ok: true, text: "line1 他家地址\nline2\nline3" });
   assert.doesNotMatch(JSON.stringify(history), /地址|电话/);

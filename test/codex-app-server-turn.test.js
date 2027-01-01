@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import { PassThrough, Writable } from "node:stream";
 import test from "node:test";
 import { runCodexAppServerTurn } from "../src/codex-app-server-turn.js";
+import { createQqShellProbe } from "../src/infrastructure/codex/qq-shell-probe.js";
 import { createQqVideoSession } from "../src/app/qq-video-input.js";
 import { getQqMediaTurnState, executeQqMediaAnalyzeTool } from "../src/app/qq-media-tool.js";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
@@ -588,7 +589,51 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function createFakeAppServer({ resume = "ok", interrupt = "ok", videoTools } = {}) {
+test("Android checks the real turn sandbox once, disables broken shell on start and resume, and keeps QQ tools", async () => {
+  const logs = [];
+  const probeShell = createQqShellProbe({ android: true, logger: { info: (...args) => logs.push(args) } });
+  const sandboxPolicy = { type: "workspaceWrite", writableRoots: ["/tmp/test"], networkAccess: false, excludeSlashTmp: true };
+  const config = { "features.apps": false };
+  const dynamicTools = [{ type: "function", name: "qq_chat__send", description: "send", inputSchema: { type: "object" } }];
+  for (const threadId of [null, "thread-1"]) {
+    const server = createFakeAppServer({ shellResult: { exitCode: 182, stderr: "PRIVATE" } });
+    const result = await runCodexAppServerTurn({
+      cwd: "/tmp/qq", prompt: "reply", threadId, config, sandbox: "workspace-write", sandboxPolicy,
+      probeShell, dynamicTools, developerInstructions: "original", spawnProcess: server.spawn,
+      onReady: () => server.complete("ok"), timeoutMs: 2000
+    });
+    assert.equal(result.finalResponse, "ok");
+    const probes = server.messages.filter(({ method }) => method === "command/exec");
+    assert.equal(probes.length, threadId ? 0 : 1);
+    if (!threadId) assert.deepEqual(probes[0].params, { command: ["/bin/true"], cwd: "/tmp/qq", sandboxPolicy, timeoutMs: 3000 });
+    const thread = server.messages.find(({ method }) => method === (threadId ? "thread/resume" : "thread/start")).params;
+    assert.deepEqual(thread.config, { ...config, "features.shell_tool": false });
+    assert.match(thread.developerInstructions, /^original\n.*沙箱无法运行命令/);
+    if (!threadId) assert.deepEqual(thread.dynamicTools, dynamicTools);
+    assert.equal(thread.sandbox, "workspace-write");
+    assert.deepEqual(server.messages.find(({ method }) => method === "turn/start").params.sandboxPolicy, sandboxPolicy);
+  }
+  assert.equal(logs.length, 1);
+  assert.doesNotMatch(JSON.stringify(logs), /PRIVATE/);
+  assert.deepEqual(config, { "features.apps": false });
+});
+
+test("shell probe ignores unrelated hosts and policies and preserves working shells", async () => {
+  assert.equal(createQqShellProbe({ android: false }), null);
+  const probe = createQqShellProbe({ android: true });
+  const check = (request, type) => probe(request, { cwd: "/tmp", sandboxPolicy: { type } });
+  for (const type of [undefined, "dangerFullAccess", "externalSandbox"]) {
+    assert.equal(await check(() => assert.fail("unexpected probe"), type), true);
+  }
+  assert.equal(await check(async () => { throw new Error("unsupported"); }, "workspaceWrite"), true);
+  assert.equal(await check(async () => ({ exitCode: 1 }), "workspaceWrite"), false);
+  let calls = 0;
+  const success = async () => { calls++; return { exitCode: 0 }; };
+  assert.deepEqual(await Promise.all([check(success, "readOnly"), check(success, "readOnly")]), [true, true]);
+  assert.equal(calls, 1);
+});
+
+function createFakeAppServer({ resume = "ok", interrupt = "ok", videoTools, shellResult } = {}) {
   const messages = [];
   let child;
   let currentTurnId = null;
@@ -615,6 +660,8 @@ function createFakeAppServer({ resume = "ok", interrupt = "ok", videoTools } = {
           }
           if (message.method === "initialize") {
             send({ id: message.id, result: { userAgent: "test" } });
+          } else if (message.method === "command/exec") {
+            send({ id: message.id, result: shellResult });
           } else if (message.method === "mcpServerStatus/list") {
             send({ id: message.id, result: { data: [{ name: "codex_apps", tools: videoTools }] } });
           } else if (message.method === "thread/start") {
